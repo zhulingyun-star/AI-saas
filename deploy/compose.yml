@@ -31,7 +31,7 @@ services:
       AI_MODE: ${AI_MODE:-local}
       AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com}
       AI_API_KEY: ${AI_API_KEY:-}
-      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_MODEL: ${AI_MODEL:-gemini-4-hydrogen}
       VIDEO_API_ENABLED: ${VIDEO_API_ENABLED:-false}
       VIDEO_API_BASE_URL: ${VIDEO_API_BASE_URL:-https://api.openai.com/v1}
       VIDEO_API_KEY: ${VIDEO_API_KEY:-${AI_API_KEY:-}}
