@@ -209,7 +209,9 @@ class StoryFlowTest {
         assertThat(AdCheck.check("轻松治愈的感觉",false,List.of())).isEmpty();
         assertThat(AdCheck.check("周末很治愈",false,List.of())).isEmpty();
         assertThat(AdCheck.check("治愈系的一天",false,List.of())).isEmpty();
+        assertThat(AdCheck.check("温暖治愈的旁白声",false,List.of())).isEmpty();
         assertThat(AdCheck.check("穿上能治愈脚痛",false,List.of())).extracting(AdCheck.Hit::cat).contains("med");
+        assertThat(AdCheck.check("治愈脚气",false,List.of())).extracting(AdCheck.Hit::cat).contains("med");
         // 模型把场景写成编号、把内部 id 写进文字里：整理成场景名、去掉 id
         StoryScripts.Script cl=StoryScripts.clean(Map.of("duration",15,
             "places",List.of(Map.of("name","玄关","look","暖光"),Map.of("name","街角","look","夕阳")),

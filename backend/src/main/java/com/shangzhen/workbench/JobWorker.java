@@ -44,6 +44,8 @@ public class JobWorker {
             if(task.provider().equals("VIDEO_API")) {
                 if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.server.ResponseStatusException bad && bad.getStatusCode().is4xxClientError())
                     s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",Objects.toString(bad.getReason(),"出片参数不对")+"；未向视频供应商提交",Store.now(),id);
+                else if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException noModel && noModel.getResponseBodyAsString().contains("model_not_found"))
+                    s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","视频接口现在没有可用的「"+video.model()+"」模型，没有生成视频；请换一个视频模型再出",Store.now(),id);
                 else if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException response && response.getStatusCode().is4xxClientError())
                     s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","供应商明确拒绝了请求（HTTP "+response.getStatusCode().value()+"）；未生成视频，请核对图片链接和请求参数",Store.now(),id);
                 else if(task.externalTaskId().isBlank()) s.db.update("UPDATE jobs SET status='BLOCKED',message='供应商提交结果不确定；请核对供应商控制台后再决定是否重试，系统不会自动重复提交',updated_at=? WHERE id=?",Store.now(),id);

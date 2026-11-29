@@ -35,7 +35,7 @@ services:
       VIDEO_API_ENABLED: ${VIDEO_API_ENABLED:-false}
       VIDEO_API_BASE_URL: ${VIDEO_API_BASE_URL:-https://api.openai.com/v1}
       VIDEO_API_KEY: ${VIDEO_API_KEY:-${AI_API_KEY:-}}
-      VIDEO_API_MODEL: ${VIDEO_API_MODEL:-seedance-2.5-m2}
+      VIDEO_API_MODEL: ${VIDEO_API_MODEL:-seedance-2.5-m6}
       VIDEO_API_SIZE: ${VIDEO_API_SIZE:-720x1280}
     volumes:
       - media-data:/app/data/media

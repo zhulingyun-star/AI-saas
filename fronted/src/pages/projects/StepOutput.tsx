@@ -131,7 +131,9 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   };
   const nextNo = (versions[0]?.no ?? 0) + 1;
   const rr = formatRR(flow.settings);
-  const prevOf = (v: Version) => versions.find((x) => x.no < v.no);
+  // 「改这一版再出」「原样再出」记了基于哪一版，就和那一版比；没记就和上一版比
+  const prevOf = (v: Version) =>
+    (v.basedOn ? versions.find((x) => x.id === v.basedOn) : undefined) ?? versions.find((x) => x.no < v.no);
   const latestDone = versions.find((v) => v.hasOutput) ?? versions.find((v) => !versionRunning(v));
 
   const runIt = async (fn: () => Promise<unknown>) => {
@@ -147,6 +149,10 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
       setBusy(false);
     }
   };
+  // 确认条在页面顶部：从页面下方点了出片时滚上去，免得看起来没反应
+  useEffect(() => {
+    if (pending) window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pending]);
   const submit = () =>
     pending &&
     void runIt(async () => {
@@ -466,6 +472,24 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
               {(v.status === 'BLOCKED' || v.status === 'FAILED' || v.status === 'CANCELLED') && (
                 <span className="gy-fine">{v.message}</span>
               )}
+              {(v.status === 'FAILED' || v.status === 'CANCELLED') && !v.hasOutput && (
+                <span className="gy-row">
+                  <Btn
+                    size="xs"
+                    disabled={busy || !!pending}
+                    onClick={() =>
+                      setPending({
+                        segments: v.segments,
+                        note: `第 ${v.no} 版没出成，原样再出`,
+                        basedOn: v.id,
+                        msg: `照第 ${v.no} 版的出片词原样出第 ${nextNo} 版（${rr}）`,
+                      })
+                    }
+                  >
+                    原样再出
+                  </Btn>
+                </span>
+              )}
               {v.status === 'BLOCKED' && (
                 <span className="gy-row">
                   <Btn size="xs" disabled={busy} onClick={() => cancel(v)}>
@@ -590,9 +614,11 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                         取消这一版
                       </Btn>
                     )}
-                    <Link className="gy-link" to={`/library/${v.id}`}>
-                      在资产库打开
-                    </Link>
+                    {v.hasOutput && (
+                      <Link className="gy-link" to={`/library/${v.id}`}>
+                        在资产库打开
+                      </Link>
+                    )}
                   </span>
                   {v.hasOutput && (
                     <div className="gy-rlrow">
