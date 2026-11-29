@@ -10,10 +10,12 @@ import { ProductButton, RatioPicker, TopBar, type Step } from './parts';
 import StepOutput, { type Lane } from './StepOutput';
 import StoryScriptStep from './StoryScript';
 import StoryBoardStep from './StoryBoard';
+import { Thumb } from './StoryParts';
 import {
   formatRR,
   MODE_LABEL,
   shortTime,
+  storyAd,
   useRefreshProjects,
   versionRunning,
   type StoryFlow,
@@ -66,6 +68,7 @@ export default function StoryDetail({
   const [pending, setPending] = useState<{ anchorId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [labels, setLabels] = useState<Record<string, string> | null>(null);
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setErr('');
@@ -185,6 +188,14 @@ export default function StoryDetail({
         <dd>{sc.data.title || '还没起名'}</dd>
         <dt>时长</dt>
         <dd>{sc.data.duration} 秒</dd>
+        <dt>风格</dt>
+        <dd>{sc.data.style || '不限'}</dd>
+        <dt>参考</dt>
+        <dd>{f.setup.references.map((r) => r.name).join('、') || '没有'}</dd>
+        <dt>活动</dt>
+        <dd>{f.setup.promo || '没有'}</dd>
+        <dt>字幕</dt>
+        <dd>{f.setup.clean ? '纯净版，不要字幕和花字' : '按每镜文案'}</dd>
         <dt>给谁看</dt>
         <dd>{f.settings.personaName || '没指定'}</dd>
         <dt>已出</dt>
@@ -228,6 +239,53 @@ export default function StoryDetail({
           <p>{f.settings.facts}</p>
         </details>
       </Card>
+      <Card className="gy-pjs">
+        <h3>
+          商品图<small>同一商品有几种包装时标一下，分镜里每镜可以指定用哪张</small>
+        </h3>
+        <div className="gy-splabels">
+          {f.product.imageIds.map((id, i) => (
+            <label key={id} className="gy-splabel">
+              <Thumb id={id} label={`图${i + 1}`} />
+              <input
+                className="gy-input"
+                maxLength={20}
+                aria-label={`图${i + 1} 的规格`}
+                placeholder="规格（可空）"
+                value={(labels ?? f.setup.imageLabels)[id] ?? ''}
+                onChange={(e) =>
+                  setLabels({ ...(labels ?? f.setup.imageLabels), [id]: e.target.value })
+                }
+              />
+            </label>
+          ))}
+        </div>
+        {labels && (
+          <span className="gy-row">
+            <Btn size="xs" variant="ghost" disabled={busy} onClick={() => setLabels(null)}>
+              取消
+            </Btn>
+            <Btn
+              size="xs"
+              variant="primary"
+              busy={busy}
+              onClick={() =>
+                void run(async () => {
+                  apply(
+                    await put<StoryFlow>(`/clients/${client.id}/projects/${id}/story/setup`, {
+                      revision: f.revision,
+                      imageLabels: labels,
+                    }),
+                  );
+                  setLabels(null);
+                }, '商品图的规格已保存')
+              }
+            >
+              保存规格
+            </Btn>
+          </span>
+        )}
+      </Card>
     </>
   );
 
@@ -238,6 +296,7 @@ export default function StoryDetail({
     duration: sc.data.duration,
     hook: '',
     personaName: f.settings.personaName,
+    ad: storyAd(f),
     notReady: !sc.confirmed
       ? {
           msg: '剧本待确认。',

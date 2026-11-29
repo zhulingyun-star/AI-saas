@@ -103,8 +103,13 @@ public class JobWorker {
     }
     /** 画幅：项目里选的竖屏 9:16 或横屏 16:9，没选过的旧作品按竖屏。 */
     static String ratio(Project p){return "16:9".equals(p.config().get("videoRatio"))?"16:9":"9:16";}
+    /** 发给视频接口的参考图：商品图在前，故事模式每镜的参考图（storyReferenceImageIds）接在后面，同一张只发一次；出片词里的「图 N」按这个顺序编号 */
     static List<String> referenceIds(Project p){
-        if(p.config().get("productAssetIds") instanceof List<?> ids)return ids.stream().map(Object::toString).distinct().toList();
+        if(p.config().get("productAssetIds") instanceof List<?> ids){
+            List<Object> all=new ArrayList<>(ids);
+            if(p.config().get("storyReferenceImageIds") instanceof List<?> extra) all.addAll(extra);
+            return all.stream().map(Object::toString).distinct().toList();
+        }
         return p.shots().stream().map(Shot::assetId).filter(id->id!=null&&!id.isBlank()).distinct().toList();
     }
     private record Pending(String id,String provider,String externalTaskId,String status) {}

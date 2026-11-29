@@ -25,11 +25,14 @@ export default function ReferencePicker({
   onPick,
   onClose,
   title = '选择参考视频',
+  note = '一个项目只用一条',
 }: {
   selectedId?: string | null;
   onPick: (item: RefItem) => void;
   onClose: () => void;
   title?: string;
+  /** 标题旁的一句说明 */
+  note?: string;
 }) {
   const { client, notify } = useWorkspace();
   const { folders, refs, analysisEnabled, isPending, error } = useReferenceLibrary();
@@ -102,7 +105,7 @@ export default function ReferencePicker({
           {mode === 'pick' ? (
             <>
               <h3>{title}</h3>
-              <span className="gy-muted">一个项目只用一条</span>
+              <span className="gy-muted">{note}</span>
               <SearchBox
                 label="在弹窗里搜索参考视频"
                 placeholder="搜索参考视频名称"

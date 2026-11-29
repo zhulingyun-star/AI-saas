@@ -18,6 +18,7 @@ import {
 } from '../products/data';
 import ProductPicker from './ProductPicker';
 import { ProductButton, RatioPicker, ReferenceRow } from './parts';
+import { chipOf, StoryRefChips } from './StoryParts';
 import {
   formatRR,
   MODE_LABEL,
@@ -68,6 +69,8 @@ export default function ProjectNew() {
   const [productKey, setProductKey] = useState<string | null>(null);
   const [picked, setPicked] = useState<ProductItem | null>(null);
   const [refId, setRefId] = useState<string | null>(params.get('reference'));
+  /** 故事：可选的参考视频（0 到 2 条） */
+  const [storyRefs, setStoryRefs] = useState<string[]>([]);
   const [rr, setRR] = useState({ ratio: '9:16', resolution: '720p' });
   const [folderId, setFolderId] = useState(params.get('folder') ?? '');
   const [name, setName] = useState('');
@@ -159,6 +162,7 @@ export default function ProjectNew() {
         mode,
         productAnchorId: product.anchorId,
         referenceAssetId: mode === 'REMAKE' ? refId : null,
+        referenceAssetIds: mode === 'STORY' ? storyRefs : [],
         ratio: rr.ratio,
         resolution: rr.resolution,
         folderId: folderId || null,
@@ -281,10 +285,26 @@ export default function ProjectNew() {
               )}
               {report?.summary && <span className="gy-fine">结构：{report.summary}</span>}
             </Card>
+          ) : mode === 'STORY' ? (
+            <Card className="gy-pjs">
+              <h3>
+                <span className={`no${storyRefs.length ? ' ok' : ''}`}>
+                  {storyRefs.length ? '✓' : 3}
+                </span>
+                参考视频<small>可选，照爆款的剧情和节奏改编；之后在剧本步也能加、能换</small>
+              </h3>
+              <StoryRefChips
+                refs={storyRefs
+                  .map((id) => refs.find((r) => r.assetId === id))
+                  .filter((r): r is NonNullable<typeof r> => !!r)
+                  .map(chipOf)}
+                onChange={(next) => setStoryRefs(next.map((x) => x.assetId))}
+              />
+            </Card>
           ) : null}
           <Card className="gy-pjs">
             <h3>
-              <span className="no">{mode === 'REMAKE' ? 4 : 3}</span>视频设置
+              <span className="no">{mode !== 'ONE_CLICK' ? 4 : 3}</span>视频设置
             </h3>
             <div className="gy-set2">
               <span>画面</span>
@@ -322,7 +342,7 @@ export default function ProjectNew() {
           <Card className="gy-pjs">
             <h3>
               <span className={`no${factsOk ? ' ok' : ''}`}>
-                {factsOk ? '✓' : mode === 'REMAKE' ? 5 : 4}
+                {factsOk ? '✓' : mode !== 'ONE_CLICK' ? 5 : 4}
               </span>
               商品事实
               {!ready && <small>视频只用这里的事实</small>}
@@ -388,6 +408,17 @@ export default function ProjectNew() {
                   {ref
                     ? `${ref.name}${ref.storyboard.hasReport ? ` · ${ref.storyboard.shotCount ?? 0} 个镜头` : ' · 还不能用'}`
                     : '还没选'}
+                </dd>
+              </>
+            )}
+            {mode === 'STORY' && (
+              <>
+                <dt>参考</dt>
+                <dd>
+                  {storyRefs
+                    .map((id) => refs.find((r) => r.assetId === id)?.name)
+                    .filter(Boolean)
+                    .join('、') || '不用'}
                 </dd>
               </>
             )}

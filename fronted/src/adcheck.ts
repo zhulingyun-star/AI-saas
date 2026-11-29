@@ -4,7 +4,7 @@
  * 用在分镜台词（查看态高亮、可替换或忽略；编辑态实时检查）和出片词（只高亮计数）。
  */
 
-export type AdCat = 'ext' | 'med' | 'fake' | 'price' | 'prod';
+export type AdCat = 'ext' | 'med' | 'fake' | 'price' | 'prod' | 'promo';
 export interface AdHit {
   /** 命中在原文里的位置 */
   at: number;
@@ -23,6 +23,8 @@ export interface AdContext {
   hasPrice: boolean;
   /** 商品分析里的 exaggeration_risks（不能夸大的说法） */
   risks?: AdRisk[];
+  /** 故事项目填的这次的活动：填了就算有价格依据，另外查折扣、金额和活动对不对得上 */
+  promo?: string;
 }
 
 export const AD_CAT_LABEL: Record<AdCat, string> = {
@@ -31,8 +33,10 @@ export const AD_CAT_LABEL: Record<AdCat, string> = {
   fake: '说死的承诺',
   price: '没依据的价格',
   prod: '商品不能这么说',
+  promo: '和活动对不上',
 };
 const WHY: Record<Exclude<AdCat, 'prod'>, string> = {
+  promo: '这次的活动里没写这个价格或折扣，写错了就是价格违规',
   ext: '广告法不让用「最」「第一」「顶级」这类绝对化说法，容易拒审或被限流',
   med: '普通商品不能说能治病、有医疗作用，这类说法基本会直接拒审',
   fake: '说死了的承诺没法证明，用户一投诉就算虚假宣传',
@@ -40,7 +44,7 @@ const WHY: Record<Exclude<AdCat, 'prod'>, string> = {
 };
 
 /** [说法, 类别, 建议]；长的放前面，先匹配长的 */
-const WORDS: [string, Exclude<AdCat, 'prod' | 'price'>, string[]][] = [
+const WORDS: [string, Exclude<AdCat, 'prod' | 'price' | 'promo'>, string[]][] = [
   ['全网最低', 'ext', ['活动价以页面为准']],
   ['全网第一', 'ext', ['很多人在用', '口碑不错']],
   ['全网最火', 'ext', ['最近很多人在买']],
@@ -91,9 +95,21 @@ const PRICE: RegExp[] = [
   /只要\s*\d+/g,
   /半价/g,
   /打\s*[0-9一二三四五六七八九]\s*折/g,
+  /\d+(\.\d+)?\s*折(?!叠)|[一二三四五六七八九]折(?!叠)/g,
   /秒杀价|清仓价|史低价?|买一送一|拍一发二|拍1发2/g,
 ];
 const PRICE_FIX = ['先去商品库补上真实价格和活动', '点下面看看今天的价格'];
+/** 和活动文本比对的说法：折扣（6 折、六折）和金额（¥99、99 元）；和后端 AdCheck 同一套 */
+const DISCOUNT = /(\d+(?:\.\d+)?|[一二三四五六七八九])\s*折(?!叠)/g;
+const MONEY = /[¥￥]\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:块钱|块|元)/g;
+const num = (raw: string) => {
+  const cn = '一二三四五六七八九'.indexOf(raw);
+  if (cn >= 0) return String(cn + 1);
+  const v = raw.replace(/\.0+$/, '');
+  return v.includes('.') ? v.replace(/0+$/, '') : v;
+};
+const valuesOf = (re: RegExp, text: string) =>
+  new Set([...text.matchAll(new RegExp(re.source, 'g'))].map((m) => num(m[1] ?? m[2])));
 /** 这些尾巴去掉以后剩下的词也要查：「真皮材质」→「真皮」 */
 const TAILS = ['材质', '功能', '进口', '原产', '科技', '效果', '面料'];
 
@@ -150,17 +166,27 @@ export function adCheck(text: string, ctx: AdContext): AdHit[] {
         at = t.indexOf(w, at + w.length);
       }
     }
-  if (!ctx.hasPrice)
+  const promo = (ctx.promo ?? '').trim();
+  if (!ctx.hasPrice && !promo)
     for (const re of PRICE) {
       const r = new RegExp(re.source, 'g');
       let m: RegExpExecArray | null;
       while ((m = r.exec(t))) take(m.index, m[0].length, 'price', WHY.price, PRICE_FIX);
     }
+  if (promo)
+    for (const re of [DISCOUNT, MONEY]) {
+      const allowed = valuesOf(re, promo);
+      for (const m of t.matchAll(new RegExp(re.source, 'g')))
+        if (!allowed.has(num(m[1] ?? m[2])))
+          take(m.index ?? 0, m[0].length, 'promo', WHY.promo, ['先照这次的活动改价格']);
+    }
   for (const [w, cat, fix] of WORDS) {
     let at = t.indexOf(w);
     while (at >= 0) {
       const mood =
-        w === '治愈' && !CURE_BEFORE.test(t.slice(Math.max(0, at - 4), at)) && !CURE_AFTER.test(t.slice(at));
+        w === '治愈' &&
+        !CURE_BEFORE.test(t.slice(Math.max(0, at - 4), at)) &&
+        !CURE_AFTER.test(t.slice(at));
       if (!mood && !SKIP[w]?.test(t.slice(at))) take(at, w.length, cat, WHY[cat], fix);
       at = t.indexOf(w, at + w.length);
     }

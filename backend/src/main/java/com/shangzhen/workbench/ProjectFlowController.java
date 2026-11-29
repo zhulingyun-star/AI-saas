@@ -23,7 +23,7 @@ public class ProjectFlowController {
     public record Rename(@NotNull @Size(max=200) String name,@Min(0) int revision) {}
     public record Create(@NotBlank @Size(max=20) String mode,@NotBlank @Size(max=36) String productAnchorId,@Size(max=36) String referenceAssetId,
         @NotBlank @Size(max=10) String ratio,@NotBlank @Size(max=10) String resolution,@Size(max=36) String folderId,@Size(max=200) String name,
-        @NotNull @Size(max=8000) String facts,boolean factsConfirmed) {}
+        @NotNull @Size(max=8000) String facts,boolean factsConfirmed,@Size(max=2) List<@Size(max=36) String> referenceAssetIds) {}
     public record Settings(@Min(0) int revision,@Size(max=200) String name,@Size(max=10) String ratio,@Size(max=10) String resolution,
         @Size(max=36) String personaId,@Size(max=60) String personaName,@Size(max=2000) String approach,Integer duration,@Size(max=12) Map<String,Object> oneClick) {}
     public record ProductChange(@NotBlank @Size(max=36) String anchorId,@Min(0) int revision) {}
@@ -46,12 +46,13 @@ public class ProjectFlowController {
     public record StoryBoardGenerate(@Min(0) int revision,boolean manual) {}
     public record StoryBoardInput(@Min(0) int revision,@NotNull @Size(max=12) List<Map<String,Object>> shots,boolean confirmed) {}
     public record StoryShotRewrite(@Min(0) int revision,@Size(max=300) String instruction) {}
+    public record StorySetup(@Min(0) int revision,@Size(max=2) List<@Size(max=36) String> referenceIds,@Size(max=400) String promo,Boolean clean,@Size(max=30) Map<String,String> imageLabels) {}
     public record Verdict(@Size(max=10) String rating,@Size(max=300) String reason,@Size(max=12) String use,@Min(0) int revision) {}
 
     @GetMapping("/project-library") Map<String,Object> library(Principal u,@PathVariable String client){s.access(client,u.getName());return flow.library(client);}
     @PostMapping("/project-library/projects") Map<String,Object> create(Principal u,@PathVariable String client,@Valid @RequestBody Create b){
         s.access(client,u.getName());
-        return flow.create(client,u.getName(),new ProjectFlowService.CreateInput(b.mode(),b.productAnchorId(),b.referenceAssetId(),b.ratio(),b.resolution(),b.folderId(),b.name(),b.facts(),b.factsConfirmed()));
+        return flow.create(client,u.getName(),new ProjectFlowService.CreateInput(b.mode(),b.productAnchorId(),b.referenceAssetId(),b.ratio(),b.resolution(),b.folderId(),b.name(),b.facts(),b.factsConfirmed(),b.referenceAssetIds()));
     }
     @PostMapping("/project-folders") LibraryFolders.Folder createFolder(Principal u,@PathVariable String client,@Valid @RequestBody FolderInput b){s.access(client,u.getName());return flow.createFolder(client,u.getName(),b.name(),b.parentId());}
     @PutMapping("/project-folders/{id}") LibraryFolders.Folder renameFolder(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody FolderRename b){s.access(client,u.getName());return flow.renameFolder(client,u.getName(),id,b.name(),b.revision());}
@@ -85,6 +86,11 @@ public class ProjectFlowController {
     @PutMapping("/projects/{id}/story/script") Map<String,Object> storyScript(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryScriptInput b){s.access(client,u.getName());return story.saveScript(client,u.getName(),id,b.revision(),b.script(),b.confirmed());}
     @PostMapping("/projects/{id}/story/board/generate") Map<String,Object> storyBoardGenerate(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryBoardGenerate b){s.access(client,u.getName());return story.generateBoard(client,u.getName(),id,b.revision(),b.manual());}
     @PutMapping("/projects/{id}/story/board") Map<String,Object> storyBoard(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryBoardInput b){s.access(client,u.getName());return story.saveBoard(client,u.getName(),id,b.revision(),b.shots(),b.confirmed());}
+    @PutMapping("/projects/{id}/story/setup") Map<String,Object> storySetup(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StorySetup b){
+        s.access(client,u.getName());
+        if(!storyMode(client,id)) throw Store.bad("这个项目不是故事模式");
+        return story.setup(client,u.getName(),id,new StoryFlowService.SetupInput(b.revision(),b.referenceIds(),b.promo(),b.clean(),b.imageLabels()));
+    }
     @PostMapping("/projects/{id}/story/board/shots/{shot}/rewrite") Map<String,Object> storyShot(Principal u,@PathVariable String client,@PathVariable String id,@PathVariable String shot,@Valid @RequestBody StoryShotRewrite b){s.access(client,u.getName());return story.rewriteShot(client,u.getName(),id,shot,b.revision(),b.instruction());}
     @PutMapping("/projects/{id}/reference") Map<String,Object> reference(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody ReferenceChange b){s.access(client,u.getName());return flow.changeReference(client,u.getName(),id,b.assetId(),b.revision());}
     @PutMapping("/projects/{id}/storyboard") Map<String,Object> storyboard(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Storyboard b){

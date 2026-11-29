@@ -26,7 +26,10 @@ public class ProjectFlowService {
     static final String NOT_CONFIGURED="未配置";
     public record StoryShot(String id,double start,double end,String origCamera,String origVisual,List<String> origLines,String camera,String visual,List<String> lines,String task) {}
     public record Segment(String key,String title,String text) {}
-    public record CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed) {}
+    /** referenceAssetIds：故事模式可选的参考视频（0 到 2 条）；视频二创用 referenceAssetId */
+    public record CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed,List<String> referenceAssetIds) {
+        public CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed){this(mode,productAnchorId,referenceAssetId,ratio,resolution,folderId,name,facts,factsConfirmed,List.of());}
+    }
     public record ShotEdit(String id,String camera,String visual,List<String> lines,String task) {}
     public record SettingsInput(int revision,String name,String ratio,String resolution,String personaId,String personaName,String approach) {}
     public record VersionInput(List<Segment> segments,String note,String basedOn,boolean confirmed) {}
@@ -238,6 +241,9 @@ public class ProjectFlowService {
             config.put("referenceLinks",List.of(Map.of("assetId",ref.id(),"name",referenceName(client,ref),"mode","structure")));
         } else if(mode.equals("STORY")){
             config.put("creationMode","STORY");format="故事短剧";
+            List<String> ids=(in.referenceAssetIds()==null?List.<String>of():in.referenceAssetIds()).stream().map(ProjectFlowService::str).map(String::trim).filter(x->!x.isEmpty()).distinct().toList();
+            if(ids.size()>2) throw Store.bad("参考视频最多选 2 条");
+            if(!ids.isEmpty()){config.put("storyRefs",ids);config.put("referenceLinks",storyReferenceLinks(client,ids));}
         } else {
             config.put("creationMode","ECOMMERCE_VIDEO");config.put("productionMode",mode);
             if(a.get("report") instanceof Map<?,?> r) config.put("productAnalysisSnapshot",Map.of("appearance",str(r.get("appearance")),"material",str(r.get("material"))));
@@ -266,6 +272,17 @@ public class ProjectFlowService {
         Asset a=s.asset(client,id);
         if(!a.kind().equals("REFERENCE")||!a.mime().startsWith("video/")) throw Store.bad("请选择参考视频");
         return a;
+    }
+    /** 故事模式选的参考视频：校验是这个客户的参考视频，写成 referenceLinks（参考视频库按它算「被哪些项目用过」）。没拆完也能选，拆完了才喂给 AI。 */
+    List<Map<String,Object>> storyReferenceLinks(String client,List<String> ids){
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(String id:ids){
+            Asset a;
+            try{a=s.asset(client,id);}catch(ResponseStatusException e){throw Store.bad("参考视频找不到了，换一条");}
+            if(!a.kind().equals("REFERENCE")||!a.mime().startsWith("video/")) throw Store.bad("请选择参考视频");
+            out.add(Map.of("assetId",a.id(),"name",referenceName(client,a),"mode","story"));
+        }
+        return out;
     }
     ReferenceStoryboardService.Report report(String client,String asset){
         return storyboards.get(client,asset).get("report") instanceof ReferenceStoryboardService.Report r?r:null;
@@ -677,7 +694,10 @@ public class ProjectFlowService {
         List<Segment> segments=segmentsOf(s.snapshot(s.db.queryForObject("SELECT snapshot FROM jobs WHERE id=?",String.class,basedOn)),s).stream().filter(x->!x.key().equals("avoid")).toList();
         if(!ai.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"文字模型没配置，AI 改不了；出片词没有动，可以展开下面的段落直接改");
         Map<String,Object> a=analysis.get(client,anchorOf(p));
-        AiService.SegmentsDraft d=ai.rewriteSegments(str(p.config().get("productName")),p.facts(),a.getOrDefault("report",Map.of()),segments,ask);
+        // 故事模式填了这次的活动：作为事实一起给（换价格说法只能照它写）
+        String promo=str(p.config().get("storyPromo")).trim();
+        String facts=promo.isEmpty()?p.facts():p.facts()+"\n这次的活动（用户给的，价格和活动只能照这个写）："+promo;
+        AiService.SegmentsDraft d=ai.rewriteSegments(str(p.config().get("productName")),facts,a.getOrDefault("report",Map.of()),segments,ask);
         Map<String,String> byKey=new HashMap<>();
         for(AiService.SegmentDraft x:d.segments()==null?List.<AiService.SegmentDraft>of():d.segments()) if(x!=null&&x.key()!=null&&x.text()!=null) byKey.put(x.key(),x.text().trim());
         List<Segment> out=new ArrayList<>();

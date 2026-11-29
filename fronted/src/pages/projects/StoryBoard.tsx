@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, RotateCcw, Trash2, Wand2 } from 'lucide-react';
+import { ImagePlus, Plus, RotateCcw, Trash2, Wand2, X } from 'lucide-react';
 import { post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Notice } from '../../gy/ui';
@@ -8,11 +8,19 @@ import { applyFix, ignoreKey, liveHits, type AdContext, type AdHit } from '../..
 import { AdSummary, AdText } from './StepStoryboard';
 import { TopBar } from './parts';
 import { LinesEdit } from './StoryScript';
+import { ImagePicker, Thumb } from './StoryParts';
 import type { StoryStepProps } from './StoryDetail';
-import type { StoryCut, StoryFlow, StoryShotText } from './data';
+import { storyAd, type StoryCut, type StoryFlow, type StoryShotText } from './data';
 
 type Edit = Omit<StoryCut, 'start' | 'end'>;
-const toEdit = (s: StoryCut): Edit => ({ ...s, lines: s.lines.map((l) => ({ ...l })) });
+const toEdit = (s: StoryCut): Edit => ({
+  ...s,
+  lines: s.lines.map((l) => ({ ...l })),
+  caption: s.caption ?? '',
+  captionLook: s.captionLook ?? '',
+  productImages: [...(s.productImages ?? [])],
+  refs: (s.refs ?? []).map((r) => ({ ...r })),
+});
 const textOf = (s: StoryShotText): StoryShotText => ({
   camera: s.camera,
   light: s.light,
@@ -22,6 +30,8 @@ const textOf = (s: StoryShotText): StoryShotText => ({
   lines: s.lines,
   sound: s.sound,
   prompt: s.prompt,
+  caption: s.caption ?? '',
+  captionLook: s.captionLook ?? '',
 });
 const differs = (s: StoryCut) =>
   !!s.origin && JSON.stringify(textOf(s)) !== JSON.stringify(textOf(s.origin));
@@ -48,10 +58,13 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
   const [redo, setRedo] = useState<'ai' | 'manual' | null>(null);
   const [ask, setAsk] = useState<{ id: string; text: string } | null>(null);
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set(f.ignores));
-  const ctx: AdContext = useMemo(
-    () => ({ hasPrice: f.product.analysis.hasPrice, risks: f.product.analysis.risks }),
-    [f.product.analysis],
-  );
+  const [pickFor, setPickFor] = useState<number | null>(null);
+  const ctx: AdContext = useMemo(() => storyAd(f), [f]);
+  const clean = f.setup.clean;
+  const labels = f.setup.imageLabels;
+  const imgNo = (id: string) => f.product.imageIds.indexOf(id) + 1;
+  const imgLabel = (id: string) => `图${imgNo(id)}${labels[id] ? ` ${labels[id]}` : ''}`;
+  const maxImages = f.options.maxImages ?? 30;
   const sceneNo = (id: string) => sc.data.scenes.findIndex((x) => x.id === id) + 1;
   const sceneOf = (id: string) => sc.data.scenes.find((x) => x.id === id);
 
@@ -152,6 +165,20 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
 
   const editing = draft !== null;
   const view: Edit[] = draft ?? b.shots.map(toEdit);
+  const imageCount = new Set([
+    ...f.product.imageIds,
+    ...view.flatMap((x) => (x.refs ?? []).map((r) => r.id)),
+  ]).size;
+  const setClean = (on: boolean) =>
+    call(
+      'clean',
+      () =>
+        put<StoryFlow>(`/clients/${client.id}/projects/${pid}/story/setup`, {
+          revision: f.revision,
+          clean: on,
+        }),
+      on ? '已改成纯净版：出片不要字幕和花字' : '已改回带文案：每镜文案写进出片词',
+    );
   const total = view.reduce((n, x) => n + (Number(x.duration) || 0), 0);
   const missing = view.map((x, i) => (x.prompt.trim() ? 0 : i + 1)).filter(Boolean);
   const timeOk = total === sc.data.duration;
@@ -291,6 +318,20 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
           }
         />
       )}
+      <Card className="gy-sbset" aria-label="出片要求">
+        <label className="gy-check">
+          <input
+            type="checkbox"
+            checked={clean}
+            disabled={!!busy}
+            onChange={(e) => void setClean(e.target.checked)}
+          />
+          纯净版：不要字幕和花字
+        </label>
+        <span className={`gy-muted${imageCount > maxImages ? ' gy-warntext' : ''}`}>
+          参考图 {imageCount} / {maxImages} 张（商品图 {f.product.imageIds.length} 张）
+        </span>
+      </Card>
       <AdSummary
         items={items}
         ctx={ctx}
@@ -374,6 +415,99 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
                       label={`镜头 ${i + 1} `}
                       onChange={(lines) => setShot(i, { lines })}
                     />
+                    <div className="row3 gy-sbcap">
+                      <label>
+                        画面文案
+                        <input
+                          className="gy-input"
+                          maxLength={60}
+                          aria-label={`镜头 ${i + 1} 的画面文案`}
+                          placeholder={clean ? '纯净版不用' : '画面上的字，比如：这一次 重新定义'}
+                          value={s.caption ?? ''}
+                          onChange={(e) => setShot(i, { caption: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        位置和样式
+                        <input
+                          className="gy-input"
+                          maxLength={40}
+                          aria-label={`镜头 ${i + 1} 的文案位置和样式`}
+                          placeholder="画面中间，大号白字"
+                          value={s.captionLook ?? ''}
+                          onChange={(e) => setShot(i, { captionLook: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    {f.product.imageIds.length > 1 && (
+                      <div
+                        className="gy-sbimgs"
+                        role="group"
+                        aria-label={`镜头 ${i + 1} 用哪几张商品图`}
+                      >
+                        <span>商品图</span>
+                        {f.product.imageIds.map((id) => {
+                          const on = (s.productImages ?? []).includes(id);
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              className="gy-sbimg"
+                              aria-pressed={on}
+                              aria-label={`镜头 ${i + 1} 用${imgLabel(id)}`}
+                              onClick={() =>
+                                setShot(i, {
+                                  productImages: on
+                                    ? (s.productImages ?? []).filter((x) => x !== id)
+                                    : [...(s.productImages ?? []), id],
+                                })
+                              }
+                            >
+                              <Thumb id={id} label={imgLabel(id)} />
+                            </button>
+                          );
+                        })}
+                        <small className="gy-muted">不选就按商品图整体来</small>
+                      </div>
+                    )}
+                    <div className="gy-sbrefs" aria-label={`镜头 ${i + 1} 的参考图`}>
+                      <span>参考图</span>
+                      {(s.refs ?? []).map((r, k) => (
+                        <span className="gy-sbref" key={r.id}>
+                          <Thumb id={r.id} />
+                          <input
+                            className="gy-input"
+                            maxLength={30}
+                            aria-label={`镜头 ${i + 1} 参考图 ${k + 1} 的用途`}
+                            placeholder="用途：场景参考"
+                            value={r.note}
+                            onChange={(e) =>
+                              setShot(i, {
+                                refs: (s.refs ?? []).map((x, j) =>
+                                  j === k ? { ...x, note: e.target.value } : x,
+                                ),
+                              })
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="gy-icon-btn"
+                            aria-label={`删掉镜头 ${i + 1} 参考图 ${k + 1}`}
+                            onClick={() =>
+                              setShot(i, { refs: (s.refs ?? []).filter((_, j) => j !== k) })
+                            }
+                          >
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
+                      {(s.refs ?? []).length < 3 && (
+                        <Btn size="xs" onClick={() => setPickFor(i)}>
+                          <ImagePlus size={12} aria-hidden="true" />
+                          加参考图
+                        </Btn>
+                      )}
+                    </div>
                     <label>
                       出片提示词
                       <textarea
@@ -408,6 +542,35 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
                             <dd>{s[k] as string}</dd>
                           </span>
                         ) : null,
+                      )}
+                      {s.caption ? (
+                        <>
+                          <dt>画面文案</dt>
+                          <dd className={clean ? 'gy-off' : ''}>
+                            「{s.caption}」{s.captionLook && <small> · {s.captionLook}</small>}
+                            {clean && <small> · 纯净版不出</small>}
+                          </dd>
+                        </>
+                      ) : null}
+                      {(s.productImages ?? []).length > 0 && (
+                        <>
+                          <dt>商品图</dt>
+                          <dd className="gy-sbthumbs">
+                            {(s.productImages ?? []).map((id) => (
+                              <Thumb key={id} id={id} label={imgLabel(id)} />
+                            ))}
+                          </dd>
+                        </>
+                      )}
+                      {(s.refs ?? []).length > 0 && (
+                        <>
+                          <dt>参考图</dt>
+                          <dd className="gy-sbthumbs">
+                            {(s.refs ?? []).map((r) => (
+                              <Thumb key={r.id} id={r.id} label={r.note || '参考'} />
+                            ))}
+                          </dd>
+                        </>
                       )}
                       <dt>台词</dt>
                       <dd className="nl">
@@ -520,6 +683,10 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
                   lines: [],
                   sound: '',
                   prompt: '',
+                  caption: '',
+                  captionLook: '',
+                  productImages: [],
+                  refs: [],
                   origin: null,
                 },
               ])
@@ -530,6 +697,17 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
           </button>
         )}
       </Card>
+      {pickFor !== null && draft && (
+        <ImagePicker
+          exclude={(draft[pickFor]?.refs ?? []).map((r) => r.id)}
+          onClose={() => setPickFor(null)}
+          onPick={(a) => {
+            const i = pickFor;
+            setPickFor(null);
+            setShot(i, { refs: [...(draft[i]?.refs ?? []), { id: a.id, note: '' }].slice(0, 3) });
+          }}
+        />
+      )}
       {redo && (
         <Dialog
           title={redo === 'ai' ? '整段重写分镜' : '按分场重排'}

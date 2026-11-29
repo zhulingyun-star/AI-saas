@@ -6,14 +6,24 @@ import { Btn, Card, Notice, Spinner } from '../../gy/ui';
 import { adCheck, AD_CAT_LABEL, type AdContext } from '../../adcheck';
 import { AdText } from './StepStoryboard';
 import { TopBar } from './parts';
+import { StoryRefChips } from './StoryParts';
 import type { StoryStepProps } from './StoryDetail';
-import type { StoryFlow, StoryLine, StoryMessage, StoryScene, StoryScript } from './data';
+import {
+  storyAd,
+  type StoryFlow,
+  type StoryLine,
+  type StoryMessage,
+  type StoryScene,
+  type StoryScript,
+} from './data';
 
-const EXAMPLES = [
-  '下班累了回家，换上这双鞋去夜跑',
-  '闺蜜周末逛街，走了一天脚不累',
-  '第一次面试，出门前换上它',
+const EXAMPLES = ['想拍一条霸总反转短剧', '泰式广告，先惨后爽', '小人国工厂溯源'];
+const REF_EXAMPLES = [
+  '照参考视频的剧情，人物换成小猫',
+  '保留节奏，换成我们的商品',
+  '先说说有哪几种改法',
 ];
+const OWN = '__own__';
 const SCENE_FIELDS = ['place', 'action', 'lines', 'mood', 'product'] as const;
 /** 一处改动落在剧本哪里：返回要高亮的 key（和 data-chg 对上） */
 export function changeKeys(changes: string[]) {
@@ -42,10 +52,11 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
   const [draft, setDraft] = useState<StoryScript | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const ctx: AdContext = useMemo(
-    () => ({ hasPrice: f.product.analysis.hasPrice, risks: f.product.analysis.risks }),
-    [f.product.analysis],
-  );
+  const ctx: AdContext = useMemo(() => storyAd(f), [f]);
+  const [promo, setPromo] = useState(f.setup.promo);
+  useEffect(() => setPromo(f.setup.promo), [f.setup.promo]);
+  const [ownStyle, setOwnStyle] = useState<string | null>(null);
+  const styles = f.options.styles ?? [];
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = listRef.current;
@@ -101,6 +112,33 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
       setBusy(false);
     }
   };
+  const setup = async (body: Record<string, unknown>, done: string) => {
+    setBusy(true);
+    setErr('');
+    try {
+      apply(
+        await put<StoryFlow>(`/clients/${client.id}/projects/${pid}/story/setup`, {
+          revision: f.revision,
+          ...body,
+        }),
+      );
+      notify(done);
+      return true;
+    } catch (e) {
+      setErr((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setStyle = (style: string) => {
+    if (style === (sc.data.style ?? '')) return;
+    void saveScript(
+      { ...cloneScript(sc.data), style },
+      false,
+      `${style ? `风格改成「${style}」` : '不限风格'}${sc.confirmed ? '，剧本要重新确认' : ''}`,
+    ).then((ok) => ok && setOwnStyle(null));
+  };
   const persona = (name: string) => {
     const p = f.product.personas.find((x) => x.name === name);
     void (async () => {
@@ -122,6 +160,102 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
   const lineHits = (s: StoryScript) =>
     s.scenes.reduce((n, x) => n + x.lines.reduce((m, l) => m + adCheck(l.text, ctx).length, 0), 0);
   const nHits = lineHits(draft ?? sc.data);
+  const curStyle = sc.data.style ?? '';
+  const styleValue =
+    ownStyle !== null ? OWN : !curStyle || styles.includes(curStyle) ? curStyle : OWN;
+  const promoDirty = promo.trim() !== f.setup.promo;
+  const setupBar = (
+    <Card className="gy-ssetup" aria-label="这条怎么拍">
+      <span className="k">参考视频</span>
+      <span className="v">
+        <StoryRefChips
+          refs={f.setup.references}
+          max={f.options.maxRefs ?? 2}
+          busy={busy}
+          onChange={(next) =>
+            void setup(
+              { referenceIds: next.map((x) => x.assetId) },
+              next.length > f.setup.references.length ? '已加参考视频' : '已去掉参考视频',
+            )
+          }
+        />
+        {!f.setup.references.length && (
+          <small className="gy-muted">可选，照它的剧情和节奏改编</small>
+        )}
+      </span>
+      <label className="k" htmlFor="story-style">
+        风格
+      </label>
+      <span className="v">
+        <select
+          id="story-style"
+          className="gy-select"
+          value={styleValue}
+          disabled={busy || sending || editing}
+          onChange={(e) => {
+            if (e.target.value === OWN) setOwnStyle(styles.includes(curStyle) ? '' : curStyle);
+            else setStyle(e.target.value);
+          }}
+        >
+          <option value="">不限</option>
+          {styles.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+          <option value={OWN}>自己写…</option>
+        </select>
+        {styleValue === OWN && (
+          <form
+            className="gy-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setStyle((ownStyle ?? curStyle).trim());
+            }}
+          >
+            <input
+              className="gy-input"
+              maxLength={40}
+              aria-label="自己写风格"
+              placeholder="比如：复古港风、黏土动画"
+              value={ownStyle ?? curStyle}
+              disabled={busy || editing}
+              onChange={(e) => setOwnStyle(e.target.value)}
+            />
+            {ownStyle !== null && ownStyle.trim() !== curStyle && (
+              <Btn size="xs" type="submit" busy={busy}>
+                保存
+              </Btn>
+            )}
+          </form>
+        )}
+      </span>
+      <label className="k" htmlFor="story-promo">
+        这次的活动
+      </label>
+      <form
+        className="v gy-row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void setup({ promo: promo.trim() }, promo.trim() ? '活动已保存' : '已清空活动');
+        }}
+      >
+        <input
+          id="story-promo"
+          className="gy-input"
+          maxLength={300}
+          value={promo}
+          placeholder="比如：双十一直降 6 折；拍一到手 6 袋；送 6 包试吃（没有就空着）"
+          onChange={(e) => setPromo(e.target.value)}
+        />
+        {promoDirty && (
+          <Btn size="xs" type="submit" busy={busy}>
+            保存
+          </Btn>
+        )}
+      </form>
+    </Card>
+  );
   const bar = editing ? (
     <TopBar
       actions={
@@ -219,9 +353,9 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
           <div className="gy-chatempty">
             {f.aiEnabled ? (
               <>
-                <b>说说想拍什么故事</b>
+                <b>说说想拍什么，先一起商量</b>
                 <span className="gy-row wrap">
-                  {EXAMPLES.map((x) => (
+                  {(f.setup.references.length ? REF_EXAMPLES : EXAMPLES).map((x) => (
                     <button key={x} type="button" className="gy-chip" onClick={() => setText(x)}>
                       {x}
                     </button>
@@ -246,6 +380,27 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
             }
           />
         ))}
+        {!pending &&
+          f.aiEnabled &&
+          (() => {
+            const last = f.messages[f.messages.length - 1];
+            const sugs = last?.role === 'assistant' ? (last.suggestions ?? []) : [];
+            return sugs.length ? (
+              <div className="gy-sugs" role="group" aria-label="快捷回复">
+                {sugs.map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    className="gy-chip"
+                    disabled={editing}
+                    onClick={() => void send(x)}
+                  >
+                    {x}
+                  </button>
+                ))}
+              </div>
+            ) : null;
+          })()}
         {pending && (
           <>
             <div className={`gy-msg me${pending.state === 'failed' ? ' fail' : ''}`}>
@@ -315,7 +470,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
                 ? '先保存或取消正在改的剧本'
                 : sc.saved
                   ? '比如：第二场改成雨夜'
-                  : '比如：下班累了回家，换上这双鞋去夜跑'
+                  : '说说想拍什么，比如：照参考视频改成小猫版'
           }
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -342,6 +497,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
     <>
       {bar}
       {err && <Notice tone="error">{err}</Notice>}
+      {setupBar}
       <div className="gy-story">
         {chat}
         <Card className="gy-script" aria-label="剧本">
@@ -405,9 +561,29 @@ export function ScriptView({
       <div className="hd">
         <h3 className={cls(hl, 'title')}>{s.title || <em>还没起名</em>}</h3>
         <span className={`gy-pill idle${cls(hl, 'duration')}`}>{s.duration} 秒</span>
+        {s.style && <span className={`gy-pill idle${cls(hl, 'style')}`}>{s.style}</span>}
         {flow.script.source === 'AI' && <i className="gy-srctag">AI 写的</i>}
       </div>
       <p className={`logline${cls(hl, 'logline')}`}>{s.logline || <em>还没有一句话梗概</em>}</p>
+      {s.adapt && (
+        <div className={`gy-adapt${cls(hl, 'adapt')}`}>
+          {s.adapt.refs.length > 0 && (
+            <span>改编自 {s.adapt.refs.map((r) => `「${r.name}」`).join('')}</span>
+          )}
+          {s.adapt.keep && (
+            <span>
+              <b>保留</b>
+              {s.adapt.keep}
+            </span>
+          )}
+          {s.adapt.change && (
+            <span>
+              <b>改了</b>
+              {s.adapt.change}
+            </span>
+          )}
+        </div>
+      )}
       <div className="gy-bible">
         <section>
           <b>人物</b>
@@ -547,6 +723,65 @@ function ScriptForm({
           onChange={(e) => set({ logline: e.target.value })}
         />
       </label>
+      <label>
+        风格
+        <input
+          className="gy-input"
+          maxLength={40}
+          list="story-styles"
+          value={s.style ?? ''}
+          aria-label="剧本风格"
+          placeholder="选一个，或自己写"
+          onChange={(e) => set({ style: e.target.value })}
+        />
+        <datalist id="story-styles">
+          {(flow.options.styles ?? []).map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+      </label>
+      {(s.adapt || flow.setup.references.length > 0) && (
+        <div className="row2 gy-sfadapt">
+          <label>
+            保留了参考视频的什么
+            <textarea
+              className="gy-textarea"
+              rows={2}
+              maxLength={200}
+              aria-label="保留了参考视频的什么"
+              value={s.adapt?.keep ?? ''}
+              onChange={(e) =>
+                set({
+                  adapt: {
+                    refs: s.adapt?.refs ?? [],
+                    change: s.adapt?.change ?? '',
+                    keep: e.target.value,
+                  },
+                })
+              }
+            />
+          </label>
+          <label>
+            改了什么
+            <textarea
+              className="gy-textarea"
+              rows={2}
+              maxLength={200}
+              aria-label="改了参考视频的什么"
+              value={s.adapt?.change ?? ''}
+              onChange={(e) =>
+                set({
+                  adapt: {
+                    refs: s.adapt?.refs ?? [],
+                    keep: s.adapt?.keep ?? '',
+                    change: e.target.value,
+                  },
+                })
+              }
+            />
+          </label>
+        </div>
+      )}
       <fieldset>
         <legend>人物</legend>
         {s.characters.map((c, i) => (
@@ -582,7 +817,7 @@ function ScriptForm({
             <input
               className="gy-input wide"
               maxLength={200}
-              placeholder="固定外观：年龄段、发型、衣着"
+              placeholder="固定外观：年龄、发型、衣着；动物写品种、毛色"
               aria-label={`人物 ${i + 1} 外观`}
               value={c.look}
               onChange={(e) =>

@@ -17,6 +17,12 @@ import static com.shangzhen.workbench.StoryScripts.*;
  *  - 分镜：AI 把剧本拆成镜头并给每镜写出片提示词（project_story_boards），每镜可改、可恢复 AI 原文、可单镜重写、可整段重拆；也可以按分场自己写。
  *  - 出片：分镜确认后拼出分段出片词，每一版 = jobs 一行，审片、改这一版再出、对比、接力、资产库都和别的创作方式共用。
  * 文字模型没配置（AI_MODE=local）时：对话接口返回 503（页面上禁用输入），不编任何 AI 回复；剧本和分镜可以手动写，出片照常（视频接口没启用时只记下、不发出）。
+ *
+ * 项目上的故事设置（projects.config，PUT /story/setup 改）：
+ *  - storyRefs：选的参考视频（0 到 2 条），拆解结果（镜头、台词、结构总结、开头类型）作为素材喂给对话和拆分镜；同时写进 referenceLinks，参考视频库能看到被哪些项目用过；
+ *  - storyPromo：这次的活动（用户给的才算）。填了就算有价格依据，台词里的活动和价格照它写；
+ *  - storyClean：纯净版（不要字幕和花字），打开后出片词里写明画面上不要任何文字，每镜画面文案也不进出片词；
+ *  - productImageLabels：给商品图标的规格（「大型犬包装」），每镜指定用哪张商品图时写进出片词。商品库本身没有规格的概念，这里只是项目里的标注。
  */
 @Service
 public class StoryFlowService {
@@ -25,9 +31,13 @@ public class StoryFlowService {
     private static final TypeReference<List<String>> STRINGS=new TypeReference<>(){};
     static final int MESSAGE_LENGTH=500,CONTEXT_MESSAGES=20;
     private final Store s;private final ProjectFlowService flow;private final ProductAnalysisService analysis;private final ProductLibraryService products;
-    private final MediaService media;private final AiService ai;private final VideoApiClient video;
-    public StoryFlowService(Store s,ProjectFlowService flow,ProductAnalysisService analysis,ProductLibraryService products,MediaService media,AiService ai,VideoApiClient video){
-        this.s=s;this.flow=flow;this.analysis=analysis;this.products=products;this.media=media;this.ai=ai;this.video=video;
+    private final MediaService media;private final AiService ai;private final VideoApiClient video;private final ReferenceLibraryService refs;
+    static final int PROMO_LENGTH=300,LABEL_LENGTH=20,MAX_REFS=2;
+    /** 抖音、小红书、快手的分享链接：打不开，提示先传到参考视频库 */
+    static final java.util.regex.Pattern LINK=java.util.regex.Pattern.compile("(?i)(https?://\\S*)?(douyin\\.com|iesdouyin\\.com|xiaohongshu\\.com|xhslink\\.com|kuaishou\\.com|v\\.kuaishou)");
+    static final String LINK_REPLY="链接我打不开，也不会去抓。先把这条视频下载下来，传到参考视频库，再点对话框上方的「加参考」选它；拆解好以后我就能照它的剧情和节奏改编。";
+    public StoryFlowService(Store s,ProjectFlowService flow,ProductAnalysisService analysis,ProductLibraryService products,MediaService media,AiService ai,VideoApiClient video,ReferenceLibraryService refs){
+        this.s=s;this.flow=flow;this.analysis=analysis;this.products=products;this.media=media;this.ai=ai;this.video=video;this.refs=refs;
     }
 
     // ---------- 读 ----------
@@ -49,7 +59,7 @@ public class StoryFlowService {
         if(x==null) return null;
         List<Prop> props=new ArrayList<>();props.add(product);
         for(Prop o:x.props()) if(!o.product()&&!PRODUCT_ID.equals(o.id())) props.add(o);
-        return new Script(x.title(),x.logline(),x.duration(),x.characters(),x.places(),props,x.scenes());
+        return new Script(x.title(),x.logline(),x.duration(),x.characters(),x.places(),props,x.scenes(),x.style(),x.adapt()).norm();
     }
     private ScriptRow script(String client,Project p){
         return s.db.query("SELECT script_json,origin_json,source,confirmed,revision FROM project_story_scripts WHERE client_id=? AND project_id=?",
@@ -57,19 +67,126 @@ public class StoryFlowService {
     }
     private BoardRow board(String client,String id){
         return s.db.query("SELECT script_revision,source,shots_json,confirmed,revision FROM project_story_boards WHERE client_id=? AND project_id=?",
-            (r,n)->new BoardRow(r.getInt(1),r.getString(2),s.read(r.getString(3),SHOTS),r.getBoolean(4),r.getInt(5)),client,id).stream().findFirst().orElse(null);
+            (r,n)->new BoardRow(r.getInt(1),r.getString(2),s.read(r.getString(3),SHOTS).stream().map(BoardShot::norm).toList(),r.getBoolean(4),r.getInt(5)),client,id).stream().findFirst().orElse(null);
     }
     private List<Map<String,Object>> messages(String client,String id){
-        return s.db.query("SELECT id,seq,role,content,script_revision,changes_json,created_by,created_at FROM project_story_messages WHERE client_id=? AND project_id=? ORDER BY seq",(r,n)->{
+        return s.db.query("SELECT id,seq,role,content,script_revision,changes_json,created_by,created_at,suggestions_json FROM project_story_messages WHERE client_id=? AND project_id=? ORDER BY seq",(r,n)->{
             Map<String,Object> m=new LinkedHashMap<>();
             m.put("id",r.getString(1));m.put("seq",r.getInt(2));m.put("role",r.getString(3));m.put("content",r.getString(4));
             int rev=r.getInt(5);m.put("scriptRevision",r.wasNull()?null:rev);
             m.put("changes",r.getString(6)==null?List.of():s.read(r.getString(6),STRINGS));
             m.put("by",r.getString(7));m.put("createdAt",r.getTimestamp(8).toLocalDateTime().toString());
+            m.put("suggestions",r.getString(9)==null?List.of():s.read(r.getString(9),STRINGS));
             return m;
         },client,id);
     }
     private static boolean stale(ScriptRow sr,BoardRow b){return b!=null&&(sr==null||b.scriptRevision()!=sr.revision());}
+
+    // ---------- 故事设置：参考视频、活动、纯净版、商品图规格 ----------
+    static List<String> refIds(Project p){return p.config().get("storyRefs") instanceof List<?> l?l.stream().map(Object::toString).toList():List.of();}
+    static String promo(Project p){return str(p.config().get("storyPromo")).trim();}
+    static boolean clean(Project p){return Boolean.TRUE.equals(p.config().get("storyClean"));}
+    @SuppressWarnings("unchecked")
+    static Map<String,String> labels(Project p){
+        Map<String,String> out=new LinkedHashMap<>();
+        if(p.config().get("productImageLabels") instanceof Map<?,?> m) m.forEach((k,v)->{if(!str(v).isBlank()) out.put(str(k),str(v));});
+        return out;
+    }
+    /** 选的参考视频（删掉了的跳过）：给页面看的卡片 */
+    private List<Map<String,Object>> refCards(String client,Project p){
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(String id:refIds(p)){
+            Map<String,Object> d;
+            try{d=refs.detail(client,id);}catch(ResponseStatusException e){continue;}
+            Map<String,Object> c=new LinkedHashMap<>();
+            Map<?,?> b=d.get("storyboard") instanceof Map<?,?> m?m:Map.of();
+            c.put("assetId",id);c.put("name",d.get("name"));c.put("hook",d.get("hook"));
+            c.put("ready",Boolean.TRUE.equals(b.get("hasReport")));c.put("status",b.get("status"));
+            c.put("duration",b.get("duration"));c.put("shotCount",b.get("shotCount"));
+            ReferenceStoryboardService.Report r=Boolean.TRUE.equals(b.get("hasReport"))?flow.report(client,id):null;
+            c.put("summary",r==null?"":str(r.summary()));
+            out.add(c);
+        }
+        return out;
+    }
+    /** 喂给 AI 的参考视频拆解：只给拆完的；每条的镜头（画面、机位、转场、特效、画面文字、这一镜的任务、这一镜的台词）、结构总结、开头类型、音乐 */
+    @SuppressWarnings("unchecked")
+    List<Map<String,Object>> refMaterial(String client,Project p){
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(String id:refIds(p)){
+            Map<String,Object> d;
+            try{d=refs.detail(client,id);}catch(ResponseStatusException e){continue;}
+            ReferenceStoryboardService.Report r=flow.report(client,id);
+            if(r==null) continue;
+            Map<String,String> tasks=d.get("shotTasks") instanceof Map<?,?> t?(Map<String,String>)t:Map.of();
+            List<Map<String,Object>> shots=new ArrayList<>();
+            for(int i=0;i<r.shots().size()&&i<30;i++){
+                ReferenceStoryboardService.Shot x=r.shots().get(i);boolean last=i==r.shots().size()-1;
+                Map<String,Object> m=new LinkedHashMap<>();
+                m.put("no",i+1);m.put("time",String.format(Locale.ROOT,"%.1f~%.1f 秒",x.start(),x.end()));
+                m.put("action",clip(str(x.action()),160));m.put("camera",clip(str(x.camera()),60));
+                if(!str(x.transition()).isBlank()) m.put("transition",clip(str(x.transition()),40));
+                if(!str(x.effects()).isBlank()) m.put("effects",clip(str(x.effects()),80));
+                if(!str(x.text()).isBlank()) m.put("screenText",clip(str(x.text()),80));
+                if(tasks.containsKey(x.id())) m.put("task",tasks.get(x.id()));
+                List<String> said=new ArrayList<>();
+                for(ReferenceStoryboardService.Line l:r.dialogue()){double mid=(l.start()+l.end())/2;if(mid>=x.start()&&(mid<x.end()||last&&mid<=x.end()+0.001)&&!str(l.text()).isBlank()) said.add(clip(l.text().trim(),60));}
+                if(!said.isEmpty()) m.put("lines",said);
+                shots.add(m);
+            }
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("name",d.get("name"));m.put("hook",str(d.get("hook")));m.put("duration",Math.round(r.duration()*10)/10.0);
+            m.put("summary",str(r.summary()));m.put("music",str(r.music()));m.put("shots",shots);
+            out.add(m);
+        }
+        return out;
+    }
+    /** 拆完的参考视频的名字（写进剧本的 adapt.refs） */
+    private List<RefNote> refNotes(String client,Project p){
+        return refCards(client,p).stream().filter(c->Boolean.TRUE.equals(c.get("ready"))).map(c->new RefNote(str(c.get("assetId")),clip(str(c.get("name")),60))).toList();
+    }
+    /** 商品的每张图：编号（从 1 开始，出片时的顺序）和标的规格 */
+    private static List<Map<String,Object>> imageList(Project p){
+        List<Map<String,Object>> out=new ArrayList<>();Map<String,String> l=labels(p);List<String> ids=productImages(p);
+        for(int i=0;i<ids.size();i++){Map<String,Object> m=new LinkedHashMap<>();m.put("no",i+1);m.put("label",l.getOrDefault(ids.get(i),""));out.add(m);}
+        return out;
+    }
+    public record SetupInput(int revision,List<String> referenceIds,String promo,Boolean clean,Map<String,String> imageLabels) {}
+    /** 改故事设置：只改给了的那几项；不影响剧本和分镜的确认状态（出片词按最新设置拼） */
+    @Transactional
+    public Map<String,Object> setup(String client,String user,String id,SetupInput in){
+        Project p=project(client,id);
+        if(p.revision()!=in.revision()) throw conflict();
+        Map<String,Object> config=new LinkedHashMap<>(p.config());List<String> what=new ArrayList<>();
+        if(in.referenceIds()!=null){
+            List<String> ids=in.referenceIds().stream().map(ProjectFlowService::str).map(String::trim).filter(x->!x.isEmpty()).distinct().toList();
+            if(ids.size()>MAX_REFS) throw Store.bad("参考视频最多选 "+MAX_REFS+" 条");
+            List<Map<String,Object>> links=flow.storyReferenceLinks(client,ids);
+            if(ids.isEmpty()){config.remove("storyRefs");config.remove("referenceLinks");}
+            else {config.put("storyRefs",ids);config.put("referenceLinks",links);}
+            what.add("参考视频 "+ids.size()+" 条");
+        }
+        if(in.promo()!=null){
+            String t=in.promo().trim();
+            if(t.length()>PROMO_LENGTH) throw Store.bad("活动最多 "+PROMO_LENGTH+" 字");
+            if(t.isEmpty()) config.remove("storyPromo"); else config.put("storyPromo",t);
+            what.add(t.isEmpty()?"清空活动":"活动");
+        }
+        if(in.clean()!=null){config.put("storyClean",in.clean());what.add(in.clean()?"纯净版":"带文案");}
+        if(in.imageLabels()!=null){
+            Set<String> allowed=new HashSet<>(productImages(p));Map<String,String> next=new LinkedHashMap<>();
+            for(Map.Entry<String,String> e:in.imageLabels().entrySet()){
+                String v=str(e.getValue()).trim();
+                if(v.length()>LABEL_LENGTH) throw Store.bad("商品图的规格最多 "+LABEL_LENGTH+" 字");
+                if(allowed.contains(str(e.getKey()))&&!v.isEmpty()) next.put(str(e.getKey()),v);
+            }
+            if(next.isEmpty()) config.remove("productImageLabels"); else config.put("productImageLabels",next);
+            what.add("商品图规格");
+        }
+        flow.writeConfig(client,p,p.name(),config);
+        s.audit(client,user,"故事设置",p.name()+(what.isEmpty()?"":" / "+String.join("、",what)));
+        return flow(client,id);
+    }
 
     public Map<String,Object> flow(String client,String id){
         Project p=project(client,id);Map<String,Asset> assets=flow.assets(client);
@@ -81,6 +198,9 @@ public class StoryFlowService {
         settings.put("personaName",str(p.config().get("personaName")));settings.put("personaId",str(p.config().get("personaId")));
         settings.put("approach","");settings.put("facts",p.facts());settings.put("duration",sr==null?15:sr.data().duration());
         out.put("settings",settings);
+        Map<String,Object> setup=new LinkedHashMap<>();
+        setup.put("references",refCards(client,p));setup.put("promo",promo(p));setup.put("clean",clean(p));setup.put("imageLabels",labels(p));
+        out.put("setup",setup);
         out.put("product",flow.productInfo(client,p,assets));
         Map<String,Object> sc=new LinkedHashMap<>();
         sc.put("saved",sr!=null);sc.put("confirmed",sr!=null&&sr.confirmed());sc.put("revision",sr==null?0:sr.revision());
@@ -94,12 +214,13 @@ public class StoryFlowService {
         sb.put("source",b==null?"":b.source());sb.put("stale",stale(sr,b));sb.put("scriptRevision",b==null?0:b.scriptRevision());
         sb.put("shots",b==null?List.of():b.shots());
         boolean ready=sr!=null&&sr.confirmed()&&b!=null&&b.confirmed()&&!stale(sr,b);
-        sb.put("draftSegments",ready?compose(sr.data(),b.shots(),ratio(p),str(p.config().get("productName")),productImages(p).size(),carried(client,id)):List.of());
+        sb.put("draftSegments",ready?compose(sr.data(),b.shots(),ratio(p),str(p.config().get("productName")),productImages(p),labels(p),clean(p),carried(client,id)):List.of());
+        sb.put("imageCount",b==null?productImages(p).size():imageOrder(productImages(p),b.shots()).size());
         out.put("board",sb);
         out.put("ignores",s.db.queryForList("SELECT item_key FROM project_ad_ignores WHERE project_id=? ORDER BY created_at",String.class,id));
         out.put("versions",flow.versions(client,id));
         out.put("videoEnabled",video.enabled());out.put("aiEnabled",ai.enabled());
-        out.put("options",Map.of("durations",DURATIONS,"narrator",NARRATOR,"productId",PRODUCT_ID));
+        out.put("options",Map.of("durations",DURATIONS,"narrator",NARRATOR,"productId",PRODUCT_ID,"styles",new ArrayList<>(STYLES.keySet()),"maxImages",MAX_IMAGES,"maxRefs",MAX_REFS));
         return out;
     }
 
@@ -149,7 +270,8 @@ public class StoryFlowService {
         Map<String,List<String>> understanding=u.get("understanding") instanceof Map<?,?> m?(Map<String,List<String>>)m:Map.of();
         List<ProductLibraryService.Persona> personas=u.get("personas") instanceof List<?> l?l.stream().filter(ProductLibraryService.Persona.class::isInstance).map(ProductLibraryService.Persona.class::cast).toList():List.of();
         Object report=a.get("report");Object risks=report instanceof Map<?,?> r&&r.get("exaggeration_risks") instanceof List<?> rl?rl:List.of();
-        return new Material(str(p.config().get("productName")),p.facts(),understanding,personas,risks,report!=null&&hasPrice(s.write(report)),AdCheck.productWords(risks));
+        // 项目填了这次的活动，就算有价格依据（活动文本作为事实交给 AI）
+        return new Material(str(p.config().get("productName")),p.facts(),understanding,personas,risks,report!=null&&hasPrice(s.write(report))||!promo(p).isEmpty(),AdCheck.productWords(risks));
     }
     /** 商品资料只给已核对的商品事实和商品理解（不给原始分析里的待验证内容），外加人群和不能夸大的说法 */
     private Map<String,Object> context(Project p,Material m){
@@ -160,6 +282,7 @@ public class StoryFlowService {
         in.put("persona",pr!=null?pr:persona.isBlank()?"没指定，按商品的人群挑最合适的":persona);
         in.put("personas",m.personas().stream().map(ProductLibraryService.Persona::name).toList());
         in.put("hasPrice",m.hasPrice());in.put("productRisks",m.risks());
+        String promo=promo(p);if(!promo.isEmpty()) in.put("promo",promo);
         return in;
     }
 
@@ -175,27 +298,46 @@ public class StoryFlowService {
         s.db.queryForObject("SELECT id FROM projects WHERE id=? FOR UPDATE",String.class,id);
         ScriptRow sr=script(client,p);
         if((sr==null?0:sr.revision())!=scriptRevision) throw new ResponseStatusException(HttpStatus.CONFLICT,"剧本刚被改过，请刷新后再说");
+        // 贴了抖音、小红书链接：不去抓，也不问模型，直接提示先传到参考视频库
+        if(LINK.matcher(text).find()){
+            saveTurn(client,user,id,text,LINK_REPLY,null,null,List.of());
+            touch(id);s.audit(client,user,"故事对话",p.name()+" / 贴了链接");
+            Map<String,Object> out=flow(client,id);out.put("changes",List.of());
+            return out;
+        }
         Material m=material(client,p);Prop product=productProp(p);
         Script cur=sr==null?StoryScripts.empty(product):sr.data();
         List<Map<String,Object>> history=messages(client,id);
         Map<String,Object> input=context(p,m);
         input.put("script",cur);input.put("scriptConfirmed",sr!=null&&sr.confirmed());
+        input.put("style",cur.style());input.put("styles",STYLES.keySet());
+        List<Map<String,Object>> material=refMaterial(client,p);
+        if(!material.isEmpty()) input.put("references",material);
+        List<String> pending=refCards(client,p).stream().filter(c->!Boolean.TRUE.equals(c.get("ready"))).map(c->str(c.get("name"))).toList();
+        if(!pending.isEmpty()) input.put("referencesNotReady",pending);
         input.put("history",history.subList(Math.max(0,history.size()-CONTEXT_MESSAGES),history.size()).stream().map(x->Map.of("role",x.get("role"),"content",x.get("content"))).toList());
         input.put("message",text);
         AiService.StoryTurnDraft d=ai.storyTurn(input,m.hasPrice(),m.productWords());
         Script next;
         try{next=StoryScripts.merge(cur,d.patch(),product,s.json);}
         catch(ResponseStatusException e){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"AI 给的剧本改动不合格（"+e.getReason()+"），剧本没有改动，再发一次试试");}
+        // 有参考视频时，AI 写剧本的这一回合记下参考了哪几条
+        List<RefNote> notes=refNotes(client,p);
+        if(d.patch()!=null&&!d.patch().isEmpty()&&!notes.isEmpty()) next=next.withAdaptRefs(notes);
         List<String> changes=StoryScripts.diff(sr==null?null:cur,next);
         Integer rev=null;
         if(!changes.isEmpty()) rev=writeScript(client,user,p,sr,next,"AI",true,false);
-        int seq=s.db.queryForObject("SELECT COALESCE(MAX(seq),0) FROM project_story_messages WHERE project_id=?",Integer.class,id);
-        var now=Store.now();
-        s.db.update("INSERT INTO project_story_messages(id,project_id,client_id,seq,role,content,script_revision,changes_json,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",Store.id(),id,client,seq+1,"user",text,null,null,user,now);
-        s.db.update("INSERT INTO project_story_messages(id,project_id,client_id,seq,role,content,script_revision,changes_json,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",Store.id(),id,client,seq+2,"assistant",d.reply(),rev,changes.isEmpty()?null:s.write(changes),user,now.plusNanos(1000));
+        saveTurn(client,user,id,text,d.reply(),rev,changes,d.suggestions());
         touch(id);s.audit(client,user,"故事对话",p.name()+(changes.isEmpty()?"":" / 改了剧本 "+changes.size()+" 处"));
         Map<String,Object> out=flow(client,id);out.put("changes",changes);
         return out;
+    }
+    private void saveTurn(String client,String user,String id,String text,String reply,Integer rev,List<String> changes,List<String> suggestions){
+        int seq=s.db.queryForObject("SELECT COALESCE(MAX(seq),0) FROM project_story_messages WHERE project_id=?",Integer.class,id);
+        var now=Store.now();
+        s.db.update("INSERT INTO project_story_messages(id,project_id,client_id,seq,role,content,script_revision,changes_json,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",Store.id(),id,client,seq+1,"user",text,null,null,user,now);
+        s.db.update("INSERT INTO project_story_messages(id,project_id,client_id,seq,role,content,script_revision,changes_json,created_by,created_at,suggestions_json) VALUES(?,?,?,?,?,?,?,?,?,?,?)",Store.id(),id,client,seq+2,"assistant",reply,rev,
+            changes==null||changes.isEmpty()?null:s.write(changes),user,now.plusNanos(1000),suggestions==null||suggestions.isEmpty()?null:s.write(suggestions));
     }
     /** 写一版剧本（对话里 AI 改的或手动改的），留快照；剧本变了，分镜要重新确认 */
     private int writeScript(String client,String user,Project p,ScriptRow sr,Script next,String source,boolean fromAi,boolean confirmed){
@@ -245,19 +387,21 @@ public class StoryFlowService {
             int n=sc.scenes().size(),base=sc.duration()/n,extra=sc.duration()%n;
             for(int i=0;i<n;i++){
                 Scene x=sc.scenes().get(i);
-                shots.add(new BoardShot("k"+(i+1),x.id(),base+(i<extra?1:0),0,0,"","",clip(x.action(),FIELD_LENGTH),"",clip(x.product(),120),x.lines().stream().limit(SHOT_LINES).toList(),"","",null));
+                ShotText t=new ShotText("","",clip(x.action(),FIELD_LENGTH),"",clip(x.product(),120),x.lines().stream().limit(SHOT_LINES).toList(),"","","","");
+                shots.add(StoryScripts.shot("k"+(i+1),x.id(),base+(i<extra?1:0),t,null,List.of(),List.of()));
             }
             source="MANUAL";
         } else {
             if(!ai.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"还没配置文字模型，AI 拆不了分镜；可以自己写分镜");
             Material m=material(client,p);Map<String,Object> input=context(p,m);
             input.put("script",sc);input.put("duration",sc.duration());input.put("ratio",ratioText(ratio(p)));
+            shotContext(client,p,input,true);
             Set<String> ids=new LinkedHashSet<>(sc.scenes().stream().map(Scene::id).toList());
             AiService.StoryShotsDraft d=ai.storyBoard(input,ids,sc.duration(),m.hasPrice(),m.productWords());
-            int i=0;
+            int i=0;boolean clean=clean(p);
             for(AiService.StoryShotDraft x:d.shots()){
-                ShotText t=fromDraft(x,"镜头 "+(i+1));
-                shots.add(new BoardShot("k"+(++i),x.sceneId(),x.duration(),0,0,t.camera(),t.light(),t.visual(),t.action(),t.product(),t.lines(),t.sound(),t.prompt(),t));
+                ShotText t=fromDraft(x,"镜头 "+(i+1),clean);
+                shots.add(StoryScripts.shot("k"+(++i),x.sceneId(),x.duration(),t,t,pickImages(x.productImages(),productImages(p)),List.of()));
             }
             source="AI";
         }
@@ -269,11 +413,23 @@ public class StoryFlowService {
         touch(id);s.audit(client,user,manual?"按分场排分镜":"AI 拆分镜",p.name()+" / "+shots.size()+" 镜");
         return flow(client,id);
     }
-    /** AI 给的一镜：长度超了就截（模型偶尔写长），格式不对的报错 */
-    private static ShotText fromDraft(AiService.StoryShotDraft x,String label){
+    /** 拆分镜、单镜重写都给 AI 的：风格、纯净版、商品图（编号和规格），拆分镜时再加参考视频 */
+    private void shotContext(String client,Project p,Map<String,Object> input,boolean withRefs){
+        input.put("clean",clean(p));input.put("productImages",imageList(p));
+        if(withRefs){List<Map<String,Object>> material=refMaterial(client,p);if(!material.isEmpty()) input.put("references",material);}
+    }
+    /** AI 给的商品图编号（从 1 开始）换成图的 id；超出范围的不要 */
+    static List<String> pickImages(List<Integer> nos,List<String> ids){
+        List<String> out=new ArrayList<>();
+        if(nos!=null) for(Integer n:nos) if(n!=null&&n>=1&&n<=ids.size()&&!out.contains(ids.get(n-1))) out.add(ids.get(n-1));
+        return out;
+    }
+    /** AI 给的一镜：长度超了就截（模型偶尔写长），格式不对的报错；纯净版时不要画面文案 */
+    private static ShotText fromDraft(AiService.StoryShotDraft x,String label,boolean clean){
         Map<String,Object> m=new LinkedHashMap<>();
         m.put("camera",clip(x.camera(),60));m.put("light",clip(x.light(),60));m.put("visual",clip(x.visual(),FIELD_LENGTH));m.put("action",clip(x.action(),FIELD_LENGTH));
         m.put("product",clip(x.product(),120));m.put("sound",clip(x.sound(),120));m.put("prompt",clip(x.prompt(),SHOT_PROMPT));
+        m.put("caption",clean?"":clip(x.caption(),CAPTION_LENGTH));m.put("captionLook",clean?"":clip(x.captionLook(),CAPTION_LOOK));
         List<Map<String,Object>> lines=new ArrayList<>();
         if(x.lines()!=null) for(AiService.StoryLineDraft l:x.lines()) if(l!=null&&!str(l.text()).isBlank()&&lines.size()<SHOT_LINES) lines.add(Map.of("who",clip(str(l.who()),12),"text",clip(str(l.text()),SAY_LENGTH)));
         m.put("lines",lines);
@@ -289,6 +445,7 @@ public class StoryFlowService {
         if(edits==null||edits.isEmpty()) throw Store.bad("至少要有一个镜头");
         if(edits.size()>MAX_SHOTS) throw Store.bad("最多 "+MAX_SHOTS+" 个镜头");
         Set<String> scenes=new HashSet<>(sr==null?List.of():sr.data().scenes().stream().map(Scene::id).toList());
+        List<String> productIds=productImages(p);
         Map<String,BoardShot> old=new HashMap<>();b.shots().forEach(x->old.put(x.id(),x));
         Set<String> used=new HashSet<>();List<BoardShot> next=new ArrayList<>();int k=0;
         for(Map<String,Object> e:edits){
@@ -301,9 +458,11 @@ public class StoryFlowService {
             int d=e.get("duration") instanceof Number num?num.intValue():0;
             if(d<1||d>SHOT_MAX) throw Store.bad(label+"的时长要在 1 到 "+SHOT_MAX+" 秒之间");
             ShotText t=StoryScripts.shotText(e,label);
-            next.add(new BoardShot(sid,scene,d,0,0,t.camera(),t.light(),t.visual(),t.action(),t.product(),t.lines(),t.sound(),t.prompt(),o==null?null:o.origin()));
+            next.add(StoryScripts.shot(sid,scene,d,t,o==null?null:o.origin(),shotImages(e.get("productImages"),productIds),shotRefs(client,e.get("refs"),label)));
         }
         next=StoryScripts.timed(next);
+        int images=imageOrder(productIds,next).size();
+        if(images>MAX_IMAGES) throw Store.bad("商品图加每镜参考图一共 "+images+" 张，最多 "+MAX_IMAGES+" 张");
         if(confirmed){
             if(sr==null||!sr.confirmed()) throw Store.bad("先确认剧本");
             if(b.scriptRevision()!=sr.revision()) throw Store.bad("剧本改过了，先按新剧本重拆分镜");
@@ -314,6 +473,30 @@ public class StoryFlowService {
         touch(id);s.audit(client,user,confirmed?"确认分镜":"保存分镜",p.name());
         if(confirmed) s.db.update("UPDATE work_flow SET phase='PRODUCTION',revision=revision+1,updated_at=? WHERE project_id=? AND phase='PLAN'",Store.now(),id);
         return flow(client,id);
+    }
+    /** 每镜指定的商品图：只认这个商品现在的图 */
+    private static List<String> shotImages(Object raw,List<String> productIds){
+        List<String> out=new ArrayList<>();
+        if(raw instanceof List<?> l) for(Object o:l){String v=str(o).trim();if(productIds.contains(v)&&!out.contains(v)) out.add(v);}
+        return out;
+    }
+    /** 每镜的参考图：资产库里这个客户的图片，最多 3 张，每张一句用途 */
+    private List<ShotRef> shotRefs(String client,Object raw,String label){
+        List<ShotRef> out=new ArrayList<>();
+        if(raw==null) return out;
+        if(!(raw instanceof List<?> l)) throw Store.bad(label+" 的参考图格式不对");
+        for(Object o:l){
+            if(!(o instanceof Map<?,?> r)) throw Store.bad(label+" 的参考图格式不对");
+            String rid=str(r.get("id")).trim(),note=str(r.get("note")).trim();
+            if(rid.isEmpty()||out.stream().anyMatch(x->x.id().equals(rid))) continue;
+            if(note.length()>REF_NOTE) throw Store.bad(label+" 参考图的用途最多 "+REF_NOTE+" 字");
+            Models.Asset a;
+            try{a=s.asset(client,rid);}catch(ResponseStatusException e){throw Store.bad(label+" 的参考图找不到了，换一张");}
+            if(!a.mime().startsWith("image/")) throw Store.bad(label+" 的参考图要是图片");
+            out.add(new ShotRef(rid,note));
+        }
+        if(out.size()>SHOT_REFS) throw Store.bad(label+" 最多 "+SHOT_REFS+" 张参考图");
+        return out;
     }
     /** 单镜重写：分场和时长不变，这一镜的各项和 AI 原文都换成新写的；分镜要重新确认 */
     @Transactional
@@ -330,9 +513,13 @@ public class StoryFlowService {
         input.put("script",sr==null?null:sr.data());input.put("shot",cur.text());input.put("sceneId",cur.sceneId());input.put("duration",cur.duration());
         input.put("prev",at>0?b.shots().get(at-1).text():null);input.put("next",at+1<b.shots().size()?b.shots().get(at+1).text():null);
         if(!ask.isEmpty()) input.put("instruction",ask);
+        shotContext(client,p,input,false);
         AiService.StoryShotDraft d=ai.storyShot(input,m.hasPrice(),m.productWords());
-        ShotText t=fromDraft(d,"镜头 "+(at+1));
-        List<BoardShot> next=new ArrayList<>(b.shots());next.set(at,cur.with(t,t));
+        ShotText t=fromDraft(d,"镜头 "+(at+1),clean(p));
+        BoardShot redone=cur.with(t,t);
+        List<String> picked=pickImages(d.productImages(),productImages(p));
+        if(!picked.isEmpty()) redone=new BoardShot(redone.id(),redone.sceneId(),redone.duration(),redone.start(),redone.end(),redone.camera(),redone.light(),redone.visual(),redone.action(),redone.product(),redone.lines(),redone.sound(),redone.prompt(),redone.origin(),redone.caption(),redone.captionLook(),picked,redone.refs());
+        List<BoardShot> next=new ArrayList<>(b.shots());next.set(at,redone);
         if(s.db.update("UPDATE project_story_boards SET shots_json=?,confirmed=FALSE,revision=revision+1,updated_by=?,updated_at=? WHERE project_id=? AND revision=?",s.write(next),user,Store.now(),id,revision)==0)
             throw new ResponseStatusException(HttpStatus.CONFLICT,"分镜刚被改过，请刷新后再改");
         touch(id);s.audit(client,user,"AI 重写一镜",p.name()+" / 镜头 "+(at+1));
@@ -340,13 +527,32 @@ public class StoryFlowService {
     }
 
     // ---------- 出片 ----------
-    /** 出片词：画面和商品图 + 人物 / 场景 / 道具设定（每镜保持一致）、每一镜的提示词和台词、声音、之前审片说差的原因 */
-    static List<Segment> compose(Script sc,List<BoardShot> shots,String ratio,String productName,int images,List<String> avoid){
+    /**
+     * 出片词：开头写明每张参考图是什么（图1~N 是商品、后面是第几镜的参考图），风格、纯净版或画面文案的要求，人物 / 场景 / 道具设定（每镜保持一致）；
+     * 每一镜的提示词、用哪张商品图、参考图、画面文案（纯净版不写）和台词；声音；之前审片说差的原因。
+     * productIds 是商品图（按出片时的顺序），参考图接在后面，编号按 StoryScripts.imageOrder。
+     */
+    static List<Segment> compose(Script sc,List<BoardShot> shots,String ratio,String productName,List<String> productIds,Map<String,String> labels,boolean clean,List<String> avoid){
         List<Segment> out=new ArrayList<>();int duration=sc.duration();
-        StringBuilder style=new StringBuilder("制作"+ratioText(ratio)+"商品短剧，时长 "+duration+" 秒，按"+ratioText(ratio)+"构图。商品「"+productName+"」的参考图按提交顺序是图1至图"+Math.max(1,images)
-            +"，都是同一件商品；每一镜里商品的外形、颜色、材质和标识位置都要和参考图一致。不要把商品上的印字放大成字幕或花字。");
+        List<String> order=imageOrder(productIds,shots);int n=Math.max(1,productIds.size());
+        java.util.function.Function<String,String> no=idx->"图"+(order.indexOf(idx)+1);
+        StringBuilder style=new StringBuilder("制作"+ratioText(ratio)+"商品短剧，时长 "+duration+" 秒，按"+ratioText(ratio)+"构图。");
+        style.append("参考图按提交顺序编号：").append(n>1?"图1至图"+n+" 是商品「"+productName+"」，都是同一件商品":"图1 是商品「"+productName+"」");
+        List<String> spec=new ArrayList<>();
+        for(String pid:productIds) if(labels!=null&&!str(labels.get(pid)).isBlank()) spec.add(no.apply(pid)+"："+labels.get(pid));
+        if(!spec.isEmpty()) style.append("（").append(String.join("；",spec)).append("）");
+        for(String rid:order.subList(Math.min(order.size(),productIds.size()),order.size())){
+            List<String> where=new ArrayList<>();List<String> notes=new ArrayList<>();
+            for(int i=0;i<shots.size();i++) for(ShotRef r:shots.get(i).refs()) if(r.id().equals(rid)){where.add(String.valueOf(i+1));if(!str(r.note()).isBlank()&&!notes.contains(r.note())) notes.add(r.note());}
+            style.append("；").append(no.apply(rid)).append(" 是第 ").append(String.join("、",where)).append(" 镜的参考图").append(notes.isEmpty()?"":"（"+String.join("、",notes)+"）");
+        }
+        style.append("。每一镜里商品的外形、颜色、材质和标识位置都要和商品图一致；参考图只照它的场景、人物或标识来画，参考图里别的商品不要画进来。");
+        style.append(clean?"这是纯净版：画面上不要出现任何字幕、文字、花字（商品包装上本来的印字照商品图保留）。"
+            :"不要把商品上的印字放大成字幕或花字；画面上的文字只按每一镜写的「画面文案」出现，没写的镜头不加字幕和花字。");
+        String look=str(sc.style()).trim();
+        if(!look.isEmpty()) style.append("\n风格：").append(STYLES.containsKey(look)?STYLES.get(look):look).append("。每一镜都保持这个风格。");
         if(!sc.characters().isEmpty()){
-            style.append("\n人物（每一镜都保持同样的长相、发型和穿着）：");
+            style.append("\n人物（每一镜都保持同样的长相、发型或毛色和穿着）：");
             style.append(String.join("；",sc.characters().stream().map(c->c.name()+(c.role().isBlank()?"":"（"+c.role()+"）")+(c.look().isBlank()?"":"："+c.look())).toList())).append("。");
         }
         if(!sc.places().isEmpty()) style.append("\n场景：").append(String.join("；",sc.places().stream().map(x->x.name()+(x.look().isBlank()?"":"："+x.look())).toList())).append("。");
@@ -360,12 +566,17 @@ public class StoryFlowService {
             List<Line> said=x.lines()==null?List.of():x.lines();
             List<String> talk=said.stream().filter(l->!l.who().equals(NARRATOR)).map(l->l.who()+"：「"+l.text()+"」").toList();
             List<String> voice=said.stream().filter(l->l.who().equals(NARRATOR)).map(l->"「"+l.text()+"」").toList();
+            List<String> imgs=x.productImages().stream().filter(productIds::contains).map(pid->no.apply(pid)+(labels!=null&&!str(labels.get(pid)).isBlank()?"（"+labels.get(pid)+"）":"")).toList();
+            if(!imgs.isEmpty()) t.append("\n这一镜的商品照").append(String.join("、",imgs)).append("画。");
+            List<String> refsHere=x.refs().stream().map(r->no.apply(r.id())+(str(r.note()).isBlank()?"":"（"+r.note()+"）")).toList();
+            if(!refsHere.isEmpty()) t.append("\n这一镜参考").append(String.join("、",refsHere)).append("。");
+            if(!clean&&!str(x.caption()).isBlank()) t.append("\n画面文案（画面上要出现的文字，").append(str(x.captionLook()).isBlank()?"画面中下方，醒目的大号花字":x.captionLook()).append("）：「").append(x.caption()).append("」");
             if(!talk.isEmpty()) t.append("\n人物对白（口型自然）：").append(String.join("",talk));
             if(!voice.isEmpty()) t.append("\n画外音（声音来自画面之外，不生成字幕）：").append(String.join("",voice));
             out.add(new Segment("shot-"+(i+1),"镜头 "+(i+1),t.toString()));
         }
         List<String> sounds=shots.stream().map(BoardShot::sound).filter(x->x!=null&&!x.isBlank()).distinct().toList();
-        out.add(new Segment("sound","声音",(sounds.isEmpty()?"":"环境音和声音："+String.join("；",sounds)+"。")+"人物对白口型自然；画外音只作为声音，语气自然、吐字清楚，不生成对白字幕。"));
+        out.add(new Segment("sound","声音",(sounds.isEmpty()?"":"环境音和声音："+String.join("；",sounds)+"。")+"人物对白口型自然；画外音只作为声音，语气自然、吐字清楚，不生成对白字幕。"+(clean?"整条视频不出现任何字幕。":"")));
         if(avoid!=null&&!avoid.isEmpty()) out.add(new Segment("avoid","要避开的问题","之前审片说差的地方，这一版要避开："+String.join("；",avoid)));
         return out;
     }
@@ -398,8 +609,14 @@ public class StoryFlowService {
         if(note.length()>200) throw Store.bad("改动说明最多 200 字");
         List<String> images=orderedImages(media.productMembers(client,anchorOf(p))).stream().map(Asset::id).toList();
         if(images.isEmpty()||images.size()>30) throw Store.bad("商品需要 1 到 30 张图片");
+        // 每镜参考图接在商品图后面一起发（和出片词里写的编号一致），一共不超过 30 张
+        List<String> all=imageOrder(images,b.shots());
+        if(all.size()>MAX_IMAGES) throw Store.bad("商品图加每镜参考图一共 "+all.size()+" 张，最多 "+MAX_IMAGES+" 张；去分镜里删掉一些参考图");
+        List<String> extra=new ArrayList<>(all.subList(images.size(),all.size()));
+        for(String rid:extra){Asset a;try{a=s.asset(client,rid);}catch(ResponseStatusException e){throw Store.bad("有一张参考图已经删掉了，去分镜里换一张");}if(!a.mime().startsWith("image/")) throw Store.bad("视频参考素材必须是图片");}
         Map<String,Object> config=new LinkedHashMap<>(p.config());
         config.put("productAssetIds",images);config.put("generationPrompt",prompt);config.put("promptSegments",segments);
+        if(extra.isEmpty()) config.remove("storyReferenceImageIds"); else config.put("storyReferenceImageIds",extra);
         config.put("changeNote",note);config.put("carriedReasons",avoid);
         if(basedOn.isEmpty()) config.remove("basedOnJobId"); else config.put("basedOnJobId",basedOn);
         config.put("storyTitle",sr.data().title());config.put("storyScene",sr.data().scenes().isEmpty()?"":sr.data().scenes().get(0).place());

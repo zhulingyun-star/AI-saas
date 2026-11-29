@@ -81,6 +81,8 @@ export interface Lane {
   /** 接力“换开头 / 换人群”用 */
   hook: string;
   personaName: string;
+  /** 广告用语检查的依据；不给就按商品分析（故事项目填了这次的活动时按活动） */
+  ad?: AdContext;
   /** 还不能出片时的顶部操作条 */
   notReady: { msg: ReactNode; actions: ReactNode };
   /** 不在出片、不在确认时的顶部操作条；不给就用默认的“出第一版 / 改最新一版再出” */
@@ -125,7 +127,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
     const t = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, [running]);
-  const ctx: AdContext = {
+  const ctx: AdContext = lane.ad ?? {
     hasPrice: flow.product.analysis.hasPrice,
     risks: flow.product.analysis.risks,
   };
@@ -200,7 +202,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
     next.delete('from');
     setParams(next, { replace: true });
     if (!kind || !v.hasOutput) return;
-    if (kind[0] === 'price' && !flow.product.analysis.hasPrice) {
+    if (kind[0] === 'price' && !ctx.hasPrice) {
       notify(PRICE_NO);
       return;
     }
@@ -624,7 +626,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                     <div className="gy-rlrow">
                       <span>基于这条再做一条</span>
                       {RELAY.map(([k, t]) => {
-                        const off = k === 'price' && !flow.product.analysis.hasPrice;
+                        const off = k === 'price' && !ctx.hasPrice;
                         return (
                           <Btn
                             key={k}
@@ -638,7 +640,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                           </Btn>
                         );
                       })}
-                      {!flow.product.analysis.hasPrice && (
+                      {!ctx.hasPrice && (
                         <small>换价格说法要先在商品库补真实价格</small>
                       )}
                     </div>

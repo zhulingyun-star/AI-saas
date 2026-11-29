@@ -230,6 +230,9 @@ public class VideoLibraryService {
         } else if(m.equals("STORY")){
             // 故事：没有开头类型；方向就是剧本标题，场景是第一场的场景（出片时记在快照里）
             dirTitle=str(snap.config().get("storyTitle"));scene=str(snap.config().get("storyScene"));content="故事";
+            // 照参考视频改编的故事：记下参考的第一条
+            Asset ref=c.assets.get(referenceId(snap));
+            if(ref!=null&&ref.kind().equals("REFERENCE")){String[] prof=c.refProfiles.getOrDefault(ref.id(),new String[]{"",""});reference=Map.of("assetId",ref.id(),"name",prof[1].isBlank()?ref.name():prof[1]);}
         } else if(!dirId.isEmpty()){
             Dir d=c.dirs.get(dirId);
             dirTitle=str(snap.config().get("directionTitle"));

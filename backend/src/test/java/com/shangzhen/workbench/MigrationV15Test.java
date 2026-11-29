@@ -32,7 +32,7 @@ class MigrationV15Test {
         db.update("INSERT INTO clients VALUES('c1','owner','旧客户','鞋子',?)",now);
         db.update("INSERT INTO projects VALUES('p1','c1','旧项目','SKU','鞋子','抖音','竖屏',15,'事实',TRUE,'[]','{\"creationMode\":\"STORY\"}','DRAFT',3,?,?)",now,now);
 
-        var result=Flyway.configure().dataSource(ds).load().migrate();
+        var result=Flyway.configure().dataSource(ds).target("15").load().migrate();
         assertThat(result.targetSchemaVersion).isEqualTo("15");
         // 旧数据不动
         assertThat(db.queryForObject("SELECT revision FROM projects WHERE id='p1'",Integer.class)).isEqualTo(3);

@@ -461,6 +461,14 @@ export interface StoryScene {
   mood: string;
   product: string;
 }
+export interface StoryAdapt {
+  /** 参考了哪几条参考视频（后端按项目选的参考视频写） */
+  refs: { id: string; name: string }[];
+  /** 保留了参考视频的什么 */
+  keep: string;
+  /** 改了什么 */
+  change: string;
+}
 export interface StoryScript {
   title: string;
   logline: string;
@@ -469,6 +477,10 @@ export interface StoryScript {
   places: StoryPlace[];
   props: StoryProp[];
   scenes: StoryScene[];
+  /** 风格：预设名或自己写的（旧剧本没有） */
+  style?: string;
+  /** 照参考视频改编的说明（没参考就没有） */
+  adapt?: StoryAdapt | null;
 }
 export interface StoryMessage {
   id: string;
@@ -481,6 +493,8 @@ export interface StoryMessage {
   changes: string[];
   by: string;
   createdAt: string;
+  /** AI 回复下面的快捷回复：点了就当用户发这句话 */
+  suggestions?: string[];
 }
 export interface StoryShotText {
   camera: string;
@@ -491,6 +505,16 @@ export interface StoryShotText {
   lines: StoryLine[];
   sound: string;
   prompt: string;
+  /** 画面文案 / 花字（可空） */
+  caption?: string;
+  /** 文案的位置和样式 */
+  captionLook?: string;
+}
+export interface StoryShotRef {
+  /** 资产库里的图片 */
+  id: string;
+  /** 一句用途：场景参考、品牌头像 */
+  note: string;
 }
 export interface StoryCut extends StoryShotText {
   id: string;
@@ -500,6 +524,21 @@ export interface StoryCut extends StoryShotText {
   end: number;
   /** AI 写出来时的原文（手写的没有） */
   origin?: StoryShotText | null;
+  /** 这一镜用商品的哪几张图（商品图 id） */
+  productImages?: string[];
+  /** 这一镜的参考图（0 到 3 张） */
+  refs?: StoryShotRef[];
+}
+export interface StoryRefCard {
+  assetId: string;
+  name: string;
+  hook: string | null;
+  /** 拆解完了才喂给 AI */
+  ready: boolean;
+  status: string;
+  duration?: number;
+  shotCount?: number;
+  summary: string;
 }
 export interface StoryFlow extends BaseFlow {
   mode: 'STORY';
@@ -516,6 +555,13 @@ export interface StoryFlow extends BaseFlow {
     notReady: string | null;
   };
   messages: StoryMessage[];
+  /** 故事设置：参考视频、这次的活动、纯净版、商品图规格 */
+  setup: {
+    references: StoryRefCard[];
+    promo: string;
+    clean: boolean;
+    imageLabels: Record<string, string>;
+  };
   board: {
     saved: boolean;
     confirmed: boolean;
@@ -526,9 +572,24 @@ export interface StoryFlow extends BaseFlow {
     scriptRevision: number;
     shots: StoryCut[];
     draftSegments: Segment[];
+    /** 商品图加每镜参考图一共几张（出片时最多 30 张） */
+    imageCount?: number;
   };
-  options: { durations: number[]; narrator: string; productId: string };
+  options: {
+    durations: number[];
+    narrator: string;
+    productId: string;
+    styles?: string[];
+    maxImages?: number;
+    maxRefs?: number;
+  };
   /** 对话接口返回：这一回合改了哪些地方 */
   changes?: string[];
 }
 export const isStoryFlow = (f: BaseFlow): f is StoryFlow => (f as StoryFlow).mode === 'STORY';
+/** 故事的广告用语检查：填了这次的活动就算有价格依据，再查台词里的价格和活动对不对得上 */
+export const storyAd = (f: StoryFlow) => ({
+  hasPrice: f.product.analysis.hasPrice || !!f.setup?.promo?.trim(),
+  risks: f.product.analysis.risks,
+  promo: f.setup?.promo ?? '',
+});
