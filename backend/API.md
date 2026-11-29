@@ -189,6 +189,24 @@ duration 5–60 秒，最多 20 镜，每镜 1–60 秒；镜头非空时，总�
 - 文字模型：配置了就走 `AiService.directions` / `directionBoard`（只能从给定选项里选，没价格资料时价格型开头会被换掉）；`AI_MODE=local` 不调外部模型，按商品库「商品理解」的卖点、痛点、场景和人群拼本地模板，`source=LOCAL`，`why` 里写明“本地模板……没有经过文字模型”，界面标“本地模板 · 不是 AI 写的”，缺的地方留空不编。
 - 新表：`project_directions`（方向：当前内容、原文、写的时候的商品、是否选中及顺序、revision）、`project_direction_boards`（每个方向一份分镜：镜头 JSON、写自哪个方向 revision、时长、是否确认、revision）。设置放在 `projects.config`（`planDuration`、`personaName`、`oneClick`、`oneClickPlanKey`）；每一版仍是 `jobs` 一行，`snapshot.config` 里多了 `directionId`、`directionTitle`、`oneClickSnapshot`。
 
+## 项目（新版）：故事四步详情（V15）
+
+新建项目 `mode=STORY`（`config.creationMode=STORY`，`flowVersion=2`），进 `/p/{id}`：商品 → 剧本 → 分镜 → 出片。列表项目多了 `story:{scriptSaved,scriptConfirmed,boardSaved,boardConfirmed}`。`/flow`、`/settings`（画幅、分辨率、人群、名称）、`/product`、`/versions`、`/versions/rewrite` 和其他创作方式同一个地址，后端按创作方式分到 `StoryFlowService`。权限照旧：先过 `Store.access`（进不去 404），修改再过 `RoleGuard`（只读 403；内容制作可以写剧本、分镜、出片，不能审片）。
+
+| 接口 | 请求与语义 |
+| --- | --- |
+| GET `/projects/{id}/flow` | `{project,revision,mode:STORY,settings:{ratio,resolution,personaId,personaName,duration,facts},product:{同视频二创},script,messages,board,ignores,versions,videoEnabled,aiEnabled,options:{durations:[15,30],narrator:"旁白",productId:"product"}}`。`script={saved,confirmed,revision,source:AI|MANUAL,data,origin,notReady}`；`data`（剧本）= `{title,logline,duration,characters:[{id,name,role,look}],places:[{id,name,look}],props:[{id,name,look,product}],scenes:[{id,place,time,action,lines:[{who,text}],mood,product}]}`，`props` 第一项总是商品道具 `id=product`（按商品库和已核对事实写，改不了、删不掉）；`origin` 是 AI 最近一次写的剧本。`messages=[{id,seq,role:user|assistant,content,scriptRevision,changes,by,createdAt}]`（按 seq）。`board={saved,confirmed,revision,source:AI|MANUAL,stale,scriptRevision,shots,draftSegments}`，镜头 = `{id,sceneId,duration,start,end,camera,light,visual,action,product,lines:[{who,text}],sound,prompt,origin?}`，`origin` 是 AI 写出来时的这一镜（手写的没有）；`stale=true` 表示剧本在拆分镜之后又改过 |
+| POST `/projects/{id}/story/turn` | `{scriptRevision,text}`（最多 500 字）对话一回合：AI 回一段话，需要时附剧本补丁并合并进剧本（`source=AI`，剧本回到未确认，分镜回到未确认）。返回 flow，另带 `changes`（这一回合改了哪些地方：`title`、`characters.c1`、`scenes.s2.place`、`removed.scenes.s3`、`scenes.order`…）。`scriptRevision` 不是当前剧本的 revision 时 409；没有文字模型时 503「还没配置文字模型，暂时不能对话」；模型失败、补丁格式不对、剧本文字里编了价格（商品资料里没有价格时）或治病功效时 502。失败时这一回合什么都不存（用户那句也不存，页面上保留可以重试） |
+| PUT `/projects/{id}/story/script` | `{revision,script,confirmed}` 手动改剧本 / 确认剧本（整份发过来，revision 不对 409）。长度：标题 30、梗概 120、人物 / 场景 6 个、道具 8 个（含商品）、分场 8 场、每场 4 句台词、每句 60 字；时长只能 15 / 30。`confirmed=true` 时要有标题、至少一场、每场有场景和动作。改了内容就回到未确认，分镜也回到未确认。每改一版剧本都在 `project_story_script_snapshots` 留一份 |
+| POST `/projects/{id}/story/board/generate` | `{revision,manual}`（分镜的 revision，没有分镜时 0）。剧本要先确认。`manual=false`：AI 按剧本拆 3~12 镜、每镜 2~10 秒、总和等于剧本时长、按分场顺序，并给每镜写出片提示词（没有文字模型 503）；`manual=true`：按分场每场一镜、时长平分，画面和台词从剧本带过来，提示词空着自己写。会替换现有分镜 |
+| PUT `/projects/{id}/story/board` | `{revision,shots:[{id,sceneId,duration,camera,light,visual,action,product,lines,sound,prompt}],confirmed}` 改分镜；可以加镜头（不带 id）、删镜头，最多 12 镜，每镜 1~10 秒，`sceneId` 要是剧本里的分场。`confirmed=true` 时剧本要已确认、分镜不能过期、每镜都要有提示词、时长加起来等于剧本时长。恢复 AI 原文 = 把 `origin` 发回来 |
+| POST `/projects/{id}/story/board/shots/{shot}/rewrite` | `{revision,instruction?}`（最多 300 字）单镜重写：分场和时长不变，前后镜作参照；这一镜的内容和 `origin` 一起换成新写的，分镜回到未确认。没有文字模型 503 |
+| POST `/projects/{id}/versions` | 同视频二创（不用 `directionId`）：剧本和分镜都确认、分镜没过期才能出。出片词 = 画面和商品图 + 人物（每一镜保持同样长相和穿着，带固定外观）/ 场景 / 道具设定、每一镜的提示词和台词（人物对白 / 画外音分开写）、声音、审片说差的原因。快照里多了 `storyTitle`、`storyScene`、`storyScriptRevision`；资产库里故事成片的「方向」是剧本标题、场景是第一场的场景、开头类型为空 |
+
+- AI：`AiService.storyTurn` / `storyBoard` / `storyShot`，要求模型返回 JSON 并逐项校验（镜头数、时长、分场 id 和顺序、提示词不能空）；给模型的商品资料只有已核对的商品事实、商品理解、人群和不能夸大的说法（不给原始分析里的待验证内容）。剧本和分镜里的文字过 `AdCheck`（和前端 `adcheck.ts` 同一套词表）：没价格资料却说了价格、治病功效直接不收（502），极限词、说死的承诺只在页面上提醒。测试只替换 `AiService.structured`（真正调模型那一层），不调真实模型。
+- `AI_MODE=local`：对话 503、页面禁用输入并写明「还没配置文字模型，暂时不能对话」，不编任何回复；剧本、分镜都能手写，出片照常（视频接口没启用时只记下，不发出）。
+- 新表（V15）：`project_story_messages`（对话）、`project_story_scripts`（当前剧本、AI 原文、来源、确认、revision）、`project_story_script_snapshots`（每一版剧本）、`project_story_boards`（分镜 JSON、按哪一版剧本拆的、来源、确认、revision）。
+
 ## 资产库与投放数据（V12）
 
 资产库 = 所有项目出好的成片（`jobs` 里有成片文件的那些版本，每一版一条）。投放数据只来自用户手填或导入的表格，没有就是没有；累计、「哪种赢了」「该换新了」都只按这些真实记录算，接口不返回任何估算或示例数字。旧的 `metrics` 表和 `/metrics` 导入（素材 ID + 消耗）不动，旧「投放数据」页仍可用。以下仍以 `/api/clients/{clientId}` 为前缀，均校验客户所有者，写操作需要 CSRF。

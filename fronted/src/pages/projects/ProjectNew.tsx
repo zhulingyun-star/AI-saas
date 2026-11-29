@@ -27,19 +27,20 @@ import {
   type ProjectItem,
 } from './data';
 
-/** 新建页能选的：复刻、简易。框架模式不再从这里新建，老的框架模式项目照常打开（ModeDetail）。 */
-type NewMode = Extract<Mode, 'REMAKE' | 'ONE_CLICK'>;
+/** 新建页能选的：复刻、简易、故事。框架模式不再从这里新建，老的框架模式项目照常打开（ModeDetail）。 */
+type NewMode = Extract<Mode, 'REMAKE' | 'ONE_CLICK' | 'STORY'>;
 /** [key, 标题, 描述, tag, Icon, soon] */
-const MODES: [NewMode | 'PRO' | 'STORY', string, string, string, typeof Film, boolean][] = [
+const MODES: [NewMode | 'PRO', string, string, string, typeof Film, boolean][] = [
   ['REMAKE', '复刻', '照参考视频的结构和节奏，换成你的商品。', '主推', Film, false],
   ['ONE_CLICK', '简易', '资料齐了，自动出方向、分镜和成片。', '', Sparkles, false],
   ['PRO', '专业', '和 AI 对话出方向和分镜，细调镜头数和时长。', '即将开放', MessagesSquare, true],
-  ['STORY', '故事', '用人物和情节讲故事，商品自然出场。', '即将开放', Users, true],
+  ['STORY', '故事', '说一句想拍的故事，AI 写成剧本和分镜。', '', Users, false],
 ];
 const MODE_PARAM: Record<string, NewMode> = {
   remake: 'REMAKE',
   oneclick: 'ONE_CLICK',
   'one-click': 'ONE_CLICK',
+  story: 'STORY',
 };
 const factsOf = (a?: Analysis) =>
   a?.report
@@ -396,7 +397,9 @@ export default function ProjectNew() {
                 ? ref?.storyboard.hasReport
                   ? `跟参考视频走（${clock(ref.storyboard.duration)}）`
                   : '跟参考视频走'
-                : '15 或 30 秒，出片设置里选'}
+                : mode === 'STORY'
+                  ? '15 或 30 秒，剧本里定'
+                  : '15 或 30 秒，出片设置里选'}
             </dd>
             <dt>画面</dt>
             <dd>{formatRR(rr)}</dd>

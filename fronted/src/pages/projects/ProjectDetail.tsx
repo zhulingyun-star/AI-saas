@@ -13,9 +13,11 @@ import { ProductButton, RatioPicker, ReferenceRow, TopBar, type Step } from './p
 import StepStoryboard from './StepStoryboard';
 import StepOutput, { type Lane } from './StepOutput';
 import ModeDetail from './ModeDetail';
+import StoryDetail from './StoryDetail';
 import {
   formatRR,
   isModeFlow,
+  isStoryFlow,
   MODE_LABEL,
   shortTime,
   useProjectLibrary,
@@ -23,6 +25,7 @@ import {
   versionRunning,
   type Flow,
   type ModeFlow,
+  type StoryFlow,
 } from './data';
 
 function defaultStep(f: Flow): Step {
@@ -43,11 +46,12 @@ export default function ProjectDetail() {
   const key = [client.id, 'project-flow', id];
   const q = useQuery({
     queryKey: key,
-    queryFn: () => request<Flow | ModeFlow>(`/clients/${client.id}/projects/${id}/flow`),
+    queryFn: () =>
+      request<Flow | ModeFlow | StoryFlow>(`/clients/${client.id}/projects/${id}/flow`),
     refetchInterval: (query) => (query.state.data?.versions?.some(versionRunning) ? 3000 : false),
   });
   const raw = q.data;
-  const f = raw && !isModeFlow(raw) ? raw : undefined;
+  const f = raw && !isModeFlow(raw) && !isStoryFlow(raw) ? (raw as Flow) : undefined;
   const stepParam = Number(params.get('step'));
   const step: Step | null = [1, 2, 3, 4].includes(stepParam)
     ? (stepParam as Step)
@@ -60,7 +64,7 @@ export default function ProjectDetail() {
     setParams(next, { replace: false });
     window.scrollTo?.({ top: 0 });
   };
-  const apply = (next: Flow | ModeFlow) => {
+  const apply = (next: Flow | ModeFlow | StoryFlow) => {
     cache.setQueryData(key, next);
     void cache.invalidateQueries({ queryKey: [client.id, 'project-library'] });
   };
@@ -76,6 +80,8 @@ export default function ProjectDetail() {
   const [approach, setApproach] = useState<string | null>(null);
   useEffect(() => setApproach(null), [id]);
 
+  if (raw && isStoryFlow(raw))
+    return <StoryDetail flow={raw} apply={apply} reload={q.refetch} folders={folders} />;
   if (raw && isModeFlow(raw))
     return <ModeDetail flow={raw} apply={apply} reload={q.refetch} folders={folders} />;
 
@@ -104,8 +110,7 @@ export default function ProjectDetail() {
                   去旧页面打开
                 </Btn>
               }
-            >
-            </Notice>
+            ></Notice>
           ) : (
             <Notice tone="error" title="项目没打开">
               {message}
@@ -304,9 +309,7 @@ export default function ProjectDetail() {
         方向来自参考视频 <b>{ref.name}</b>。
       </TopBar>
       <Card className="gy-pjs">
-        <h3>
-          参考视频
-        </h3>
+        <h3>参考视频</h3>
         <ReferenceRow
           item={ref}
           lines={[
@@ -361,9 +364,7 @@ export default function ProjectDetail() {
             {approachText}
           </div>
         ) : (
-          <div className="gy-approach">
-            还没有改编思路。
-          </div>
+          <div className="gy-approach">还没有改编思路。</div>
         )}
       </Card>
       <Card className="gy-pjs">

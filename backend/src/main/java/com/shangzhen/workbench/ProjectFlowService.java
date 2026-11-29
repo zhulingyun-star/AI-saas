@@ -21,7 +21,7 @@ import static com.shangzhen.workbench.Models.*;
 public class ProjectFlowService {
     static final Set<String> RESERVED=Set.of("全部项目","未分类");
     static final List<String> RATIOS=List.of("9:16","16:9"),RESOLUTIONS=List.of("480p","720p","1080p");
-    static final Map<String,String> MODES=new LinkedHashMap<>(Map.of("REMAKE","视频二创","FRAMEWORK","框架模式","ONE_CLICK","一键成片"));
+    static final Map<String,String> MODES=new LinkedHashMap<>(Map.of("REMAKE","视频二创","FRAMEWORK","框架模式","ONE_CLICK","一键成片","STORY","故事"));
     static final int MAX_LINES=8,LINE_LENGTH=120,VISUAL_LENGTH=1000,CAMERA_LENGTH=200,PROMPT_LENGTH=5000;
     static final String NOT_CONFIGURED="未配置";
     public record StoryShot(String id,double start,double end,String origCamera,String origVisual,List<String> origLines,String camera,String visual,List<String> lines,String task) {}
@@ -44,6 +44,7 @@ public class ProjectFlowService {
     static String mode(Project p){
         Object creation=p.config().get("creationMode");
         if("VIDEO_REMAKE".equals(creation)) return "REMAKE";
+        if("STORY".equals(creation)) return "STORY";
         if("ECOMMERCE_VIDEO".equals(creation)) return "ONE_CLICK".equals(p.config().get("productionMode"))?"ONE_CLICK":"FRAMEWORK";
         return "OTHER";
     }
@@ -59,7 +60,7 @@ public class ProjectFlowService {
     static boolean flowable(Project p,Map<String,Asset> assets){
         String m=mode(p);Asset product=assets.get(anchorOf(p));
         boolean hasProduct=product!=null&&product.kind().equals("PRODUCT");
-        if(m.equals("FRAMEWORK")||m.equals("ONE_CLICK")) return hasProduct&&"2".equals(str(p.config().get("flowVersion")));
+        if(m.equals("FRAMEWORK")||m.equals("ONE_CLICK")||m.equals("STORY")) return hasProduct&&"2".equals(str(p.config().get("flowVersion")));
         if(!m.equals("REMAKE")) return false;
         Asset ref=assets.get(referenceId(p));
         return hasProduct&&ref!=null&&ref.kind().equals("REFERENCE");
@@ -116,7 +117,7 @@ public class ProjectFlowService {
         String display=s.db.query("SELECT display_name FROM reference_profiles WHERE client_id=? AND asset_id=?",(r,n)->r.getString(1),client,ref.id()).stream().filter(Objects::nonNull).findFirst().orElse("");
         return display.isBlank()?ref.name():display;
     }
-    private Map<String,Object> item(String client,Project p,Map<String,Asset> assets,Map<String,String> folders,List<JobRow> jobs,Map<String,Map<String,Object>> verdicts,Map<String,Boolean> boards,Map<String,int[]> plans){
+    private Map<String,Object> item(String client,Project p,Map<String,Asset> assets,Map<String,String> folders,List<JobRow> jobs,Map<String,Map<String,Object>> verdicts,Map<String,Boolean> boards,Map<String,int[]> plans,Map<String,boolean[]> stories){
         Map<String,Object> m=new LinkedHashMap<>();
         boolean flow=flowable(p,assets);
         m.put("id",p.id());m.put("name",p.name());m.put("revision",p.revision());m.put("mode",mode(p));m.put("flow",flow);m.put("legacyPath",legacyPath(p));
@@ -128,6 +129,7 @@ public class ProjectFlowService {
         m.put("storyboardConfirmed",Boolean.TRUE.equals(boards.get(p.id())));m.put("storyboardSaved",boards.containsKey(p.id()));
         int[] plan=plans.getOrDefault(p.id(),new int[3]);
         m.put("plan",Map.of("directions",plan[0],"selected",plan[1],"boardsConfirmed",plan[2]));
+        if(mode(p).equals("STORY")){boolean[] st=stories.getOrDefault(p.id(),new boolean[4]);m.put("story",Map.of("scriptSaved",st[0],"scriptConfirmed",st[1],"boardSaved",st[2],"boardConfirmed",st[3]));}
         List<JobRow> mine=jobs.stream().filter(j->j.project().equals(p.id())).toList();
         long running=mine.stream().filter(j->Set.of("QUEUED","RUNNING").contains(j.status())).count();
         long review=mine.stream().filter(j->j.output()&&!verdicts.containsKey(j.id())).count();
@@ -157,11 +159,20 @@ public class ProjectFlowService {
         },client);
         return out;
     }
+    /** 故事模式的进度：[剧本存过, 剧本已确认, 分镜存过, 分镜已确认（且是按现在的剧本拆的）] */
+    private Map<String,boolean[]> stories(String client){
+        Map<String,boolean[]> out=new HashMap<>();
+        s.db.query("SELECT s.project_id,s.confirmed,s.revision,b.confirmed,b.script_revision FROM project_story_scripts s LEFT JOIN project_story_boards b ON b.project_id=s.project_id WHERE s.client_id=?",rs->{
+            boolean board=rs.getObject(4)!=null;
+            out.put(rs.getString(1),new boolean[]{true,rs.getBoolean(2),board,board&&rs.getBoolean(4)&&rs.getInt(5)==rs.getInt(3)});
+        },client);
+        return out;
+    }
     List<Map<String,Object>> items(String client,List<Project> list){
         Map<String,Asset> assets=assets(client);Map<String,String> folders=folderOf(client);List<JobRow> jobs=jobRows(client,null);
-        Map<String,Map<String,Object>> verdicts=verdicts(client);Map<String,Boolean> boards=boards(client);Map<String,int[]> plans=plans(client);
+        Map<String,Map<String,Object>> verdicts=verdicts(client);Map<String,Boolean> boards=boards(client);Map<String,int[]> plans=plans(client);Map<String,boolean[]> stories=stories(client);
         List<Map<String,Object>> out=new ArrayList<>();
-        for(Project p:list) out.add(item(client,p,assets,folders,jobs,verdicts,boards,plans));
+        for(Project p:list) out.add(item(client,p,assets,folders,jobs,verdicts,boards,plans,stories));
         out.sort(Comparator.comparing((Map<String,Object> m)->m.get("updatedAt").toString()).reversed());
         return out;
     }
@@ -195,7 +206,7 @@ public class ProjectFlowService {
     @Transactional
     public Map<String,Object> create(String client,String user,CreateInput in){
         String mode=Objects.toString(in.mode(),"");
-        if(!MODES.containsKey(mode)) throw Store.bad("创作方式只能选视频二创、框架模式或一键成片");
+        if(!MODES.containsKey(mode)) throw Store.bad("创作方式只能选视频二创、框架模式、一键成片或故事");
         String ratio=pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"),resolution=pick(in.resolution(),RESOLUTIONS,"分辨率只能选 480p、720p 或 1080p");
         if(str(in.productAnchorId()).isBlank()) throw Store.bad("先选一个商品");
         List<Asset> members=media.productMembers(client,in.productAnchorId());
@@ -225,6 +236,8 @@ public class ProjectFlowService {
             duration=Math.max(4,Math.min(60,(int)Math.ceil(report.duration())));format="参考片改编";
             config.put("creationMode","VIDEO_REMAKE");config.put("referenceAssetId",ref.id());
             config.put("referenceLinks",List.of(Map.of("assetId",ref.id(),"name",referenceName(client,ref),"mode","structure")));
+        } else if(mode.equals("STORY")){
+            config.put("creationMode","STORY");format="故事短剧";
         } else {
             config.put("creationMode","ECOMMERCE_VIDEO");config.put("productionMode",mode);
             if(a.get("report") instanceof Map<?,?> r) config.put("productAnalysisSnapshot",Map.of("appearance",str(r.get("appearance")),"material",str(r.get("material"))));

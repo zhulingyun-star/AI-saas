@@ -97,7 +97,7 @@ class ProjectFlowTest {
 
     @Test void createsThreeModesWithoutCampaignAndLinksProduct() throws Exception {
         Map<String,Object> bad=create("REMAKE","1:1");call(post(base+"/project-library/projects"),bad).andExpect(status().isBadRequest());
-        Map<String,Object> story=create("STORY","9:16");call(post(base+"/project-library/projects"),story).andExpect(status().isBadRequest());
+        Map<String,Object> pro=create("PRO","9:16");call(post(base+"/project-library/projects"),pro).andExpect(status().isBadRequest());
         Map<String,Object> notReady=create("REMAKE","9:16");notReady.put("referenceAssetId",raw);
         call(post(base+"/project-library/projects"),notReady).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("参考视频还没拆解完，拆解完才能用来做视频二创"));
         Map<String,Object> unchecked=create("FRAMEWORK","9:16");unchecked.put("factsConfirmed",false);call(post(base+"/project-library/projects"),unchecked).andExpect(status().isBadRequest());

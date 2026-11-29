@@ -227,6 +227,9 @@ public class VideoLibraryService {
                 String[] prof=c.refProfiles.getOrDefault(ref.id(),new String[]{"",""});
                 hook=prof[0];reference=Map.of("assetId",ref.id(),"name",prof[1].isBlank()?ref.name():prof[1]);
             }
+        } else if(m.equals("STORY")){
+            // 故事：没有开头类型；方向就是剧本标题，场景是第一场的场景（出片时记在快照里）
+            dirTitle=str(snap.config().get("storyTitle"));scene=str(snap.config().get("storyScene"));content="故事";
         } else if(!dirId.isEmpty()){
             Dir d=c.dirs.get(dirId);
             dirTitle=str(snap.config().get("directionTitle"));
@@ -238,7 +241,7 @@ public class VideoLibraryService {
             if(snap.config().get("oneClickSnapshot") instanceof Map<?,?> oc&&!str(oc.get("personaName")).isBlank()) persona=str(oc.get("personaName"));
         }
         v.put("reference",reference);
-        v.put("direction",dirId.isEmpty()?null:Map.of("id",dirId,"title",dirTitle,"letter",m.equals("FRAMEWORK")?c.letters.getOrDefault(dirId,""):""));
+        v.put("direction",m.equals("STORY")?(dirTitle.isEmpty()?null:Map.of("id","","title",dirTitle,"letter","")):dirId.isEmpty()?null:Map.of("id",dirId,"title",dirTitle,"letter",m.equals("FRAMEWORK")?c.letters.getOrDefault(dirId,""):""));
         v.put("hook",str(hook));v.put("personaName",str(persona));v.put("scene",str(scene));v.put("contentType",str(content));
         v.put("verdict",c.verdicts.get(j.id()));
         String anchor=product==null?"":str(product.get("anchorId"));

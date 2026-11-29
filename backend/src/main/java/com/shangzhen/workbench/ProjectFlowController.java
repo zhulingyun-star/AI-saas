@@ -7,14 +7,16 @@ import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 import java.util.*;
 
-/** 新版项目：列表和文件夹、新建、四步详情（视频二创 / 框架模式 / 一键成片）、多版本出片和审片。说明见 backend/API.md「项目（新版）」。 */
+/** 新版项目：列表和文件夹、新建、四步详情（视频二创 / 框架模式 / 一键成片 / 故事）、多版本出片和审片。说明见 backend/API.md「项目（新版）」。 */
 @RestController
 @RequestMapping("/api/clients/{client}")
 public class ProjectFlowController {
-    private final Store s;private final ProjectFlowService flow;private final DirectionFlowService dirs;
-    public ProjectFlowController(Store s,ProjectFlowService flow,DirectionFlowService dirs){this.s=s;this.flow=flow;this.dirs=dirs;}
-    /** 视频二创走 ProjectFlowService，框架模式 / 一键成片走 DirectionFlowService */
-    private boolean remake(String client,String id){return ProjectFlowService.mode(s.project(client,id)).equals("REMAKE");}
+    private final Store s;private final ProjectFlowService flow;private final DirectionFlowService dirs;private final StoryFlowService story;
+    public ProjectFlowController(Store s,ProjectFlowService flow,DirectionFlowService dirs,StoryFlowService story){this.s=s;this.flow=flow;this.dirs=dirs;this.story=story;}
+    /** 视频二创走 ProjectFlowService，框架模式 / 一键成片走 DirectionFlowService，故事走 StoryFlowService */
+    private String kind(String client,String id){return ProjectFlowService.mode(s.project(client,id));}
+    private boolean remake(String client,String id){return kind(client,id).equals("REMAKE");}
+    private boolean storyMode(String client,String id){return kind(client,id).equals("STORY");}
     public record FolderInput(@NotNull @Size(max=60) String name,@Size(max=36) String parentId) {}
     public record FolderRename(@NotNull @Size(max=60) String name,@Min(0) int revision) {}
     public record Placement(@Size(max=36) String folderId) {}
@@ -39,6 +41,11 @@ public class ProjectFlowController {
     public record DirBoard(@Min(0) int revision,@NotNull @Size(max=40) List<@Valid DirShotInput> shots,boolean confirmed) {}
     public record Run(@Min(0) int revision,@NotNull @Size(max=12) Map<String,Object> settings,@Size(max=200) String note) {}
     public record Rewrite(@NotBlank @Size(max=36) String basedOn,@NotBlank @Size(max=300) String instruction) {}
+    public record StoryTurn(@Min(0) int scriptRevision,@NotBlank @Size(max=500) String text) {}
+    public record StoryScriptInput(@Min(0) int revision,@NotNull @Size(max=12) Map<String,Object> script,boolean confirmed) {}
+    public record StoryBoardGenerate(@Min(0) int revision,boolean manual) {}
+    public record StoryBoardInput(@Min(0) int revision,@NotNull @Size(max=12) List<Map<String,Object>> shots,boolean confirmed) {}
+    public record StoryShotRewrite(@Min(0) int revision,@Size(max=300) String instruction) {}
     public record Verdict(@Size(max=10) String rating,@Size(max=300) String reason,@Size(max=12) String use,@Min(0) int revision) {}
 
     @GetMapping("/project-library") Map<String,Object> library(Principal u,@PathVariable String client){s.access(client,u.getName());return flow.library(client);}
@@ -53,14 +60,14 @@ public class ProjectFlowController {
     @PutMapping("/projects/{id}/name") Map<String,Object> rename(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Rename b){s.access(client,u.getName());return flow.rename(client,u.getName(),id,b.name(),b.revision());}
     @GetMapping("/product-groups/{anchor}/projects") List<Map<String,Object>> productProjects(Principal u,@PathVariable String client,@PathVariable String anchor){s.access(client,u.getName());return flow.productProjects(client,anchor);}
 
-    @GetMapping("/projects/{id}/flow") Map<String,Object> detail(Principal u,@PathVariable String client,@PathVariable String id){s.access(client,u.getName());return remake(client,id)?flow.flow(client,id):dirs.flow(client,id);}
+    @GetMapping("/projects/{id}/flow") Map<String,Object> detail(Principal u,@PathVariable String client,@PathVariable String id){s.access(client,u.getName());return remake(client,id)?flow.flow(client,id):storyMode(client,id)?story.flow(client,id):dirs.flow(client,id);}
     @PutMapping("/projects/{id}/settings") Map<String,Object> settings(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Settings b){
         s.access(client,u.getName());
         var in=new ProjectFlowService.SettingsInput(b.revision(),b.name(),b.ratio(),b.resolution(),b.personaId(),b.personaName(),b.approach());
-        return remake(client,id)?flow.settings(client,u.getName(),id,in):dirs.settings(client,u.getName(),id,in,b.duration(),b.oneClick());
+        return remake(client,id)?flow.settings(client,u.getName(),id,in):storyMode(client,id)?story.settings(client,u.getName(),id,in):dirs.settings(client,u.getName(),id,in,b.duration(),b.oneClick());
     }
     @PutMapping("/projects/{id}/product") Map<String,Object> product(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody ProductChange b){
-        s.access(client,u.getName());return remake(client,id)?flow.changeProduct(client,u.getName(),id,b.anchorId(),b.revision()):dirs.changeProduct(client,u.getName(),id,b.anchorId(),b.revision());
+        s.access(client,u.getName());return remake(client,id)?flow.changeProduct(client,u.getName(),id,b.anchorId(),b.revision()):storyMode(client,id)?story.changeProduct(client,u.getName(),id,b.anchorId(),b.revision()):dirs.changeProduct(client,u.getName(),id,b.anchorId(),b.revision());
     }
     // ---------- 框架模式 / 一键成片：方向、每个方向的分镜、一键出片 ----------
     @PostMapping("/projects/{id}/directions/generate") Map<String,Object> generate(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Generate b){s.access(client,u.getName());return dirs.generate(client,u.getName(),id,b.revision(),b.personaName(),b.duration());}
@@ -73,6 +80,12 @@ public class ProjectFlowController {
     }
     @PostMapping("/projects/{id}/directions/{dir}/storyboard/rewrite") Map<String,Object> dirBoardRewrite(Principal u,@PathVariable String client,@PathVariable String id,@PathVariable String dir,@Valid @RequestBody Revision b){s.access(client,u.getName());return dirs.rewriteBoard(client,u.getName(),id,dir,b.revision());}
     @PostMapping("/projects/{id}/one-click/run") Map<String,Object> run(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Run b){s.access(client,u.getName());return dirs.run(client,u.getName(),id,b.revision(),b.settings(),b.note());}
+    // ---------- 故事：对话写剧本、拆分镜、单镜重写 ----------
+    @PostMapping("/projects/{id}/story/turn") Map<String,Object> storyTurn(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryTurn b){s.access(client,u.getName());return story.turn(client,u.getName(),id,b.scriptRevision(),b.text());}
+    @PutMapping("/projects/{id}/story/script") Map<String,Object> storyScript(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryScriptInput b){s.access(client,u.getName());return story.saveScript(client,u.getName(),id,b.revision(),b.script(),b.confirmed());}
+    @PostMapping("/projects/{id}/story/board/generate") Map<String,Object> storyBoardGenerate(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryBoardGenerate b){s.access(client,u.getName());return story.generateBoard(client,u.getName(),id,b.revision(),b.manual());}
+    @PutMapping("/projects/{id}/story/board") Map<String,Object> storyBoard(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryBoardInput b){s.access(client,u.getName());return story.saveBoard(client,u.getName(),id,b.revision(),b.shots(),b.confirmed());}
+    @PostMapping("/projects/{id}/story/board/shots/{shot}/rewrite") Map<String,Object> storyShot(Principal u,@PathVariable String client,@PathVariable String id,@PathVariable String shot,@Valid @RequestBody StoryShotRewrite b){s.access(client,u.getName());return story.rewriteShot(client,u.getName(),id,shot,b.revision(),b.instruction());}
     @PutMapping("/projects/{id}/reference") Map<String,Object> reference(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody ReferenceChange b){s.access(client,u.getName());return flow.changeReference(client,u.getName(),id,b.assetId(),b.revision());}
     @PutMapping("/projects/{id}/storyboard") Map<String,Object> storyboard(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Storyboard b){
         s.access(client,u.getName());
@@ -84,7 +97,7 @@ public class ProjectFlowController {
     @PostMapping("/projects/{id}/versions") Map<String,Object> version(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Version b){
         s.access(client,u.getName());
         var in=new ProjectFlowService.VersionInput(b.segments().stream().map(x->new ProjectFlowService.Segment(x.key(),x.title(),x.text())).toList(),b.note(),b.basedOn(),b.confirmed());
-        return remake(client,id)?flow.createVersion(client,u.getName(),id,in):dirs.createVersion(client,u.getName(),id,in,b.directionId());
+        return remake(client,id)?flow.createVersion(client,u.getName(),id,in):storyMode(client,id)?story.createVersion(client,u.getName(),id,in):dirs.createVersion(client,u.getName(),id,in,b.directionId());
     }
     @PostMapping("/projects/{id}/versions/rewrite") Map<String,Object> rewrite(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Rewrite b){s.access(client,u.getName());return flow.rewrite(client,id,b.basedOn(),b.instruction());}
     @PutMapping("/jobs/{id}/verdict") Map<String,Object> verdict(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Verdict b){s.access(client,u.getName());return flow.verdict(client,u.getName(),id,b.rating(),b.reason(),b.use(),b.revision());}

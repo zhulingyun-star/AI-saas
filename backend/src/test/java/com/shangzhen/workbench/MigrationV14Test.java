@@ -42,7 +42,8 @@ class MigrationV14Test {
         db.update("INSERT INTO job_performance(id,job_id,client_id,date_from,date_to,impressions,clicks,source,revision,created_by,created_at,updated_by,updated_at) "
             +"VALUES('r3','j2','c1',?,?,0,0,'MANUAL',0,'owner',?,'owner',?)",Date.valueOf(LocalDate.of(2026,11,2)),Date.valueOf(LocalDate.of(2026,11,2)),now,now);
 
-        var result=Flyway.configure().dataSource(ds).load().migrate();
+        // 只迁到 V14（之后的迁移有自己的测试，例如 MigrationV15Test）
+        var result=Flyway.configure().dataSource(ds).target("14").load().migrate();
         assertThat(result.targetSchemaVersion).isEqualTo("14");
         // 旧数据原样保留
         assertThat(db.queryForObject("SELECT COUNT(*) FROM job_performance",Integer.class)).isEqualTo(3);

@@ -9,12 +9,13 @@ import type { StoryboardReport } from '../../storyboard';
 export type { Folder };
 
 /** 新版「项目」= 一个商品 + 一种创作方式（对应 projects 里的一行）。接口见 backend/API.md「项目（新版）」。 */
-export type Mode = 'REMAKE' | 'FRAMEWORK' | 'ONE_CLICK' | 'OTHER';
+export type Mode = 'REMAKE' | 'FRAMEWORK' | 'ONE_CLICK' | 'STORY' | 'OTHER';
 /** 界面上的叫法：REMAKE=复刻，ONE_CLICK=简易（后端枚举值不变）；FRAMEWORK 新建页已不再提供，老项目照常显示 */
 export const MODE_LABEL: Record<Mode, string> = {
   REMAKE: '复刻',
   FRAMEWORK: '框架模式',
   ONE_CLICK: '简易',
+  STORY: '故事',
   OTHER: '快捷制作',
 };
 export const RATIOS = [
@@ -53,6 +54,13 @@ export interface ProjectItem {
   storyboardSaved: boolean;
   /** 框架模式 / 简易：方向数、选中的方向数、选中且分镜已确认的方向数 */
   plan?: { directions: number; selected: number; boardsConfirmed: number };
+  /** 故事：剧本、分镜存过没有、确认了没有 */
+  story?: {
+    scriptSaved: boolean;
+    scriptConfirmed: boolean;
+    boardSaved: boolean;
+    boardConfirmed: boolean;
+  };
   versions: {
     count: number;
     running: number;
@@ -234,6 +242,14 @@ export function progressLabel(p: ProjectItem): [string, 'ok' | 'check' | 'none']
     return [`${x.selected} 个方向 · 分镜已确认 · 待出片`, 'check'];
   }
   if (p.mode === 'ONE_CLICK') return ['待开始出片', 'none'];
+  if (p.mode === 'STORY') {
+    const x = p.story;
+    if (x?.boardConfirmed) return ['分镜已确认 · 待出片', 'check'];
+    if (x?.boardSaved) return ['分镜编辑中', 'none'];
+    if (x?.scriptConfirmed) return ['剧本已确认 · 待拆分镜', 'none'];
+    if (x?.scriptSaved) return ['剧本编辑中', 'none'];
+    return ['待写剧本', 'none'];
+  }
   return ['草稿', 'none'];
 }
 
@@ -410,3 +426,109 @@ export function oneClickDiff(a?: OneClickSettings | null, b?: OneClickSettings |
   if (a.creative !== b.creative) out.push('改了创意要求');
   return out;
 }
+
+// ---------- 故事 ----------
+export interface StoryLine {
+  /** 人物名，或「旁白」 */
+  who: string;
+  text: string;
+}
+export interface StoryPerson {
+  id: string;
+  name: string;
+  role: string;
+  /** 固定外观：每个镜头都照它画 */
+  look: string;
+}
+export interface StoryPlace {
+  id: string;
+  name: string;
+  look: string;
+}
+export interface StoryProp {
+  id: string;
+  name: string;
+  look: string;
+  /** 商品道具（id=product）：按商品库写，改不了 */
+  product: boolean;
+}
+export interface StoryScene {
+  id: string;
+  place: string;
+  time: string;
+  action: string;
+  lines: StoryLine[];
+  mood: string;
+  product: string;
+}
+export interface StoryScript {
+  title: string;
+  logline: string;
+  duration: number;
+  characters: StoryPerson[];
+  places: StoryPlace[];
+  props: StoryProp[];
+  scenes: StoryScene[];
+}
+export interface StoryMessage {
+  id: string;
+  seq: number;
+  role: 'user' | 'assistant';
+  content: string;
+  /** AI 这一回合改了剧本：改完以后的剧本版本 */
+  scriptRevision?: number | null;
+  /** 改了哪些地方（title、scenes.s2.place、removed.scenes.s3…） */
+  changes: string[];
+  by: string;
+  createdAt: string;
+}
+export interface StoryShotText {
+  camera: string;
+  light: string;
+  visual: string;
+  action: string;
+  product: string;
+  lines: StoryLine[];
+  sound: string;
+  prompt: string;
+}
+export interface StoryCut extends StoryShotText {
+  id: string;
+  sceneId: string;
+  duration: number;
+  start: number;
+  end: number;
+  /** AI 写出来时的原文（手写的没有） */
+  origin?: StoryShotText | null;
+}
+export interface StoryFlow extends BaseFlow {
+  mode: 'STORY';
+  settings: BaseFlow['settings'] & { duration: number };
+  script: {
+    saved: boolean;
+    confirmed: boolean;
+    revision: number;
+    /** AI / MANUAL */
+    source: string;
+    data: StoryScript;
+    origin: StoryScript | null;
+    /** 还不能确认的原因；能确认是 null */
+    notReady: string | null;
+  };
+  messages: StoryMessage[];
+  board: {
+    saved: boolean;
+    confirmed: boolean;
+    revision: number;
+    source: string;
+    /** 剧本改过了，分镜是按旧剧本拆的 */
+    stale: boolean;
+    scriptRevision: number;
+    shots: StoryCut[];
+    draftSegments: Segment[];
+  };
+  options: { durations: number[]; narrator: string; productId: string };
+  /** 对话接口返回：这一回合改了哪些地方 */
+  changes?: string[];
+}
+export const isStoryFlow = (f: BaseFlow): f is StoryFlow => (f as StoryFlow).mode === 'STORY';

@@ -610,7 +610,7 @@ test('新建项目：复刻默认选中；商品已核对时事实只显示一�
   expect(state.created[0].facts).toContain('灰白拼色低帮系带');
 });
 
-test('新建项目：四种方式（专业、故事灰显，没有框架模式）；简易进新版详情；未核对的商品要填事实并勾选', async ({
+test('新建项目：四种方式（专业灰显、故事可选，没有框架模式）；简易进新版详情；未核对的商品要填事实并勾选', async ({
   page,
 }) => {
   const state = await mockProjects(page);
@@ -620,7 +620,7 @@ test('新建项目：四种方式（专业、故事灰显，没有框架模式�
   await expect(modes.nth(0)).toContainText('复刻');
   await expect(modes.nth(1)).toContainText('简易');
   await expect(page.getByRole('radio', { name: /专业/ })).toBeDisabled();
-  await expect(page.getByRole('radio', { name: /故事/ })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: /故事/ })).toBeEnabled();
   await expect(page.getByRole('radio', { name: /框架模式/ })).toHaveCount(0);
   await page.getByRole('radio', { name: /简易/ }).click();
   await expect(page.getByRole('button', { name: /选一条参考视频/ })).toHaveCount(0);
