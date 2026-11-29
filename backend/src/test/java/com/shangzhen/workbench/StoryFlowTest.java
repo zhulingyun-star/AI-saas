@@ -205,6 +205,30 @@ class StoryFlowTest {
         assertThat(f.path("script").path("data").path("scenes").path(0).path("lines").path(0).path("text").asText()).isEqualTo("这是最舒服的一双");
         assertThat(AdCheck.check("这是最舒服的一双",false,List.of())).extracting(AdCheck.Hit::cat).containsExactly("ext");
         assertThat(AdCheck.check("最近很累",false,List.of())).isEmpty();
+        // 「治愈」说的是情绪时不算治病功效；说能治好什么才算
+        assertThat(AdCheck.check("轻松治愈的感觉",false,List.of())).isEmpty();
+        assertThat(AdCheck.check("周末很治愈",false,List.of())).isEmpty();
+        assertThat(AdCheck.check("治愈系的一天",false,List.of())).isEmpty();
+        assertThat(AdCheck.check("穿上能治愈脚痛",false,List.of())).extracting(AdCheck.Hit::cat).contains("med");
+        // 模型把场景写成编号、把内部 id 写进文字里：整理成场景名、去掉 id
+        StoryScripts.Script cl=StoryScripts.clean(Map.of("duration",15,
+            "places",List.of(Map.of("name","玄关","look","暖光"),Map.of("name","街角","look","夕阳")),
+            "scenes",List.of(Map.of("place","p2","action","走过","product","鞋子（id=product）特写"),Map.of("place","l1","action","换鞋"))),
+            StoryScripts.productProp("鞋子","灰色"));
+        assertThat(cl.scenes()).extracting(StoryScripts.Scene::place).containsExactly("街角","玄关");
+        assertThat(cl.scenes().get(0).product()).isEqualTo("鞋子特写");
+        // 第一次写了不能说的话：自动让 AI 重写一次，第二次干净就收下，并告诉了模型原因
+        Map<String,Object> good=script();
+        good.put("scenes",List.of(scene("玄关","换鞋",List.of(Map.of("who","旁白","text","周末出门走走")))));
+        bad.put("scenes",List.of(scene("玄关","换鞋",List.of(Map.of("who","旁白","text","穿上能治疗膝盖疼")))));
+        org.mockito.Mockito.clearInvocations(ai);
+        doReturn(new AiService.StoryTurnDraft("写好了",bad),new AiService.StoryTurnDraft("换了个说法",good)).when(ai).structured(anyString(),anyString(),eq(AiService.StoryTurnDraft.class));
+        String id2=create();
+        JsonNode r2=json(call(post(base+"/projects/"+id2+"/story/turn"),Map.of("scriptRevision",0,"text","再写一版")).andExpect(status().isOk()));
+        assertThat(r2.path("script").path("data").path("scenes").path(0).path("lines").path(0).path("text").asText()).isEqualTo("周末出门走走");
+        verify(ai,times(2)).structured(anyString(),anyString(),eq(AiService.StoryTurnDraft.class));
+        verify(ai).structured(argThat(x->x.contains("「治疗」")),anyString(),eq(AiService.StoryTurnDraft.class));
+        stubTurn("写好了",bad);
         assertThat(AdCheck.check("到手价 ¥199",true,List.of())).isEmpty();
         assertThat(AdCheck.productWords(List.of(Map.of("point","不能说“真皮材质”")))).contains("真皮材质","真皮");
         // 拆分镜：提示词里编价格也不收

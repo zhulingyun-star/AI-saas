@@ -20,7 +20,10 @@ final class AdCheck {
         {"100%有效","fake"},{"100% 有效","fake"},{"百分百","fake"},{"永不","fake"},{"永久","fake"},{"绝对","fake"},{"保证","fake"},{"零风险","fake"},{"无效退款","fake"},
     };
     private static final Map<String,Pattern> SKIP=Map.of("最",Pattern.compile("^最(近|后|终|初|早|晚|多|少|长|短)"),
-        "第一",Pattern.compile("^第一(次|个|句|眼|天|步|版|镜|套|条|集|季|件|段|秒|部分|时间)"));
+        "第一",Pattern.compile("^第一(次|个|句|眼|天|步|版|镜|套|条|集|季|件|段|秒|部分|时间)"),
+        "治愈",Pattern.compile("^治愈(系|感|风|氛围|时光|瞬间|的感觉|的氛围|的画面|的一天|的小日子|的周末)"));
+    /** 前一个字是这些时也不算（「很治愈」「被治愈」说的是情绪，不是治病） */
+    private static final Map<String,String> PRE=Map.of("治愈","很超好被太真");
     private static final List<Pattern> PRICE=List.of(Pattern.compile("原价\\s*[¥￥]?\\s*\\d+"),Pattern.compile("[¥￥]\\s*\\d+"),Pattern.compile("\\d+(\\.\\d+)?\\s*(块钱|块|元)"),
         Pattern.compile("只要\\s*\\d+"),Pattern.compile("半价"),Pattern.compile("打\\s*[0-9一二三四五六七八九]\\s*折"),Pattern.compile("秒杀价|清仓价|史低价?|买一送一|拍一发二|拍1发2"));
     private static final List<String> TAILS=List.of("材质","功能","进口","原产","科技","效果","面料");
@@ -50,7 +53,7 @@ final class AdCheck {
         if(!hasPrice) for(Pattern p:PRICE){Matcher m=p.matcher(t);while(m.find()) take.accept(new int[]{m.start(),m.end()-m.start()},"price");}
         for(String[] w:WORDS){
             int at=t.indexOf(w[0]);
-            while(at>=0){Pattern skip=SKIP.get(w[0]);if(skip==null||!skip.matcher(t.substring(at)).find()) take.accept(new int[]{at,w[0].length()},w[1]);at=t.indexOf(w[0],at+w[0].length());}
+            while(at>=0){Pattern skip=SKIP.get(w[0]);String pre=PRE.get(w[0]);boolean mood=pre!=null&&at>0&&pre.indexOf(t.charAt(at-1))>=0;if(!mood&&(skip==null||!skip.matcher(t.substring(at)).find())) take.accept(new int[]{at,w[0].length()},w[1]);at=t.indexOf(w[0],at+w[0].length());}
         }
         out.sort(Comparator.comparingInt(Hit::at));
         return out;

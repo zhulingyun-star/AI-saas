@@ -13,6 +13,7 @@ import static com.shangzhen.workbench.Models.*;
 
 @Component
 public class JobWorker {
+    private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(JobWorker.class);
     private final Store s; private final MediaService media; private final VideoApiClient video; private final ProjectService projects; private final String ffmpeg;
     private final ProductAnalysisService images;
     private final OssReferenceService oss;
@@ -38,8 +39,12 @@ public class JobWorker {
             render(id,p);
             s.db.update("UPDATE jobs SET status='REVIEW',progress=100,message='本地粗剪已完成，画面来自上传素材，并非 AI 生成',output_name=?,updated_at=? WHERE id=?",id+".mp4",Store.now(),id);
         } catch(Exception e) {
+            if(e instanceof org.springframework.web.client.RestClientResponseException r) log.warn("出片任务 {} 出错：HTTP {} {}",id,r.getStatusCode().value(),ProjectFlowService.clip(r.getResponseBodyAsString(),800),e);
+            else log.warn("出片任务 {} 出错：{}",id,e.toString(),e);
             if(task.provider().equals("VIDEO_API")) {
-                if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException response && response.getStatusCode().is4xxClientError())
+                if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.server.ResponseStatusException bad && bad.getStatusCode().is4xxClientError())
+                    s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",Objects.toString(bad.getReason(),"出片参数不对")+"；未向视频供应商提交",Store.now(),id);
+                else if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException response && response.getStatusCode().is4xxClientError())
                     s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","供应商明确拒绝了请求（HTTP "+response.getStatusCode().value()+"）；未生成视频，请核对图片链接和请求参数",Store.now(),id);
                 else if(task.externalTaskId().isBlank()) s.db.update("UPDATE jobs SET status='BLOCKED',message='供应商提交结果不确定；请核对供应商控制台后再决定是否重试，系统不会自动重复提交',updated_at=? WHERE id=?",Store.now(),id);
                 else s.db.update("UPDATE jobs SET message='暂时无法查询供应商任务状态；保留原任务编号并继续查询，不会重新提交',updated_at=? WHERE id=?",Store.now(),id);

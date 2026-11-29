@@ -396,7 +396,7 @@ export function ScriptView({
       <div className="gy-lockc">
         <b>还没有剧本</b>
         <span className="gy-muted">
-          {flow.aiEnabled ? '在左边说说想拍什么。' : '点顶部「自己写」。'}
+          {flow.aiEnabled ? '在对话框里说说想拍什么。' : '点顶部「自己写」。'}
         </span>
       </div>
     );

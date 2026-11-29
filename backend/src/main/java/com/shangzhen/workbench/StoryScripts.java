@@ -41,8 +41,10 @@ final class StoryScripts {
     static Prop productProp(String name,String look){return new Prop(PRODUCT_ID,clip(str(name).isBlank()?"商品":name.trim(),30),clip(str(look).trim(),200),true);}
 
     // ---------- 清洗 ----------
+    /** 模型有时把内部编号写进给人看的文字里（「新百伦鞋子（id=product）」），去掉 */
+    private static final java.util.regex.Pattern INTERNAL_ID=java.util.regex.Pattern.compile("[（(]\\s*id\\s*[=:：]\\s*[A-Za-z0-9_]+\\s*[）)]|\\bid\\s*=\\s*product\\b");
     private static String text(Object raw,int max,String label){
-        String v=str(raw).trim();
+        String v=INTERNAL_ID.matcher(str(raw)).replaceAll("").trim();
         if(v.length()>max) throw Store.bad(label+"最多 "+max+" 字");
         return v;
     }
@@ -97,11 +99,15 @@ final class StoryScripts {
             props.add(new Prop(id(x,"d",ids),name,text(x.get("look"),200,"道具描述"),false));
         }
         if(props.size()>MAX_PROPS) throw Store.bad("道具最多 "+MAX_PROPS+" 个（含商品）");
+        Map<String,String> placeName=new HashMap<>();for(Place x:ps) placeName.put(x.id(),x.name());
         List<Scene> ss=new ArrayList<>();int k=0;
         for(Map<String,Object> x:maps(m.get("scenes"),"分场")){
             if(blank(x,"place","time","action","mood","product")&&!(x.get("lines") instanceof List<?> l&&!l.isEmpty())) continue;
             k++;String label="第 "+k+" 场";
-            ss.add(new Scene(id(x,"s",ids),text(x.get("place"),40,label+"的场景"),text(x.get("time"),20,label+"的时间"),text(x.get("action"),FIELD_LENGTH,label+"的动作"),
+            String place=text(x.get("place"),40,label+"的场景");place=placeName.getOrDefault(place,place);
+            java.util.regex.Matcher code=java.util.regex.Pattern.compile("^[A-Za-z]{1,2}("+"\\d+)$").matcher(place);
+            if(code.matches()){int n=Integer.parseInt(code.group(1));if(n>=1&&n<=ps.size()) place=ps.get(n-1).name();}
+            ss.add(new Scene(id(x,"s",ids),place,text(x.get("time"),20,label+"的时间"),text(x.get("action"),FIELD_LENGTH,label+"的动作"),
                 lines(x.get("lines"),MAX_SCENE_LINES,label),text(x.get("mood"),20,label+"的情绪"),text(x.get("product"),120,label+"的商品出场")));
         }
         if(ss.size()>MAX_SCENES) throw Store.bad("分场最多 "+MAX_SCENES+" 场");

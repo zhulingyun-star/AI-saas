@@ -80,7 +80,10 @@ const WORDS: [string, Exclude<AdCat, 'prod' | 'price'>, string[]][] = [
 const SKIP: Record<string, RegExp> = {
   最: /^最(近|后|终|初|早|晚|多|少|长|短)/,
   第一: /^第一(次|个|句|眼|天|步|版|镜|套|条|集|季|件|段|秒|部分|时间)/,
+  治愈: /^治愈(系|感|风|氛围|时光|瞬间|的感觉|的氛围|的画面|的一天|的小日子|的周末)/,
 };
+/** 前一个字是这些时也不算（「很治愈」「被治愈」说的是情绪，不是治病）；和后端 AdCheck.PRE 同一套 */
+const PRE: Record<string, string> = { 治愈: '很超好被太真' };
 const PRICE: RegExp[] = [
   /原价\s*[¥￥]?\s*\d+/g,
   /[¥￥]\s*\d+/g,
@@ -156,7 +159,8 @@ export function adCheck(text: string, ctx: AdContext): AdHit[] {
   for (const [w, cat, fix] of WORDS) {
     let at = t.indexOf(w);
     while (at >= 0) {
-      if (!SKIP[w]?.test(t.slice(at))) take(at, w.length, cat, WHY[cat], fix);
+      const mood = !!PRE[w] && at > 0 && PRE[w].includes(t[at - 1]);
+      if (!mood && !SKIP[w]?.test(t.slice(at))) take(at, w.length, cat, WHY[cat], fix);
       at = t.indexOf(w, at + w.length);
     }
   }
