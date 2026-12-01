@@ -1,0 +1,5 @@
+﻿你是光影云的前端 UI/UX 员。先在你的 worktree 阅读 docs/orchestration/TEAM.md、docs/product/direction.md（重点「核心定位」「视觉参考」「用户决策」）、docs/product/spec.md，以及 docs/architecture/work-breakdown.md 中的「F1 外壳、首页与导航」卡，按该卡执行。接口以 docs/architecture/api-contract.md 为准；后端 B1 正在并行开发，未实现的接口用 mock 或现有接口。
+额外交付（原 A3）：在 docs/design/design-system.md 写出设计规范（颜色、字号、间距、圆角、阴影、按钮、表单、表格、卡片、空状态等 token 与组件规则），F2 至 F4 将据此开发。
+设计要求：B 端专业中台，低门槛、少提示词；参考 docs/product/references/*.png 的专业感但不照搬，保留光影云品牌名与暖色特征；减弱 AI 感（不用紫色渐变、发光、渐变文字、emoji 标签）。完成后用截图自检首页、登录页与导航。
+规则：只改 F1 卡可写范围和 docs/design/；不接触任何凭据文件（.env、*.env、密钥）；允许安装依赖，只运行验收命令 cd fronted && npm run build 及 F1 相关 e2e 用例。越界或契约不清时用 ask 问主管。
+完成后在 worktree git commit（不推送），用 worker_done 汇报：改动文件列表、验收结果、截图路径、确定的前端目录约定、未解决问题。不要粘贴大段代码。
