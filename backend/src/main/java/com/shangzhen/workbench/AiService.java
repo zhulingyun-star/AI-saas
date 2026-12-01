@@ -273,7 +273,15 @@ public class AiService {
     /** 结构化调用模型（测试里用桩替换这一层，校验走真的） */
     <T> T structured(String rules,String input,Class<T> type) throws Exception {return generate(rules,input,type);}
 
+    private com.shangzhen.workbench.generation.ai.ModelGateway gateway;
+    /** 网关可选注入（测试直接 new 时为空，不记录）。 */
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void gateway(com.shangzhen.workbench.generation.ai.ModelGateway gateway){this.gateway=gateway;}
     private <T> T generate(String rules,String input,Class<T> type) throws Exception {
+        if(gateway==null) return generateRaw(rules,input,type);
+        return gateway.invoke(com.shangzhen.workbench.generation.ai.ModelGateway.Meta.text(null,model,"AI_TEXT"),()->generateRaw(rules,input,type));
+    }
+    private <T> T generateRaw(String rules,String input,Class<T> type) throws Exception {
         if(SilvaMuxChat.supports(model)) {
             var request=SilvaMuxChat.request(s.json,url,key,model,List.of(Map.of("type","text","text",rules+"\n商品资料：\n"+input)),false);
             var response=http.send(request,java.net.http.HttpResponse.BodyHandlers.ofString());

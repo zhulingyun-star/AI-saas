@@ -29,22 +29,22 @@ public class TeamService {
     public record Account(String username,String displayName,String role,String status,String teamOwner,LocalDateTime createdAt,LocalDateTime lastLoginAt,int revision){
         boolean owner(){return username.equals(teamOwner);}
         boolean admin(){return "ADMIN".equals(role);}
-        boolean disabled(){return "DISABLED".equals(status);}
+        public boolean disabled(){return "DISABLED".equals(status);}
         String name(){return displayName==null||displayName.isBlank()?username:displayName;}
     }
     private static LocalDateTime time(Timestamp t){return t==null?null:t.toLocalDateTime();}
     private static Account mapAccount(java.sql.ResultSet r) throws java.sql.SQLException {
         return new Account(r.getString("username"),r.getString("display_name"),r.getString("role"),r.getString("status"),r.getString("team_owner"),time(r.getTimestamp("created_at")),time(r.getTimestamp("last_login_at")),r.getInt("revision"));
     }
-    Account account(String username){
+    public Account account(String username){
         return s.db.query("SELECT * FROM app_users WHERE username=?",(r,n)->mapAccount(r),username).stream().findFirst().orElse(null);
     }
-    Account requireMember(String user){
+    public Account requireMember(String user){
         Account a=account(user);
         if(a==null||a.disabled()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"这个账号已停用，请联系管理员");
         return a;
     }
-    Account requireAdmin(String user){
+    public Account requireAdmin(String user){
         Account a=requireMember(user);
         if(!a.admin()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"只有管理员能管理团队成员和客户");
         return a;
@@ -65,10 +65,10 @@ public class TeamService {
     }
 
     // ---------- 登录、当前账号 ----------
-    void loggedIn(String user){
+    public void loggedIn(String user){
         s.db.update("UPDATE app_users SET last_login_at=?, status=CASE WHEN status='PENDING' THEN 'ACTIVE' ELSE status END WHERE username=?",Store.now(),user);
     }
-    Map<String,Object> me(String user){
+    public Map<String,Object> me(String user){
         Account a=account(user);
         Map<String,Object> m=new LinkedHashMap<>();m.put("username",user);
         if(a==null){m.put("displayName",user);return m;}
@@ -83,7 +83,7 @@ public class TeamService {
         s.db.query("SELECT m.username,m.client_id FROM client_members m JOIN clients c ON c.id=m.client_id WHERE c.owner=? ORDER BY c.created_at",rs->{out.computeIfAbsent(rs.getString(1),k->new ArrayList<>()).add(rs.getString(2));},teamOwner);
         return out;
     }
-    Map<String,Object> members(String user){
+    public Map<String,Object> members(String user){
         Account me=requireMember(user);
         List<Client> clients=teamClients(me.teamOwner());
         Map<String,String> names=new LinkedHashMap<>();clients.forEach(c->names.put(c.id(),c.name()));
@@ -145,7 +145,7 @@ public class TeamService {
         return ids.isEmpty()?"没有分配客户":String.join("、",ids.stream().map(names::get).toList());
     }
 
-    @Transactional public Map<String,Object> create(String user,TeamController.CreateInput in){
+    @Transactional public Map<String,Object> create(String user,com.shangzhen.workbench.team.TeamController.CreateInput in){
         Account me=requireAdmin(user);
         String username=Objects.toString(in.username(),"").trim();
         if(!USERNAME.matcher(username).matches()) throw Store.bad("登录账号用 3 到 60 位英文字母、数字或 . _ @ -，以字母或数字开头");
@@ -160,7 +160,7 @@ public class TeamService {
         return rowOf(me,username);
     }
 
-    @Transactional public Map<String,Object> update(String user,String username,TeamController.UpdateInput in){
+    @Transactional public Map<String,Object> update(String user,String username,com.shangzhen.workbench.team.TeamController.UpdateInput in){
         Account me=requireAdmin(user);Account t=target(me,username);
         String name=displayName(in.displayName()),role=role(in.role());
         if(t.owner()&&!role.equals("ADMIN")) throw Store.bad("团队主账号一直是管理员，不能改角色");
@@ -209,7 +209,7 @@ public class TeamService {
         event(me,"改了自己的密码",user,me.name());
     }
 
-    List<Map<String,Object>> events(String user){
+    public List<Map<String,Object>> events(String user){
         Account me=requireAdmin(user);
         Map<String,String> names=new HashMap<>();accounts(me.teamOwner()).forEach(a->names.put(a.username(),a.name()));
         return s.db.query("SELECT * FROM team_events WHERE team_owner=? ORDER BY created_at DESC LIMIT 20",(r,n)->{
@@ -222,7 +222,7 @@ public class TeamService {
 
     // ---------- 工作负荷 ----------
     /** 每个人手上的项目（负责人 = 接力里的负责人，新建项目时默认是建项目的账号），只算当前账号能进的客户。 */
-    Map<String,Object> workload(String user){
+    public Map<String,Object> workload(String user){
         Account me=requireMember(user);
         List<Client> clients=s.visibleClients(user);
         List<Account> team=accounts(me.teamOwner());
