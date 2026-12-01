@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { ChartNoAxesColumn, KeyRound, Plus, Users, UserRound } from 'lucide-react';
+import { ChartNoAxesColumn, KeyRound, Plus, Users } from 'lucide-react';
 import { ROLES, useMe, useTeam } from './data';
 
 /** 团队管理左栏：成员与权限、角色与权限、工作负荷，下面是以前的分工联系人。 */
@@ -37,15 +37,6 @@ export default function TeamSidebar() {
             {n != null && <span className="n">{n}</span>}
           </Link>
         ))}
-        <div className="g">以前的页面</div>
-        <Link
-          to="/team/contacts"
-          title="分工联系人"
-          aria-current={pathname === '/team/contacts' ? 'page' : undefined}
-        >
-          <UserRound size={16} aria-hidden="true" />
-          <span className="lbl">分工联系人</span>
-        </Link>
       </nav>
       <div className="gy-side-foot">
         <b>团队</b>

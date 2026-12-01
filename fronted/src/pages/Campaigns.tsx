@@ -16,7 +16,7 @@ import {
 } from '../components/UI';
 import { ProductionNav } from '../components/ProductionNav';
 import { post, put, request } from '../api';
-import { phases, type Campaign, type Project, type Work, type Contact } from '../types';
+import { phases, type Campaign, type Project, type Work } from '../types';
 
 export default function Campaigns() {
   const data = useData<Campaign[]>('campaigns', true);
@@ -228,20 +228,10 @@ export function CampaignDetail() {
     </>
   );
 }
-export function Tasks() {
-  return (
-    <>
-      <Header title="我的待办" description="" />
-      <ProductionNav />
-      <WorkList tasks />
-    </>
-  );
-}
-export function WorkList({ campaignId, tasks = false }: { campaignId?: string; tasks?: boolean }) {
+export function WorkList({ campaignId }: { campaignId?: string }) {
   const data = useData<Work[]>('works', true);
-  const { client, username, notify } = useWorkspace();
+  const { client, notify } = useWorkspace();
   const navigate = useNavigate();
-  const [scope, setScope] = useState(tasks ? 'mine' : 'all');
   const [phase, setPhase] = useState('ALL');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -252,9 +242,6 @@ export function WorkList({ campaignId, tasks = false }: { campaignId?: string; t
     data.data?.filter(
       (w) =>
         (!campaignId || w.campaignId === campaignId) &&
-        (scope === 'all' || scope === 'waiting'
-          ? scope === 'all' || w.phase === 'WAITING_SYSTEM'
-          : w.assignee === username && w.phase !== 'WAITING_SYSTEM' && w.phase !== 'DELIVERED') &&
         (phase === 'ALL' || w.phase === phase) &&
         `${w.name} ${w.sku}`.includes(query),
     ) ?? [];
@@ -275,26 +262,6 @@ export function WorkList({ campaignId, tasks = false }: { campaignId?: string; t
   if (page !== safePage) setPage(safePage);
   return (
     <>
-      {tasks && (
-        <div className="scope-tabs">
-          {[
-            ['mine', '我的待办'],
-            ['waiting', '等待系统'],
-            ['all', '团队作品'],
-          ].map(([value, label]) => (
-            <button
-              className={scope === value ? 'active' : ''}
-              key={value}
-              onClick={() => {
-                setScope(value);
-                setPage(0);
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="toolbar">
         <select
           aria-label="作品阶段"
@@ -445,7 +412,6 @@ function FlowForm({ works, onClose }: { works: Work[]; onClose: () => void }) {
   const { client, username } = useWorkspace();
   const cache = useQueryClient();
   const campaigns = useData<Campaign[]>('campaigns');
-  const contacts = useData<Contact[]>('team');
   const action = useAction();
   const first = works[0];
   return (
@@ -487,17 +453,10 @@ function FlowForm({ works, onClose }: { works: Work[]; onClose: () => void }) {
           <Field label="下一步责任人">
             <input
               name="assignee"
-              list="team-contacts"
               required
               maxLength={100}
               defaultValue={first.assignee || username}
             />
-            <datalist id="team-contacts">
-              <option value={username} />
-              {contacts.data?.map((c) => (
-                <option key={c.id} value={c.name} />
-              ))}
-            </datalist>
           </Field>
           <Field label="接力阶段">
             <select

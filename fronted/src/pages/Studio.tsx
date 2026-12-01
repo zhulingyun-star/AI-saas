@@ -183,7 +183,6 @@ export default function Studio() {
         ) : (
           <span>未归入交付项目</span>
         )}
-        <Link to="/tasks">分工与接力</Link>
         <Link to="/gallery">样片拍法</Link>
       </div>
       {form.config.creationMode === 'VIDEO_REMAKE' && <p className="hint">已按参考片结构创建二创分镜。请核对每镜的商品画面、参考素材和新台词；参考片未作为成片素材使用。

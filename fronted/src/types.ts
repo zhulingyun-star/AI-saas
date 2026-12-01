@@ -4,6 +4,27 @@ export interface Client {
   category: string;
   createdAt: string;
 }
+export type CreationMode = 'REMAKE' | 'QUICK' | 'PRO' | 'STORY';
+export type CreationStage = 'DRAFT' | 'GUIDING' | 'PLANNING' | 'PLAN_READY' | 'STORYBOARDING' | 'STORYBOARD_READY' | 'ESTIMATING' | 'AWAITING_COST_CONFIRM' | 'RENDERING' | 'DONE' | 'FAILED' | 'CANCELED';
+export interface CreationSummary {
+  id: string;
+  title: string;
+  mode: CreationMode;
+  stage: CreationStage;
+  progress: number;
+  productName: string | null;
+  coverUrl: string | null;
+  updatedAt: string;
+}
+export interface HomeData {
+  recent: CreationSummary[];
+  running: { id: string; type: string; creationId: string; status: string; progress: number; message: string }[];
+  projects: ProjectSummary[];
+  recentOutputs: { id: string; name: string; type: string; url: string | null; thumbUrl: string | null; createdAt: string }[];
+}
+export interface ProjectSummary { id: string; name: string; folderId: string | null; creationCount: number; outputCount: number; updatedAt: string }
+export interface PageResult<T> { items: T[]; total: number; page: number; pageSize: number }
+export interface ProductSummary { id: string; name: string; skuCode: string; specLabel: string; dossierStatus: string }
 export interface Shot {
   duration: number;
   visual: string;
