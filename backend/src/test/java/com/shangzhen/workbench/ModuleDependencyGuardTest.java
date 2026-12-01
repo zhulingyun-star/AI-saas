@@ -8,10 +8,10 @@ import java.util.regex.*;
 import java.util.stream.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** 模块依赖守卫（backend.md §1）：扫描主源码中的跨包引用，禁止违反单向依赖。 */
+/** 妯″潡渚濊禆瀹堝崼锛坆ackend.md 搂1锛夛細鎵弿涓绘簮鐮佷腑鐨勮法鍖呭紩鐢紝绂佹杩濆弽鍗曞悜渚濊禆銆?*/
 class ModuleDependencyGuardTest {
     static final String BASE="com.shangzhen.workbench";
-    /** 模块 → 允许依赖的其他模块（自身、根包与 legacy 不受限；common 不依赖任何业务模块）。 */
+    /** 妯″潡 鈫?鍏佽渚濊禆鐨勫叾浠栨ā鍧楋紙鑷韩銆佹牴鍖呬笌 legacy 涓嶅彈闄愶紱common 涓嶄緷璧栦换浣曚笟鍔℃ā鍧楋級銆?*/
     static final Map<String,Set<String>> ALLOWED=Map.ofEntries(
         Map.entry("common",Set.of()),
         Map.entry("auth",Set.of("common","team")),
@@ -42,7 +42,7 @@ class ModuleDependencyGuardTest {
                 }
             }
         }
-        assertThat(violations).as("违反模块依赖规则").isEmpty();
+        assertThat(violations).as("杩濆弽妯″潡渚濊禆瑙勫垯").isEmpty();
     }
     @Test void commonDoesNotDependOnBusinessModulesOrRootBeyondStore() throws IOException {
         Path common=Path.of("src/main/java/com/shangzhen/workbench/common");
