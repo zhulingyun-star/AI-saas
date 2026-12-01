@@ -1,0 +1,8 @@
+用户已对你的 8 个开放问题作出决策，见 integration 分支 docs/product/direction.md 的「用户决策」与「早期 PRD 参考」两节（先在你的 worktree 执行 git merge integration 获取）。请据此修订 docs/product/spec.md、docs/architecture/backend.md、docs/architecture/api-contract.md、docs/architecture/work-breakdown.md，可写范围不变，只改受影响的部分：
+1. 增加 SPU 聚合层（SPU 下多 SKU），调整数据模型与契约 §3。
+2. 简易模式改为：选 SKU 后通过少量大白话对话选择卖点与方向，再出方案与分镜；去掉全自动与完整度门槛表述。
+4. 删除推送至千川与渠道推送状态，改为导出（单个/批量下载，预留剪映工程导出扩展点），记录导出状态与时间。
+5. 套版模板、模特库、穿搭库、场景库作为资产库分库页签，支持用户上传自有素材。
+6. 我的待办整体删除：相关接口、控制器与表一并删除（新增 Flyway 迁移删表），不再保留。
+8. F1 增加登录页重做（参考 docs/product/references/login.png，保留光影云品牌，不照搬）。
+B1 已由后端员按现有卡并行开发，不要改动 B1 的范围与 V17 版本号。完成后在 worktree commit，用 worker_done 汇报改动文件与每项修订的一行摘要。
