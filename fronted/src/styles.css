@@ -2010,7 +2010,7 @@ summary {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-/* Xinliu interaction layout: six sections, delivery projects and work objects. */
+/* Workbench interaction layout: six sections, delivery projects and work objects. */
 :root {
   --accent: #b6532d;
   --muted: #7a8491;

@@ -40,7 +40,7 @@ export default function App() {
   const navigate = useNavigate();
   const me = useQuery({ queryKey: ['me'], queryFn: () => request<Me>('/auth/me') });
   const clients = useQuery({ queryKey: ['clients'], queryFn: () => request<Client[]>('/clients'), enabled: !!me.data });
-  const [active, setActive] = useState(() => localStorage.getItem('shangzhen-client') ?? '');
+  const [active, setActive] = useState(() => localStorage.getItem('guangyingyun-client') ?? '');
   const [toast, setToast] = useState('');
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -76,7 +76,7 @@ export default function App() {
           const created = await post<Client>('/clients', Object.fromEntries(new FormData(event.currentTarget)));
           await cache.invalidateQueries({ queryKey: ['clients'] });
           setActive(created.id);
-          localStorage.setItem('shangzhen-client', created.id);
+          localStorage.setItem('guangyingyun-client', created.id);
           setCreating(false);
           navigate('/');
         } catch (error) { setCreateError((error as Error).message); }
@@ -91,7 +91,7 @@ export default function App() {
   if (!client) return <div className="f1-no-client"><h1>暂无品牌方</h1><p>请联系团队管理员分配品牌方</p>{me.data.canManage !== false && <button onClick={() => setCreating(true)}>新建品牌方</button>}<button onClick={logout}>退出登录</button>{createDialog}</div>;
   const switchClient = (id: string) => {
     setActive(id);
-    localStorage.setItem('shangzhen-client', id);
+    localStorage.setItem('guangyingyun-client', id);
     navigate('/');
   };
   return (

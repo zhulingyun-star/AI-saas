@@ -7,7 +7,7 @@
 - `src/App.tsx` 负责认证、品牌方上下文和路由组合；新页面不再继续增加到旧 `src/pages/`，历史页面在迁移完成前保留。
 - 新设计使用 `docs/design/design-system.md` 中的 token 与组件规则，领域样式保持独立前缀，避免影响未迁移页面。
 
-本目录是原有 React 全栈版本按 `xinliu/` 新交互改造后的应用，使用 Java 17 / Spring AI 后端。参考实现 `xinliu/` 保持独立。
+本目录是光影云的 React 前端，使用 Java 17 / Spring AI 后端。
 
 ```bash
 # Node.js 20.19+

@@ -52,7 +52,7 @@
 
 ## 2026-11-11：React / Java 版本按光影云交互升级
 
-本轮直接改造 `fronted/` 和 `backend/`，没有将 `xinliu/` 的原生 JS 或 Node 后端替换进来。Docker 仍构建原 React + Java 17 / Spring AI 服务。
+本轮直接改造 `fronted/` 和 `backend/`。Docker 仍构建原 React + Java 17 / Spring AI 服务。
 
 新增 Flyway V2：交付项目、作品 workflow、分工联系人；旧作品和媒体迁移保留。UI 收敛为六项导航，新增交付项目工作区、我的待办/系统等待、样片筛选/收藏/套用、逐镜方案与编辑弹窗、最多三条场景变体、单镜参考改编和真实 revision 冲突恢复。
 

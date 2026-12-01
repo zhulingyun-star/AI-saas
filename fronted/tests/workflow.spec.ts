@@ -207,7 +207,7 @@ test('reference extraction and manual breakdown persist', async ({ page }) => {
   const dialog = page.getByRole('dialog');
   await dialog
     .locator('input[type=file]')
-    .setInputFiles(path.resolve('../production-workbench/真实本地粗剪示例.webm'));
+    .setInputFiles(path.resolve('tests/fixtures/真实本地粗剪示例.webm'));
   await dialog.locator('select[name=kind]').selectOption('REFERENCE');
   await dialog.getByRole('button', { name: '上传到客户空间' }).click();
   await expect(dialog).toBeHidden();

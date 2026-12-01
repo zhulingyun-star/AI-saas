@@ -68,7 +68,7 @@ async function setup(page: Page) {
         status: 'ACTIVE',
         revision: acc.revision,
       });
-    if (c.id !== (await page.evaluate(() => localStorage.getItem('shangzhen-client'))))
+    if (c.id !== (await page.evaluate(() => localStorage.getItem('guangyingyun-client'))))
       await page.getByLabel('切换客户').selectOption(c.id);
     const fresh = await api(page, 'GET', `/clients/${c.id}/video-library`);
     return { client: c, clients, videos: fresh.videos as Any[], account: acc as Any };

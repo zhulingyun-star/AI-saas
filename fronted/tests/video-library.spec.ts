@@ -409,7 +409,7 @@ test.describe('资产库（本机开发后端）', () => {
     const real = await realVideos(page);
     test.skip(!real, '本机开发库里没有出好的成片');
     const { client, videos } = real!;
-    if (client.id !== (await page.evaluate(() => localStorage.getItem('shangzhen-client'))))
+    if (client.id !== (await page.evaluate(() => localStorage.getItem('guangyingyun-client'))))
       await page.getByLabel('切换客户').selectOption(client.id);
     const v = videos[videos.length - 1];
     const d = await api(page, 'GET', `/clients/${client.id}/video-library/${v.id}`);
@@ -478,7 +478,7 @@ test.describe('资产库（本机开发后端）', () => {
     const real = await realVideos(page);
     test.skip(!real, '本机开发库里没有出好的成片');
     const { client, videos } = real!;
-    if (client.id !== (await page.evaluate(() => localStorage.getItem('shangzhen-client'))))
+    if (client.id !== (await page.evaluate(() => localStorage.getItem('guangyingyun-client'))))
       await page.getByLabel('切换客户').selectOption(client.id);
     test.skip(videos.length < 2, '要两条成片才能测按编号对上');
     const [v, w] = videos;
@@ -567,7 +567,7 @@ test.describe('资产库（本机开发后端）', () => {
     const { client, videos } = real!;
     const v = videos.find((x) => x.projectFlow);
     test.skip(!v, '没有新版详情里的成片');
-    if (client.id !== (await page.evaluate(() => localStorage.getItem('shangzhen-client'))))
+    if (client.id !== (await page.evaluate(() => localStorage.getItem('guangyingyun-client'))))
       await page.getByLabel('切换客户').selectOption(client.id);
     await page.goto(`/library/${v.id}`);
     await expect(page.getByRole('button', { name: /换价格说法/ })).toBeDisabled();
@@ -588,7 +588,7 @@ test.describe('资产库（本机开发后端）', () => {
     const real = await realVideos(page);
     test.skip(!real, '本机开发库里没有出好的成片');
     const { client, videos } = real!;
-    if (client.id !== (await page.evaluate(() => localStorage.getItem('shangzhen-client'))))
+    if (client.id !== (await page.evaluate(() => localStorage.getItem('guangyingyun-client'))))
       await page.getByLabel('切换客户').selectOption(client.id);
     await page.setViewportSize({ width: 390, height: 844 });
     for (const url of ['/library', `/library/${videos[0].id}`, '/library/import']) {
