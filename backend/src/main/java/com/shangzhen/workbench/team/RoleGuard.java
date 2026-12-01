@@ -1,4 +1,6 @@
-package com.shangzhen.workbench;
+package com.shangzhen.workbench.team;
+
+import com.shangzhen.workbench.TeamService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -16,28 +18,6 @@ import java.security.Principal;
 import java.util.*;
 import java.util.regex.Pattern;
 
-/** 团队管理接口。看成员和工作负荷：团队里没停用的账号都能看；开通、改角色、改负责客户、停用、重设密码：只有管理员。 */
-@RestController
-@RequestMapping("/api/team")
-public class TeamController {
-    private final TeamService team;
-    TeamController(TeamService team){this.team=team;}
-    public record CreateInput(@NotBlank @Size(max=60) String username,@NotBlank @Size(max=60) String displayName,@NotBlank String role,
-        @NotNull @Size(max=200) List<String> clientIds,@NotBlank @Size(max=200) String password) {}
-    public record UpdateInput(@NotBlank @Size(max=60) String displayName,@NotBlank String role,@NotNull @Size(max=200) List<String> clientIds,@Min(0) int revision) {}
-    public record StatusInput(boolean enabled,@Min(0) int revision) {}
-    public record PasswordInput(@NotBlank @Size(max=200) String password,@Min(0) int revision) {}
-    public record OwnPasswordInput(@NotBlank @Size(max=200) String current,@NotBlank @Size(max=200) String next) {}
-
-    @GetMapping("/members") Map<String,Object> members(Principal u){return team.members(u.getName());}
-    @PostMapping("/members") Map<String,Object> create(Principal u,@Valid @RequestBody CreateInput in){return team.create(u.getName(),in);}
-    @PutMapping("/members/{username}") Map<String,Object> update(Principal u,@PathVariable String username,@Valid @RequestBody UpdateInput in){return team.update(u.getName(),username,in);}
-    @PutMapping("/members/{username}/status") Map<String,Object> status(Principal u,@PathVariable String username,@Valid @RequestBody StatusInput in){return team.setEnabled(u.getName(),username,in.enabled(),in.revision());}
-    @PutMapping("/members/{username}/password") Map<String,Object> password(Principal u,@PathVariable String username,@Valid @RequestBody PasswordInput in){return team.resetPassword(u.getName(),username,in.password(),in.revision());}
-    @PutMapping("/me/password") Map<String,String> own(Principal u,@Valid @RequestBody OwnPasswordInput in){team.changeOwnPassword(u.getName(),in.current(),in.next());return Map.of("status","ok");}
-    @GetMapping("/events") List<Map<String,Object>> events(Principal u){return team.events(u.getName());}
-    @GetMapping("/workload") Map<String,Object> workload(Principal u){return team.workload(u.getName());}
-}
 
 /**
  * 按角色拦客户空间里的修改操作（查看不拦）。管理员、客户负责人不受限制；
@@ -46,13 +26,13 @@ public class TeamController {
  * 能不能进这个客户由各接口里的 Store.access 判断，这里只管角色。
  */
 @Component
-class RoleGuard implements HandlerInterceptor {
+public class RoleGuard implements HandlerInterceptor {
     private static final Pattern REVIEW=Pattern.compile("^jobs/[^/]+/(verdict|reviews)$");
     private static final Pattern PERFORMANCE=Pattern.compile("^(jobs/[^/]+/performance(/.*)?|performance-imports(/.*)?|metrics/import)$");
     private static final Pattern ANALYTICS=Pattern.compile("^analytics(/.*)?$");
     private static final Pattern KNOWLEDGE=Pattern.compile("^presets(/.*)?$");
     private final TeamService team;
-    RoleGuard(TeamService team){this.team=team;}
+    public RoleGuard(TeamService team){this.team=team;}
     @Override public boolean preHandle(HttpServletRequest req,HttpServletResponse res,Object handler){
         String method=req.getMethod();
         if(method.equals("GET")||method.equals("HEAD")||method.equals("OPTIONS")) return true;
@@ -67,7 +47,7 @@ class RoleGuard implements HandlerInterceptor {
         if(why!=null) throw new ResponseStatusException(HttpStatus.FORBIDDEN,why);
         return true;
     }
-    static String denied(String role,String rest){
+    public static String denied(String role,String rest){
         return switch(Objects.toString(role,"")){
             case "VIEWER"->"只读账号只能查看，不能修改";
             case "MAKER"->REVIEW.matcher(rest).matches()?"内容制作不能审片，请让投手或客户负责人来审"

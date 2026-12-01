@@ -17,8 +17,8 @@ public class Store {
     final JdbcTemplate db;
     final ObjectMapper json;
     public Store(JdbcTemplate db, ObjectMapper json) { this.db=db; this.json=json; }
-    static String id() { return UUID.randomUUID().toString(); }
-    static LocalDateTime now() { return LocalDateTime.now(java.time.Clock.systemUTC()); }
+    public static String id() { return UUID.randomUUID().toString(); }
+    public static LocalDateTime now() { return LocalDateTime.now(java.time.Clock.systemUTC()); }
     String write(Object value) {
         try { return json.writeValueAsString(value); } catch(Exception e) { throw new IllegalArgumentException("无法序列化数据", e); }
     }
@@ -30,7 +30,7 @@ public class Store {
     }
     /** 账号能进哪些客户：主账号自己的客户；同一团队的管理员能进团队全部客户；其他角色只能进分给他的客户。停用的账号哪里都进不去。 */
     static final String VISIBLE_CLIENTS="SELECT c.* FROM clients c JOIN app_users u ON u.username=? WHERE u.status<>'DISABLED' AND (c.owner=u.username OR (c.owner=u.team_owner AND (u.role='ADMIN' OR EXISTS(SELECT 1 FROM client_members m WHERE m.client_id=c.id AND m.username=u.username))))";
-    void access(String client, String user) {
+    public void access(String client, String user) {
         if (db.queryForObject("SELECT COUNT(*) FROM ("+VISIBLE_CLIENTS+" AND c.id=?) v",Integer.class,user,client)==0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,"客户不存在或无权访问");
     }
@@ -53,5 +53,5 @@ public class Store {
     Asset asset(String client,String id) {
         return db.query("SELECT * FROM assets WHERE client_id=? AND id=?",assets,client,id).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"素材不存在"));
     }
-    static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST,message); }
+    public static ResponseStatusException bad(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST,message); }
 }
