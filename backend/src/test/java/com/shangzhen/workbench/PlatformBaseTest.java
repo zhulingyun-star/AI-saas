@@ -34,7 +34,7 @@ class PlatformBaseTest {
         @Bean TaskHandler okHandler(){return new TaskHandler(){public String type(){return TaskType.PLAN;}public Map<String,Object> run(TaskContext c){c.progress(50,"half");return Map.of("ok",true);}};}
         @Bean TaskHandler flakyHandler(){return new TaskHandler(){public String type(){return TaskType.STORYBOARD;}public Map<String,Object> run(TaskContext c){if(flaky.incrementAndGet()<3)throw new IllegalStateException("boom");return Map.of("n",flaky.get());}};}
         @Bean TaskHandler fatalHandler(){return new TaskHandler(){public String type(){return TaskType.PRODUCT_ANALYZE;}public Map<String,Object> run(TaskContext c){throw new TaskFatalException("BAD_INPUT","no retry");}};}
-        @Bean TaskHandler alwaysFails(){return new TaskHandler(){public String type(){return TaskType.REFERENCE_ANALYZE;}public Map<String,Object> run(TaskContext c){throw new IllegalStateException("always");}};}
+        @Bean TaskHandler alwaysFails(){return new TaskHandler(){public String type(){return "TEST_ALWAYS_FAILS";}public Map<String,Object> run(TaskContext c){throw new IllegalStateException("always");}};}
     }
     @Autowired MockMvc mvc; @Autowired Store s; @Autowired TaskService tasks; @Autowired TaskRunner runner;
     @Autowired CostEstimator costs; @Autowired ModelGateway gateway; @Autowired JdbcTemplate db;
@@ -66,7 +66,7 @@ class PlatformBaseTest {
         assertThat(t.status()).isEqualTo("SUCCEEDED"); assertThat(t.attempts()).isEqualTo(3); assertThat(t.errorCode()).isNull();
     }
     @Test void exceedingMaxAttemptsFailsAndManualRetryRequeues() throws Exception {
-        String id=tasks.enqueue(client,TaskType.REFERENCE_ANALYZE,null,Map.of(),2);
+        String id=tasks.enqueue(client,"TEST_ALWAYS_FAILS",null,Map.of(),2);
         runner.runOnce(); runner.runOnce();
         var t=tasks.get(client,id); assertThat(t.status()).isEqualTo("FAILED"); assertThat(t.attempts()).isEqualTo(2);
         mvc.perform(post("/api/clients/"+client+"/tasks/"+id+"/retry").with(user("admin")).with(csrf())).andExpect(status().isAccepted()).andExpect(jsonPath("$.status").value("QUEUED"));

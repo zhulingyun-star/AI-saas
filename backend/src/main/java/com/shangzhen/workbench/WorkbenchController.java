@@ -39,10 +39,6 @@ public class WorkbenchController {
     @PostMapping("/clients/{c}/batch") List<Project> batch(Principal u,@PathVariable String c,@Valid @RequestBody Batch p) {s.access(c,u.getName());return projects.batch(c,u.getName(),p.projects());}
     public record Variants(@jakarta.validation.constraints.NotEmpty @jakarta.validation.constraints.Size(max=3) List<@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=80) String> scenes) {}
     @PostMapping("/clients/{c}/projects/{id}/variants") List<Project> variants(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody Variants p) {s.access(c,u.getName());return projects.variants(c,id,u.getName(),p.scenes());}
-    @GetMapping("/clients/{c}/assets") List<Asset> assets(Principal u,@PathVariable String c) {s.access(c,u.getName());return s.db.query("SELECT * FROM assets WHERE client_id=? ORDER BY created_at DESC",s.assets,c);}
-    @PostMapping("/clients/{c}/assets") Asset upload(Principal u,@PathVariable String c,@RequestParam(defaultValue="PRODUCT") String kind,@RequestParam(defaultValue="") String sku,@RequestParam(defaultValue="") String tags,@RequestParam(defaultValue="") String productName,@RequestParam(defaultValue="") String productGroupId,@RequestParam MultipartFile file) throws IOException {
-        s.access(c,u.getName());return media.upload(c,u.getName(),kind,sku,tags,productName,productGroupId,file);
-    }
     public record ProductInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String productName,@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Size(max=100) String sku) {}
     @PutMapping("/clients/{c}/product-groups/{id}") List<Asset> editProduct(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody ProductInput p) {
         s.access(c,u.getName());return media.editProduct(c,id,p.productName(),p.sku());
@@ -50,13 +46,6 @@ public class WorkbenchController {
     public record ProductCoverInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=100) String assetId) {}
     @PutMapping("/clients/{c}/product-groups/{id}/cover") List<Asset> setProductCover(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody ProductCoverInput p) {
         s.access(c,u.getName());return media.setProductCover(c,id,p.assetId());
-    }
-    @PutMapping("/clients/{c}/assets/{id}") Asset editAsset(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody AssetInput p) {
-        s.access(c,u.getName());s.asset(c,id);if(!MediaService.KINDS.contains(p.kind())||s.write(p.metadata()).length()>20000)throw Store.bad("素材分类或元数据无效");
-        s.db.update("UPDATE assets SET name=?,kind=?,sku=?,tags=?,metadata=? WHERE id=?",p.name(),p.kind(),Objects.toString(p.sku(),""),Objects.toString(p.tags(),""),s.write(p.metadata()),id);return s.asset(c,id);
-    }
-    @GetMapping("/clients/{c}/assets/{id}/file") ResponseEntity<Resource> assetFile(Principal u,@PathVariable String c,@PathVariable String id,@RequestParam(defaultValue="false") boolean download) throws IOException {
-        s.access(c,u.getName());Asset asset=s.asset(c,id);return media.file(media.assetPath(c,id),asset.mime(),asset.name(),download);
     }
     @GetMapping("/clients/{c}/jobs") List<Job> jobs(Principal u,@PathVariable String c) {s.access(c,u.getName());return s.db.query("SELECT * FROM jobs WHERE client_id=? ORDER BY created_at DESC",s.jobs,c);}
     @PostMapping("/clients/{c}/jobs") List<Job> submit(Principal u,@PathVariable String c,@Valid @RequestBody Submit p) {s.access(c,u.getName());return projects.submit(c,u.getName(),p);}
