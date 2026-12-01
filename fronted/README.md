@@ -1,5 +1,12 @@
 # 光影云 React 前端
 
+## 前端目录约定
+
+- `src/features/<领域>/` 放对应领域的页面、组件及领域样式；F1 已建立 `shell`、`home`、`login`，后续按任务卡建立 `assets`、`products`、`creation` 等目录。
+- `src/components/` 放跨领域通用组件；`src/api.ts` 放统一请求与 CSRF 处理，`src/types.ts` 放跨领域 API 类型。
+- `src/App.tsx` 负责认证、品牌方上下文和路由组合；新页面不再继续增加到旧 `src/pages/`，历史页面在迁移完成前保留。
+- 新设计使用 `docs/design/design-system.md` 中的 token 与组件规则，领域样式保持独立前缀，避免影响未迁移页面。
+
 本目录是原有 React 全栈版本按 `xinliu/` 新交互改造后的应用，使用 Java 17 / Spring AI 后端。参考实现 `xinliu/` 保持独立。
 
 ```bash

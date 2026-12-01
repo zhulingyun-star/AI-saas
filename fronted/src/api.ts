@@ -3,6 +3,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
+    public details?: unknown,
   ) {
     super(message);
   }
@@ -17,8 +19,13 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   const res = await fetch('/api' + path, { ...options, headers, credentials: 'same-origin' });
   if (!res.ok) {
     let message = '请求失败，请稍后重试';
+    let code: string | undefined;
+    let details: unknown;
     try {
-      message = (await res.json()).message ?? message;
+      const error = await res.json();
+      message = error.message ?? message;
+      code = error.code;
+      details = error.details;
     } catch {
       /* preserve generic message */
     }
@@ -27,7 +34,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       window.dispatchEvent(new Event('unauthorized'));
     }
     if (res.status === 403) csrf = null;
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code, details);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
