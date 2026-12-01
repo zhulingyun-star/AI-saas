@@ -10,8 +10,8 @@ com.shangzhen.workbench
 ├─ common/        统一错误模型(ApiErrors)、分页、ID/时间、JSON 工具、品牌方访问校验(AccessGuard)
 ├─ auth/          登录、CSRF、/me（SecurityConfig 中的 AuthController）
 ├─ team/          品牌方(client)、团队成员、事件
-├─ product/       商品库(SKU)、文件夹/分类树、完整度、商品解析档案(dossier)与版本
-├─ asset/         资产库：素材、标签、收藏、库页签、文件存取、推送状态
+├─ product/       商品库(SPU→SKU)、文件夹/分类树、完整度、商品解析档案(dossier，可挂 SPU 或 SKU)与版本
+├─ asset/         资产库：素材、标签、收藏、成片/生产资料分区(含模特/穿搭/场景/套版/声音自有素材上传)、文件存取、导出与导出记录
 ├─ reference/     参考片库、参考片多维解析(结构+画风)
 ├─ creation/      创作：四种方式的入口编排、方案/分镜数据、专业对话会话
 │   ├─ pipeline/  统一「方案→分镜→出片」流水线与状态机
@@ -34,7 +34,7 @@ com.shangzhen.workbench
 | `ApiErrors`, `Store`(通用部分), `MetricsService`, `NamingService` | `common` | 搬迁；`Store` 中 client/asset/job 数据访问分别拆入对应模块 Repository |
 | `SecurityConfig`(含 /api/auth) | `auth` | 拆出 AuthController |
 | `AccountService`, `TeamService`, `TeamController` | `team` | 搬迁，路径不变 |
-| `ProductLibraryService/Controller`, `LibraryFolders` | `product` | 重构为 SKU 实体；文件夹逻辑通用化供 asset/reference/project 复用 |
+| `ProductLibraryService/Controller`, `LibraryFolders` | `product` | 重构为 SPU + SKU 两级实体；文件夹逻辑通用化供 asset/reference/project 复用 |
 | `ProductAnalysisService/Controller` | `product`（dossier） | 作为 `ProductAnalyzer` 默认实现；结果写入档案版本表 |
 | `OssReferenceService`, `MediaService` | `asset` | 搬迁（文件存取） |
 | `ReferenceLibraryService/Controller`, `ReferenceStoryboardService/Controller` | `reference` | 搬迁；分镜解析并入 `ReferenceAnalyzer` 默认实现 |
@@ -46,7 +46,7 @@ com.shangzhen.workbench
 | `VideoApiClient`, `JobWorker` | `generation` | JobWorker 重写为通用任务执行器 |
 | `VideoLibraryService/Controller`, `AdCheck` | `asset`（成片即素材）+ `creation`(合规校验 SPI) | `AdCheck` 作为 `ComplianceChecker` 默认实现 |
 | `AnalyticsService/Controller`, `PerformanceService`, `CampaignProductController` | `ads` | 路径加 `/ads` 前缀 |
-| `CollaborationController`（campaigns/works/team contacts） | 删除（随「我的待办」下线） | 表保留 |
+| `CollaborationController`（campaigns/works/team contacts） | 删除（「我的待办」整体下线） | 控制器、接口与数据表一并删除（Flyway V24，见 §7）；`ProjectService`、`StoryFlowService`、`ReferenceLibraryService`、`TeamService.workload` 中对 `work_flow` 的引用须先行清理 |
 | `WorkbenchController`, `Models` | 按资源拆入各模块；`Models` 拆分 | 逐步 |
 
 迁移原则：**先搬包不改行为 → 再改路径/契约 → 再重构实体**，每步可独立编译、`mvn test` 通过。
@@ -59,21 +59,21 @@ com.shangzhen.workbench
 ### 3.2 状态机（creation.stage）
 
 ```
-DRAFT ──(输入齐备)──► PLANNING ──► PLAN_READY ──► STORYBOARDING ──► STORYBOARD_READY
+DRAFT ──(QUICK 先经 GUIDING)──(输入齐备)──► PLANNING ──► PLAN_READY ──► STORYBOARDING ──► STORYBOARD_READY
    ──(确认分镜)──► ESTIMATING ──► AWAITING_COST_CONFIRM ──► RENDERING ──► DONE
 任意阶段 → FAILED(可重试当前阶段) / CANCELED
 ```
 
 确认策略 `ConfirmPolicy`：
 - REMAKE：停在 `STORYBOARD_READY`（用户确认/改台词）和 `AWAITING_COST_CONFIRM`。
-- QUICK：自动穿过 `PLAN_READY`、`STORYBOARD_READY`，仅停在 `AWAITING_COST_CONFIRM`（预算内免确认时直接穿过）。
+- QUICK：先停在 `GUIDING`（少量大白话对话选卖点与方向，至多约 3 轮，可跳过用推荐），之后自动穿过 `PLAN_READY`、`STORYBOARD_READY`（分镜可回看可改），停在 `AWAITING_COST_CONFIRM`（预算内免确认时直接穿过，阈值默认 0=始终确认）。非全自动，无完整度门槛。
 - PRO：停在对话中产生的 `PLAN_READY`（方案由对话确定）与 `STORYBOARD_READY`、`AWAITING_COST_CONFIRM`。
 - STORY：创建返回 409，不进入流水线。
 
 `PipelineEngine` 统一推进：每阶段 = 一个 `StageHandler`（输入 creation → 输出阶段产物 → 下一阶段）；阶段执行放入异步任务（§4），完成后根据 `ConfirmPolicy` 决定自动前进或停下。各 Mode 只提供 `ConfirmPolicy` 与「入口 → DRAFT 输入」的转换。
 
 ### 3.3 输入固化
-创建 creation 时固化「输入快照」：商品 id + **档案版本号**、参考片 id + 解析结果版本、画风、时长/比例等参数及各自来源（`param_sources`）。之后上游数据变动不影响已创建的创作，保证可复盘。
+创建 creation 时固化「输入快照」：SKU id + **生效档案引用（owner 类型/id + 版本号）**、参考片 id + 解析结果版本、画风、时长/比例等参数及各自来源（`param_sources`）。之后上游数据变动不影响已创建的创作，保证可复盘。
 
 ## 4. 异步任务与费用估价确认
 
@@ -100,6 +100,8 @@ DRAFT ──(输入齐备)──► PLANNING ──► PLAN_READY ──► STOR
 | `StyleResolver` | 画风决策 | 参考片画风 + 用户选择 → 画风参数 |
 | `PlanDirector` | 生成方案 | 输入快照 → `Plan`（方向、梗概、参数） |
 | `StoryboardDirector` | 生成分镜 | Plan + 商品档案 [+参考结构] → `Shot[]`（台词、画面描述、时长、元素） |
+| `GuideAgent` | 简易引导对话 | SKU 生效档案 + 对话历史 → 卖点/方向候选(`options`)与是否可结束 |
+| `AssetExporter` | 素材导出（asset 模块） | 素材列表 + 格式 → 导出产物（默认 `FILE`：单个直下，多个 zip；`JIANYING` 剪映工程预留，返回 501） |
 | `DirectorAgent` | 专业对话 | 会话历史 + 用户输入 → 回复 + 可选 Plan/参数提议 |
 | `ShotComposer` | 分镜→出片提示 | Shot + 画风 + 商品 → 提供给视频模型的请求体 |
 | `ComplianceChecker` | 合规校验 | Shot/文案 + 禁用词/平台规则 → 问题列表 |
@@ -116,15 +118,17 @@ DRAFT ──(输入齐备)──► PLANNING ──► PLAN_READY ──► STOR
 ### 新增
 | 表 | 关键字段 |
 |---|---|
-| `products` | id, client_id, sku_code(unique per client), name, category, shop, series_folder_id, facts_json(卖点/规格/价格/禁用词), cover_asset_id, completeness(0–100), completeness_json, legacy_group_id, revision, created_at, updated_at |
-| `product_dossiers` | product_id(PK), current_version, draft_version, status(NONE/ANALYZING/PENDING_REVIEW/APPROVED/FAILED), updated_at |
-| `product_dossier_versions` | id, product_id, version, dimensions_json, status(DRAFT/APPROVED/SUPERSEDED), analyzer(generator), approved_by, approved_at；UNIQUE(product_id, version) |
-| `asset_library_meta` | asset_id(PK), library(PLATFORM/UPLOAD/PRODUCT/TEMPLATE/MODEL/OUTFIT/SCENE；「我的收藏」是 favorite 视图非独立库), favorite, product_id, folder_id, channel, push_status(PENDING_PUSH/PUSHED/ARCHIVED), shop, delivered_at, tags_json(系统/自定义分开) |
-| `creations` | id, client_id, project_id, mode(REMAKE/QUICK/PRO/STORY), stage, title, product_id, dossier_version, reference_asset_id, reference_analysis_id, input_snapshot_json, param_sources_json, strategy_key, current_plan_id, current_storyboard_id, created_by, revision, created_at, updated_at |
+| `spus` | id, client_id, name, category, brand, shop, series_folder_id, facts_json(共性卖点/禁用词), cover_asset_id, legacy_group_id, revision, created_at, updated_at |
+| `products`（即 SKU） | id, client_id, spu_id(NOT NULL), sku_code(unique per client), name, spec_label, facts_json(规格/价格/专属卖点), cover_asset_id, completeness(0–100), completeness_json, revision, created_at, updated_at |
+| `product_dossiers` | owner_type(SPU/SKU), owner_id, current_version, draft_version, status(NONE/ANALYZING/PENDING_REVIEW/APPROVED/FAILED), updated_at；PK(owner_type, owner_id) |
+| `product_dossier_versions` | id, owner_type, owner_id, version, dimensions_json, status(DRAFT/APPROVED/SUPERSEDED), analyzer(generator), approved_by, approved_at；UNIQUE(owner_type, owner_id, version) |
+| `asset_library_meta` | asset_id(PK), library(PLATFORM/UPLOAD；「我的收藏」是 favorite 视图，「SPU 商品」页签是商品视图), section(OUTPUT/MATERIAL), category(MATERIAL 下：GENERAL/MODEL/OUTFIT/SCENE/TEMPLATE/VOICE), favorite, spu_id, sku_id, folder_id, shop, delivered_at, export_status(NOT_EXPORTED/EXPORTED), exported_at, export_count, tags_json(系统/自定义分开)。无渠道/推送字段 |
+| `asset_exports` | id, client_id, asset_id, format(FILE/JIANYING…), batch_id, exported_by, exported_at |
+| `creations` | id, client_id, project_id, mode(REMAKE/QUICK/PRO/STORY), stage, title, product_id(=SKU id), dossier_owner_type, dossier_owner_id, dossier_version, reference_asset_id, reference_analysis_id, input_snapshot_json, param_sources_json, strategy_key, current_plan_id, current_storyboard_id, created_by, revision, created_at, updated_at |
 | `creation_plans` | id, creation_id, version, content_json, generator, created_at |
 | `storyboards` | id, creation_id, version, style_json, generator, status(DRAFT/CONFIRMED), confirmed_at |
 | `storyboard_shots` | id, storyboard_id, idx, duration_sec, dialogue, visual_json, elements_json, compliance_json, ref_asset_id |
-| `pro_sessions` / `pro_messages` | creation_id, role, content, proposals_json, created_at |
+| `creation_messages` | id, creation_id, kind(PRO/GUIDE), role, content, options_json/proposals_json, selected_json, created_at（专业对话与简易引导共用） |
 | `reference_analyses` | id, asset_id, version, structure_json, style_json, status, analyzer, created_at（承接并迁移 `reference_storyboards` 数据） |
 | `async_tasks` | 见 §4.1 |
 | `cost_estimates` | id, creation_id, storyboard_id, amount, currency, breakdown_json, stale(bool), created_at |
@@ -135,6 +139,7 @@ DRAFT ──(输入齐备)──► PLANNING ──► PLAN_READY ──► STOR
 ### 修改
 - `jobs`：新增 `creation_id`, `storyboard_id`, `version_no`, `cost_estimate_id`, `error_code`, `attempts`；`output_name` 保留；成片完成后同时写入 `assets`（`kind=VIDEO`, `library=PLATFORM`）。
 - `assets`：保持不变，新增元数据放 `asset_library_meta`（避免大表变更）。
+- 资产库不再有推送/渠道概念；`asset_library_meta` 不含相关字段。
 - `projects`：保留为旧流程表，迁移期内 `creation` 通过 `legacy_project_id` 可选关联；新「项目」文件夹沿用 `project_folders`，新增 `project_folder_items`(folder_id, creation_id)。
 
 ### 预留（本期不建表）
@@ -142,12 +147,13 @@ DRAFT ──(输入齐备)──► PLANNING ──► PLAN_READY ──► STOR
 
 ## 7. 迁移策略（Flyway）
 
-1. 全部为**增量迁移**，从 `V17__` 起，禁止修改 V1–V16。一个迁移一个主题：`V17__products`、`V18__product_dossiers`、`V19__asset_library_meta`、`V20__creations_pipeline`、`V21__async_tasks_usage`、`V22__client_settings_pricing`、`V23__data_backfill`（回填）。
-2. 回填：`V23` 中以 SQL 将 `product_profiles/product_analyses` 的 `group_id` 转为 `products`（`legacy_group_id` 保留）、已确认分析转为 dossier v1(`APPROVED`)、`reference_storyboards` 转 `reference_analyses`。回填需幂等（`WHERE NOT EXISTS`）。
-3. 双写/兼容：旧路径接口保留一个迭代，读新表；全部前端切换后在 B6 中删除旧路径与 `CollaborationController`。
+1. 全部为**增量迁移**，从 `V17__` 起（V17 属 B1 的 client_settings/async_tasks 等平台表，不变），禁止修改 V1–V16。一个迁移一个主题：`V17`(B1)、`V18__spu_sku`、`V19__product_dossiers`、`V20__asset_library_meta_exports`、`V21__render_jobs`、`V22__creations_pipeline`、`V23__data_backfill`、`V24__drop_my_todo`、`V25__drop_legacy_campaign`。
+2. 回填：`V23` 中以 SQL 将 `product_profiles/product_analyses` 的 `group_id` 转为「1 个 SPU + 1 个默认 SKU」（`legacy_group_id` 保留于 SPU）、已确认分析转为 SKU 档案 v1(`APPROVED`)、`reference_storyboards` 转 `reference_analyses`、`remake_drafts` 尽力转为 `creations(mode=REMAKE)`。回填需幂等（`WHERE NOT EXISTS`）。
+3. 双写/兼容：旧路径接口保留一个迭代，读新表；全部前端切换后在 B6 中删除旧路径。
+3a. **删除「我的待办」**（不保留）：`V24__drop_my_todo` 删除 `work_flow`、`team_contacts`；前置条件是代码已不再引用（见 §2 映射）。`campaigns` 被 `campaign_products`、`remake_drafts`、`work_flow` 外键引用，故在 V23 回填后由 `V25__drop_legacy_campaign` 依次删除 `campaign_products`、`remake_drafts`、`campaigns`（执行前确认 `campaign_suggestions` 等无外键依赖，有则同迁移处理）。V24/V25 为破坏性迁移，执行前备份。
 4. 方言：SQL 同时通过 PostgreSQL 与 H2（PostgreSQL 模式）；避免方言特有函数，JSON 以 TEXT 存储（与现有一致）。
 5. 每个迁移附带集成测试（Flyway 全量迁移 + 关键约束），CI 先 H2、发布前对 PostgreSQL 手动验证。
-6. 回滚：不做反向迁移；以数据库备份为回滚手段，破坏性变更（删列删表）只在 B6 且确认后进行。
+6. 回滚：不做反向迁移；以数据库备份为回滚手段，破坏性变更（删列删表）只在 B6（V24/V25）进行。
 
 ## 8. 非功能约定
 - 统一错误：`{code, message, details?}`，`code` 为大写蛇形；校验 400、鉴权 401/403、不存在 404、冲突 409、预留 501。
