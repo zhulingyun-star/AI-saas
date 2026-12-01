@@ -4,6 +4,7 @@ import { Pencil, Play, Plus } from 'lucide-react';
 import { put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, EmptyState, Notice, PageHead, SearchBox } from '../../gy/ui';
+import { ListPages, useListNavigation, useListPage } from '../../gy/listNavigation';
 import { folderPath, InlineName } from '../../gy/folders';
 import {
   boardSummary,
@@ -22,13 +23,22 @@ export default function ReferenceList() {
   const [params, setParams] = useSearchParams();
   const { folders, refs, analysisEnabled, isPending, error } = useReferenceLibrary();
   const refresh = useRefreshReferences();
-  const [query, setQuery] = useState('');
+  const query = params.get('q') ?? '';
+  const setQuery = (value: string) => {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setParams(next, { replace: true });
+  };
   const [renaming, setRenaming] = useState<string | null>(null);
   const folder = params.get('folder') ?? 'all';
   const folderObj = folders.find((f) => f.id === folder);
   const inView = inFolder(refs, folders, folder);
   const q = query.trim().toLowerCase();
   const rows = inView.filter((r) => !q || `${r.name} ${r.fileName}`.toLowerCase().includes(q));
+  const page = useListPage(rows, 10);
+  const list = useListNavigation(!isPending);
   const title = folderObj
     ? folderPath(folders, folderObj.id)
     : folder === 'unfiled'
@@ -64,11 +74,8 @@ export default function ReferenceList() {
   };
 
   return (
-    <div className="gy-page gy-new">
-      <PageHead
-        title={title}
-        description="只学结构和节奏，不放进成片。"
-      >
+    <div className="gy-page gy-new gy-reference-list">
+      <PageHead title={title}>
         <Btn variant="primary" onClick={openUpload}>
           <Plus size={14} aria-hidden="true" />
           上传参考视频
@@ -97,7 +104,7 @@ export default function ReferenceList() {
       ) : !refs.length ? (
         <Card>
           <EmptyState title="还没有参考视频" icon={<Play size={22} />}>
-              <Btn variant="primary" onClick={openUpload}>
+            <Btn variant="primary" onClick={openUpload}>
               <Plus size={14} aria-hidden="true" />
               上传参考视频
             </Btn>
@@ -105,13 +112,16 @@ export default function ReferenceList() {
         </Card>
       ) : (
         <div className="gy-rgrid" role="list" aria-label="参考视频">
-          {rows.map((r) => (
+          {page.rows.map((r) => (
             <div className="gy-rcard" role="listitem" key={r.assetId}>
               <button
                 type="button"
                 className="gy-rcard-open"
                 aria-label={`查看参考视频 ${r.name}`}
-                onClick={() => navigate(`/references/${r.assetId}`)}
+                onClick={() => {
+                  list.remember();
+                  navigate(`/references/${r.assetId}`, { state: list.state });
+                }}
               >
                 <RefCover item={r} />
                 {renaming !== r.assetId && (
@@ -144,12 +154,6 @@ export default function ReferenceList() {
               )}
             </div>
           ))}
-          {!q && (
-            <button type="button" className="gy-rcard-up" onClick={openUpload}>
-              <Plus size={20} aria-hidden="true" />
-              <span>上传参考视频</span>
-            </button>
-          )}
           {!rows.length && (
             <span className="gy-muted" style={{ gridColumn: '1 / -1', padding: '12px 0' }}>
               {q ? `没有找到“${query.trim()}”` : '这个文件夹还没有参考视频'}
@@ -157,6 +161,7 @@ export default function ReferenceList() {
           )}
         </div>
       )}
+      <ListPages {...page} />
       {uploading && (
         <UploadDialog
           defaultFolder={folderObj?.id ?? ''}

@@ -33,6 +33,28 @@ const REPORT = {
   suggestions: [],
 };
 
+test('参考视频在搜索结果内分页，从详情返回原页', async ({ page }) => {
+  const data = await mockRefs(page);
+  for (let i = 0; i < 14; i++) {
+    data.refs.push({ id: `qa-${i}`, name: `参考样本 ${i}`, createdAt: '2026-11-13T10:00:00' });
+  }
+  await page.goto('/references?q=参考样本');
+  const cards = page.getByRole('list', { name: '参考视频' }).getByRole('listitem');
+  await expect(cards).toHaveCount(10);
+  await page.getByRole('button', { name: '第 2 页' }).click();
+  await expect(cards).toHaveCount(4);
+  await cards
+    .last()
+    .getByRole('button', { name: /查看参考视频/ })
+    .click();
+  await page.getByRole('button', { name: '返回参考视频库' }).click();
+  await expect(cards).toHaveCount(4);
+  await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+});
+
 /** 用内存数据模拟参考视频库接口，记录写请求。 */
 async function mockRefs(page: Page, opts: { enabled?: boolean } = {}) {
   const state = {

@@ -5,6 +5,8 @@ import { ChevronLeft, FolderInput, Pencil, Sparkles, Trash2 } from 'lucide-react
 import { fileUrl, post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, CardHead, Chip, Dialog, Field, Notice, Tabs } from '../../gy/ui';
+import { useListBack } from '../../gy/listNavigation';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import { folderPath, InlineName, orderedFolders } from '../../gy/folders';
 import type { StoryboardState } from '../../storyboard';
 import {
@@ -28,16 +30,13 @@ export default function ReferenceDetail() {
   const { id = '' } = useParams();
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
+  const goBack = useListBack('/references');
   const cache = useQueryClient();
   const refresh = useRefreshReferences();
   const { folders } = useReferenceLibrary();
   const video = useRef<HTMLVideoElement>(null);
   const [tab, setTab] = useState<Tab>('镜头拆解');
   const [renaming, setRenaming] = useState(false);
-  const [labels, setLabels] = useState<{
-    hook: string | null;
-    tasks: Record<string, string>;
-  } | null>(null);
   const [dialog, setDialog] = useState<'move' | 'redo' | 'delete' | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -56,6 +55,10 @@ export default function ReferenceDetail() {
     queryKey: [client.id, 'reference', id],
     queryFn: () => request(`/clients/${client.id}/references/${id}`),
   });
+  const [labels, setLabels] = useSessionDraft<{
+    hook: string | null;
+    tasks: Record<string, string>;
+  }>(`reference-labels:${client.id}:${id}:${detail.data?.labelRevision ?? 'loading'}`);
   const running = isRunning(board.data?.status);
   const wasRunning = useRef(false);
   useEffect(() => {
@@ -79,7 +82,7 @@ export default function ReferenceDetail() {
   if (!d)
     return (
       <div className="gy-page gy-new">
-        <button type="button" className="gy-backlink" onClick={() => navigate('/references')}>
+        <button type="button" className="gy-backlink" onClick={goBack}>
           <ChevronLeft size={14} aria-hidden="true" />
           返回参考视频库
         </button>
@@ -333,9 +336,7 @@ export default function ReferenceDetail() {
             ))}
           </div>
         ) : (
-          <span className="gy-muted">
-            每镜任务还没标。
-          </span>
+          <span className="gy-muted">每镜任务还没标。</span>
         )}
       </div>
     </Card>
@@ -345,7 +346,7 @@ export default function ReferenceDetail() {
 
   return (
     <div className="gy-page gy-new">
-      <button type="button" className="gy-backlink" onClick={() => navigate('/references')}>
+      <button type="button" className="gy-backlink" onClick={goBack}>
         <ChevronLeft size={14} aria-hidden="true" />
         返回参考视频库
       </button>
@@ -420,8 +421,7 @@ export default function ReferenceDetail() {
       {err && <Notice tone="error">{err}</Notice>}
       {running && report && (
         <Notice tone="info" title="正在重新拆解">
-          {board.data?.progress?.phase ?? '等待开始'} · 已等待 {waited}{' '}
-          秒。下面是上一次的结果。
+          {board.data?.progress?.phase ?? '等待开始'} · 已等待 {waited} 秒。下面是上一次的结果。
         </Notice>
       )}
       {!running && board.data?.status === 'FAILED' && report && (
@@ -644,7 +644,7 @@ export default function ReferenceDetail() {
                     cache.removeQueries({ queryKey: [client.id, 'reference', id] });
                     await refresh();
                     notify('参考视频已删除');
-                    navigate('/references');
+                    goBack();
                   })
                 }
               >

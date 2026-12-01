@@ -108,10 +108,12 @@ export function Thumb({
 /** 从资产库已有的图片里挑一张，或当场上传（走现有的素材上传接口，存成「其他」素材） */
 export function ImagePicker({
   exclude,
+  productImages = [],
   onPick,
   onClose,
 }: {
   exclude: string[];
+  productImages?: string[];
   onPick: (a: Asset) => void;
   onClose: () => void;
 }) {
@@ -215,6 +217,7 @@ export function ImagePicker({
             >
               <img src={fileUrl(client.id, a.id)} alt="" loading="lazy" />
               <small title={a.name}>{a.name}</small>
+              {productImages.includes(a.id) && <small>本项目商品图</small>}
             </button>
           ))
         ) : (

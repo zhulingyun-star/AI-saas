@@ -34,7 +34,17 @@ export function CopyName({ name, size = 'xs' }: { name?: string | null; size?: '
 }
 
 /** 成片卡片：商品图做封面（成片在详情里播放），审片状态、该换新了、来源和投放数据；下面一行是标准命名和「复制命名」 */
-export function VideoCard({ v, sort, extra }: { v: VideoItem; sort?: string; extra?: ReactNode }) {
+export function VideoCard({
+  v,
+  sort,
+  extra,
+  navigation,
+}: {
+  v: VideoItem;
+  sort?: string;
+  extra?: ReactNode;
+  navigation?: { state: { fromWorkbenchList: string }; remember: () => void };
+}) {
   const { client } = useWorkspace();
   const [state, tone] = reviewState(v);
   const metric = (k: 'ctr' | 'cvr' | 'roi', name: string) => {
@@ -48,7 +58,16 @@ export function VideoCard({ v, sort, extra }: { v: VideoItem; sort?: string; ext
   };
   return (
     <div className="gy-vcard gy-card wrap">
-      <Link className="lk" to={`/library/${v.id}`} aria-label={`成片：${videoName(v)}`}>
+      <Link
+        className="lk"
+        to={`/library/${v.id}`}
+        state={navigation?.state}
+        onClick={(event) => {
+          if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey)
+            navigation?.remember();
+        }}
+        aria-label={`成片：${videoName(v)}`}
+      >
         <span className={`pv${v.ratio === '16:9' ? ' land' : ''}`}>
           {v.product?.coverId ? <img src={fileUrl(client.id, v.product.coverId)} alt="" /> : null}
           <span className={`gy-pill ${pillTone(tone)} st`}>{state}</span>

@@ -5,6 +5,7 @@ import { ChevronLeft } from 'lucide-react';
 import { jobUrl, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Notice, PageHead } from '../../gy/ui';
+import { useListBack } from '../../gy/listNavigation';
 import { formatRR, MODE_LABEL, shortTime, type Verdict } from '../projects/data';
 import { PRICE_NO, RELAY, Review } from '../projects/StepOutput';
 import {
@@ -34,6 +35,7 @@ export default function VideoDetail() {
   const { id = '' } = useParams();
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
+  const goBack = useListBack('/library');
   const cache = useQueryClient();
   const key = [client.id, 'video', id];
   const q = useQuery({
@@ -47,7 +49,7 @@ export default function VideoDetail() {
     void cache.invalidateQueries({ queryKey: [client.id, 'video-library'] });
   };
   const back = (
-    <button type="button" className="gy-backlink" onClick={() => navigate('/library')}>
+    <button type="button" className="gy-backlink" onClick={goBack}>
       <ChevronLeft size={14} aria-hidden="true" />
       返回资产库
     </button>

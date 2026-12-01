@@ -3,6 +3,7 @@ import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Notice } from '../../gy/ui';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import { sec } from '../references/data';
 import {
   AD_CAT_LABEL,
@@ -89,7 +90,9 @@ export default function StepDirBoard({
   const oneClick = flow.mode === 'ONE_CLICK';
   const picked = pickedDirections(flow);
   const d = picked.find((x) => x.id === dir) ?? picked[0];
-  const [draft, setDraft] = useState<Edit[] | null>(null);
+  const [draft, setDraft] = useSessionDraft<Edit[]>(
+    `direction-board:${client.id}:${pid}:${d?.id ?? 'none'}:${d?.board.revision ?? 0}`,
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set(flow.ignores));
@@ -547,7 +550,8 @@ export default function StepDirBoard({
           }
         >
           <p>
-            按「{d.data.title}」现在的格子和时长（{d.data.duration} 秒）重写这份分镜，现在写的会被替换
+            按「{d.data.title}」现在的格子和时长（{d.data.duration}{' '}
+            秒）重写这份分镜，现在写的会被替换
             {oneClick ? '' : '，需要重新确认'}。已经出过的版本不受影响。
           </p>
         </Dialog>

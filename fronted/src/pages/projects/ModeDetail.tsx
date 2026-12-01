@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { fileUrl, jobUrl, post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Notice } from '../../gy/ui';
+import { useListBack } from '../../gy/listNavigation';
 import { folderPath, InlineName, orderedFolders, type Folder } from '../../gy/folders';
 import { adCheck, AD_CAT_LABEL, type AdContext } from '../../adcheck';
 import ProductPicker from './ProductPicker';
@@ -23,6 +24,7 @@ import {
   useRefreshProjects,
   versionRunning,
   versionState,
+  versionSummary,
   type DirectionData,
   type DirectionRow,
   type ModeFlow,
@@ -62,7 +64,8 @@ export default function ModeDetail({
   folders: Folder[];
 }) {
   const { client, notify } = useWorkspace();
-  const navigate = useNavigate();
+  const { state } = useLocation();
+  const backToProjects = useListBack('/', true);
   const refresh = useRefreshProjects();
   const [params, setParams] = useSearchParams();
   const p = f.project;
@@ -78,13 +81,13 @@ export default function ModeDetail({
     const next = new URLSearchParams(params);
     next.set('step', String(s));
     if (d) next.set('dir', d);
-    setParams(next, { replace: false });
+    setParams(next, { state });
     window.scrollTo?.({ top: 0 });
   };
   const setDir = (d: string) => {
     const next = new URLSearchParams(params);
     next.set('dir', d);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state });
   };
   const [renaming, setRenaming] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -394,9 +397,7 @@ export default function ModeDetail({
       </TopBar>
       {ocDir ? (
         <Card className="gy-pjs">
-          <h3>
-            这次用的方向
-          </h3>
+          <h3>这次用的方向</h3>
           <DirectionCard d={ocDir} ctx={ctx} busy={busy} />
         </Card>
       ) : (
@@ -445,9 +446,7 @@ export default function ModeDetail({
         msg: ocBlocked ? (
           <span className="gy-warntext">{ocBlocked}</span>
         ) : f.versions.length ? (
-          <>
-            已出 {f.versions.length} 版。
-          </>
+          versionSummary(f.versions)
         ) : (
           <>填好设置，开始出片。</>
         ),
@@ -576,7 +575,7 @@ export default function ModeDetail({
 
   return (
     <div className="gy-page gy-new gy-pd">
-      <button type="button" className="gy-backlink" onClick={() => navigate('/')}>
+      <button type="button" className="gy-backlink" onClick={backToProjects}>
         <ChevronLeft size={14} aria-hidden="true" />
         返回项目列表
       </button>
@@ -749,9 +748,7 @@ function OneClickSettingsCard({
     <Card className="gy-pjs gy-ocset" aria-label="出片设置">
       <h3>
         出片设置
-        <small>
-          {dirty ? '未保存' : ''}
-        </small>
+        <small>{dirty ? '未保存' : ''}</small>
       </h3>
       <div className="gy-ocrow">
         <span className="gy-ocg">

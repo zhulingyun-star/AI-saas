@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Pencil, Plus, Sparkles } from 'lucide-react';
 import { fileUrl, post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import type { Asset } from '../../types';
 import { Btn, Card, CardHead, Dialog, EmptyState, Field, Notice, Tabs } from '../../gy/ui';
+import { useListBack } from '../../gy/listNavigation';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import {
   analysisImages,
   analysisLabel,
@@ -36,13 +38,18 @@ export default function ProductDetail() {
   const { id = '' } = useParams();
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
+  const fromProjectDraft = useLocation().state?.fromProjectDraft === true;
+  const backToList = useListBack('/products');
+  const goBack = () => (fromProjectDraft ? navigate(-1) : backToList());
+  const review = () => navigate(`/products/${anchor}/review`, { state: { fromProjectDraft } });
   const cache = useQueryClient();
   const refresh = useRefreshLibrary();
   const { product, folders, analysis, setAnalysis, endpoint, anchor, isPending, error } =
     useProduct(id);
   const [tab, setTab] = useState<Tab>('商品分析');
-  const [draft, setDraft] = useState<Report | null>(null);
-  const [draftRev, setDraftRev] = useState(0);
+  const [draft, setDraft] = useSessionDraft<{ report: Report; revision: number }>(
+    `product-analysis:${client.id}:${id}`,
+  );
   const [img, setImg] = useState(0);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [renaming, setRenaming] = useState<'name' | 'sku' | null>(null);
@@ -76,9 +83,9 @@ export default function ProductDetail() {
   if (error || !product)
     return (
       <div className="gy-page gy-new">
-        <button type="button" className="gy-backlink" onClick={() => navigate('/products')}>
+        <button type="button" className="gy-backlink" onClick={goBack}>
           <ChevronLeft size={14} aria-hidden="true" />
-          返回商品列表
+          {fromProjectDraft ? '返回新建项目' : '返回商品列表'}
         </button>
         <Card>
           <EmptyState title="没找到这个商品">
@@ -89,7 +96,7 @@ export default function ProductDetail() {
     );
 
   const a = analysis.data;
-  const report = draft ?? a?.report;
+  const report = draft?.report ?? a?.report;
   const running = ['QUEUED', 'RUNNING'].includes(a?.status ?? '');
   const images = product.images;
   const imageIds = images.map((x) => x.id);
@@ -112,7 +119,7 @@ export default function ProductDetail() {
     }
   };
   const upd = <K extends keyof Report>(k: K, v: Report[K]) =>
-    setDraft((d) => (d ? { ...d, [k]: v } : d));
+    setDraft((d) => (d ? { ...d, report: { ...d.report, [k]: v } } : d));
   const setCover = (assetId: string) =>
     run(async () => {
       await put(`${endpoint}/cover`, { assetId });
@@ -305,11 +312,11 @@ export default function ProductDetail() {
   const saveDraft = () =>
     run(async () => {
       if (!draft || !a) return;
-      const clean = { ...draft } as Record<string, unknown>;
+      const clean = { ...draft.report } as Record<string, unknown>;
       for (const k of ['colors', 'pain_points', 'pitch_lines', 'confirm'] as const)
-        clean[k] = (draft[k] ?? []).map((x) => x.trim()).filter(Boolean);
+        clean[k] = (draft.report[k] ?? []).map((x) => x.trim()).filter(Boolean);
       const result = await put<Analysis>(`${endpoint}/analysis`, {
-        revision: draftRev,
+        revision: draft.revision,
         brief: a.brief,
         report: clean,
       });
@@ -320,80 +327,85 @@ export default function ProductDetail() {
     }, '商品分析已保存');
 
   const analysisTab = report ? (
-    <div className="gy-und-grid">
-      <Card pad editing={editing}>
-        {textField('一句话', 'summary')}
-        {textField('外观', 'appearance')}
-        {textField('材质', 'material')}
-        <div className="gy-f2">
+    <div className="gy-und-grid gy-product-analysis">
+      <Card pad editing={editing} className="gy-facts-panel">
+        <CardHead title="商品信息">
+          <span className={`gy-dot ${tone}`}>{label}</span>
+        </CardHead>
+        <div className="gy-facts-fields">
+          {textField('一句话', 'summary')}
+          {textField('外观', 'appearance')}
+          {textField('材质', 'material')}
           {textField('适用场景', 'usage')}
           {textField('使用方式', 'operation')}
-        </div>
-        {textField('搭配', 'styling')}
-        <div className="gy-uf">
-          <span>颜色</span>
-          <div className="gy-chips">
-            {(report.colors ?? []).map((c, i) => (
-              <span className="gy-tag" key={`${c}${i}`}>
-                {c}
-                {editing && (
-                  <button
-                    type="button"
-                    className="x"
-                    aria-label={`删除 ${c}`}
-                    onClick={() =>
-                      upd(
-                        'colors',
-                        (report.colors ?? []).filter((_, n) => n !== i),
-                      )
-                    }
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
-            ))}
-            {!editing && !(report.colors ?? []).length && <span className="gy-muted">暂无</span>}
-            {editing && <ColorAdd onAdd={(v) => upd('colors', [...(report.colors ?? []), v])} />}
-          </div>
-        </div>
-        <div className="gy-uf">
-          <span>卖点文案</span>
-          <div style={{ display: 'grid', gap: 6 }}>
-            {editing
-              ? listEditor('pitch_lines', '添加一条卖点文案')
-              : (report.pitch_lines ?? []).map((t, i) => (
-                  <div className="gy-item" style={{ gridTemplateColumns: '1fr' }} key={i}>
-                    <span className="txt">{t}</span>
-                  </div>
-                ))}
-            {!editing && !(report.pitch_lines ?? []).length && (
-              <span className="gy-muted">暂无</span>
-            )}
-          </div>
-        </div>
-        <div className="gy-uf">
-          <span>用户痛点（推断）</span>
-          {editing ? (
-            <div style={{ display: 'grid', gap: 6 }}>
-              {listEditor('pain_points', '添加一条痛点')}
-            </div>
-          ) : (
+          {textField('搭配', 'styling')}
+          <div className="gy-uf">
+            <span>颜色</span>
             <div className="gy-chips">
-              {(report.pain_points ?? []).length ? (
-                (report.pain_points ?? []).map((t, i) => (
-                  <span className="gy-tag" key={i}>
-                    {t}
-                  </span>
-                ))
-              ) : (
+              {(report.colors ?? []).map((c, i) => (
+                <span className="gy-tag" key={`${c}${i}`}>
+                  {c}
+                  {editing && (
+                    <button
+                      type="button"
+                      className="x"
+                      aria-label={`删除 ${c}`}
+                      onClick={() =>
+                        upd(
+                          'colors',
+                          (report.colors ?? []).filter((_, n) => n !== i),
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+              {!editing && !(report.colors ?? []).length && <span className="gy-muted">暂无</span>}
+              {editing && <ColorAdd onAdd={(v) => upd('colors', [...(report.colors ?? []), v])} />}
+            </div>
+          </div>
+        </div>
+        <div className="gy-facts-fields gy-facts-copy">
+          <div className="gy-uf">
+            <span>卖点文案</span>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {editing
+                ? listEditor('pitch_lines', '添加一条卖点文案')
+                : (report.pitch_lines ?? []).map((t, i) => (
+                    <div className="gy-item" style={{ gridTemplateColumns: '1fr' }} key={i}>
+                      <span className="txt">{t}</span>
+                    </div>
+                  ))}
+              {!editing && !(report.pitch_lines ?? []).length && (
                 <span className="gy-muted">暂无</span>
               )}
             </div>
-          )}
+          </div>
+          <div className="gy-uf">
+            <span>用户痛点（推断）</span>
+            {editing ? (
+              <div style={{ display: 'grid', gap: 6 }}>
+                {listEditor('pain_points', '添加一条痛点')}
+              </div>
+            ) : (
+              <div className="gy-chips">
+                {(report.pain_points ?? []).length ? (
+                  (report.pain_points ?? []).map((t, i) => (
+                    <span className="gy-tag" key={i}>
+                      {t}
+                    </span>
+                  ))
+                ) : (
+                  <span className="gy-muted">暂无</span>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         {editing && (
-          <div className="gy-f2">
+          <div className="gy-facts-fields">
             {textField('品类', 'category')}
             {textField('目标人群', 'audience')}
             {textField('调性', 'tone')}
@@ -409,8 +421,10 @@ export default function ProductDetail() {
       </Card>
       <div className="gy-col">
         <Card pad editing={editing}>
-          <CardHead title="可以证明的卖点">
-            <small>{provable.length} 条</small>
+          <CardHead title="卖点与证据">
+            <small>
+              {provable.filter((point) => !isUnverified(point.evidence)).length} 条有依据
+            </small>
           </CardHead>
           {editing
             ? rowsEditor(
@@ -689,10 +703,10 @@ export default function ProductDetail() {
   };
 
   return (
-    <div className="gy-page gy-new">
-      <button type="button" className="gy-backlink" onClick={() => navigate('/products')}>
+    <div className="gy-page gy-new gy-product-detail">
+      <button type="button" className="gy-backlink" onClick={goBack}>
         <ChevronLeft size={14} aria-hidden="true" />
-        返回商品列表
+        {fromProjectDraft ? '返回新建项目' : '返回商品列表'}
       </button>
       <input
         ref={fileInput}
@@ -797,11 +811,7 @@ export default function ProductDetail() {
               {label}
             </span>
             {needsReview(product) && a?.report && !running && (
-              <Btn
-                size="xs"
-                variant="primary"
-                onClick={() => navigate(`/products/${anchor}/review`)}
-              >
+              <Btn size="xs" variant="primary" onClick={review}>
                 去核对
               </Btn>
             )}
@@ -866,7 +876,7 @@ export default function ProductDetail() {
           tone="warn"
           title={`还有 ${pendingConfirm} 项待确认`}
           actions={
-            <Btn size="xs" onClick={() => navigate(`/products/${anchor}/review`)}>
+            <Btn size="xs" onClick={review}>
               去补充
             </Btn>
           }
@@ -889,8 +899,7 @@ export default function ProductDetail() {
               size="xs"
               disabled={running}
               onClick={() => {
-                setDraft(structuredClone(a!.report!));
-                setDraftRev(a!.revision);
+                setDraft({ report: structuredClone(a!.report!), revision: a!.revision });
               }}
             >
               编辑

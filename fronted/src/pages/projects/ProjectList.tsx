@@ -5,6 +5,7 @@ import { fileUrl, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, EmptyState, Field, Notice, PageHead, SearchBox } from '../../gy/ui';
 import { folderPath, InlineName, orderedFolders } from '../../gy/folders';
+import { useListNavigation } from '../../gy/listNavigation';
 import {
   formatRR,
   inFolder,
@@ -21,10 +22,17 @@ import {
 export default function ProjectList() {
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { folders, projects, isPending, error } = useProjectLibrary();
   const refresh = useRefreshProjects();
-  const [query, setQuery] = useState('');
+  const query = params.get('q') ?? '';
+  const setQuery = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set('q', value);
+    else next.delete('q');
+    setParams(next, { replace: true });
+  };
+  const list = useListNavigation(!isPending);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<ProjectItem | null>(null);
   const [moveTo, setMoveTo] = useState('');
@@ -47,7 +55,10 @@ export default function ProjectList() {
       ? '未分类'
       : '全部项目';
   const newLink = folderObj ? `/p/new?folder=${folderObj.id}` : '/p/new';
-  const open = (p: ProjectItem) => navigate(projectPath(p));
+  const open = (p: ProjectItem) => {
+    list.remember();
+    navigate(projectPath(p), { state: list.state });
+  };
 
   const rename = async (p: ProjectItem, value: string | null) => {
     setRenaming(null);
@@ -81,11 +92,7 @@ export default function ProjectList() {
     <div className="gy-page gy-new">
       <PageHead
         title={title}
-        description={
-          <>
-            {folderObj ? `文件夹 · ${inView.length} 个项目` : ''}
-          </>
-        }
+        description={<>{folderObj ? `文件夹 · ${inView.length} 个项目` : ''}</>}
       >
         <Btn variant="primary" onClick={() => navigate(newLink)}>
           <Plus size={14} aria-hidden="true" />

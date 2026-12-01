@@ -541,10 +541,12 @@ public class StoryFlowService {
         List<String> spec=new ArrayList<>();
         for(String pid:productIds) if(labels!=null&&!str(labels.get(pid)).isBlank()) spec.add(no.apply(pid)+"："+labels.get(pid));
         if(!spec.isEmpty()) style.append("（").append(String.join("；",spec)).append("）");
-        for(String rid:order.subList(Math.min(order.size(),productIds.size()),order.size())){
+        for(String rid:order){
             List<String> where=new ArrayList<>();List<String> notes=new ArrayList<>();
             for(int i=0;i<shots.size();i++) for(ShotRef r:shots.get(i).refs()) if(r.id().equals(rid)){where.add(String.valueOf(i+1));if(!str(r.note()).isBlank()&&!notes.contains(r.note())) notes.add(r.note());}
-            style.append("；").append(no.apply(rid)).append(" 是第 ").append(String.join("、",where)).append(" 镜的参考图").append(notes.isEmpty()?"":"（"+String.join("、",notes)+"）");
+            if(where.isEmpty()) continue;
+            style.append("；").append(no.apply(rid)).append(productIds.contains(rid)?" 同时也是第 ":" 是第 ")
+                .append(String.join("、",where)).append(" 镜的参考图").append(notes.isEmpty()?"":"（"+String.join("、",notes)+"）");
         }
         style.append("。每一镜里商品的外形、颜色、材质和标识位置都要和商品图一致；参考图只照它的场景、人物或标识来画，参考图里别的商品不要画进来。");
         style.append(clean?"这是纯净版：画面上不要出现任何字幕、文字、花字（商品包装上本来的印字照商品图保留）。"

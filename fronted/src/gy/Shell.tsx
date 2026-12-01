@@ -166,7 +166,7 @@ export default function Shell({
     }
   };
   return (
-    <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}`}>
+    <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}`} data-section={section.key}>
       <header className="gy-top gy-new">
         <button
           type="button"

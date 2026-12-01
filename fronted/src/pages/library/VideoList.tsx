@@ -1,6 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Film, Plus, Upload } from 'lucide-react';
 import { Btn, EmptyState, Notice, PageHead, SearchBox } from '../../gy/ui';
+import { ListPages, useListNavigation, useListPage } from '../../gy/listNavigation';
 import { MODE_LABEL } from '../projects/data';
 import {
   DIMS,
@@ -33,6 +34,7 @@ export default function VideoList() {
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
+        next.delete('page');
         if (v) next.set(k, v);
         else next.delete(k);
         return next;
@@ -58,7 +60,6 @@ export default function VideoList() {
     ['hook', '开头类型', uniq(videos.map(hookLabel)), hookLabel],
     ['persona', '人群', uniq(videos.map(personaLabel)), personaLabel],
   ];
-  const active = filters.filter(([k]) => get(k));
   let rows = videos.filter(
     (v) =>
       filters.every(([k, , , of]) => !get(k) || of(v) === get(k)) &&
@@ -74,21 +75,26 @@ export default function VideoList() {
         y = b.perf?.[sort];
       return x == null && y == null ? 0 : x == null ? 1 : y == null ? -1 : y - x;
     });
-  const filled = videos.filter((v) => v.perf).length;
+  const groups = by ? groupBy(rows, by) : [];
+  function groupLabel(key: string) {
+    return `${by?.label.slice(1)}：${key}`;
+  }
+  const items = by
+    ? groups.flatMap(({ key, videos }) => videos.map((video) => ({ key, video })))
+    : rows.map((video) => ({ key: '', video }));
+  const page = useListPage(items, 10);
+  const navigation = useListNavigation(!isPending);
   const grid = (list: VideoItem[]) => (
     <div className="gy-vgrid">
       {list.map((v) => (
-        <VideoCard key={v.id} v={v} sort={sort} />
+        <VideoCard key={v.id} v={v} sort={sort} navigation={navigation} />
       ))}
     </div>
   );
 
   return (
-    <div className="gy-page gy-new">
-      <PageHead
-        title={by ? `全部成片 · ${by.label}分组` : '全部成片'}
-        description="项目里出好的每一版。"
-      >
+    <div className="gy-page gy-new gy-video-list">
+      <PageHead title={by ? `全部成片 · ${by.label}分组` : '全部成片'}>
         <Btn onClick={() => navigate('/library/data/import')}>
           <Upload size={14} aria-hidden="true" />
           导入投放表格
@@ -151,43 +157,36 @@ export default function VideoList() {
         <span className="gy-muted">正在加载成片…</span>
       ) : !videos.length ? (
         <EmptyState title="还没有出好的成片" icon={<Film size={22} />}>
-          <span>{pending ? `现在有 ${pending} 版还没出好或没出成功，在各自的项目里看。` : ''}</span>
+          {pending > 0 && <span>{pending} 版暂无成片，去项目查看。</span>}
           <Btn variant="primary" onClick={() => navigate('/')}>
             去项目
           </Btn>
         </EmptyState>
       ) : !rows.length ? (
         <EmptyState title="没有符合筛选的成片">
-          <span>
-            {active.length ? `现在按 ${active.map(([, l]) => l).join('、')} 筛选。` : ''}
-            {get('perf') ? '只看填了投放数据的。' : ''}
-          </span>
           <Btn onClick={() => setParams(by ? { by: by.key } : {}, { replace: true })}>清除筛选</Btn>
         </EmptyState>
       ) : by ? (
         <div className="gy-vgroups">
-          {groupBy(rows, by).map((g) => (
-            <section
-              key={g.key}
-              className="gy-vgroup"
-              aria-label={`${by.label.slice(1)}：${g.key}`}
-            >
-              <h2>
-                {g.key}
-                <small>{g.videos.length} 条</small>
-              </h2>
-              {grid(g.videos)}
-            </section>
-          ))}
+          {groups
+            .filter((g) => page.rows.some((row) => row.key === g.key))
+            .map((g) => (
+              <section key={g.key} className="gy-vgroup" aria-label={groupLabel(g.key)}>
+                <h2>
+                  {g.key}
+                  <small>{g.videos.length} 条</small>
+                </h2>
+                {grid(page.rows.filter((row) => row.key === g.key).map((row) => row.video))}
+              </section>
+            ))}
         </div>
       ) : (
-        grid(rows)
+        grid(page.rows.map((row) => row.video))
       )}
-      {videos.length > 0 && (
+      <ListPages {...page} />
+      {page.pages === 1 && videos.length > 0 && (
         <p className="gy-muted gy-libfoot">
           共 {videos.length} 条成片{rows.length !== videos.length ? `，筛出 ${rows.length} 条` : ''}
-          ；{filled ? `${filled} 条填了投放数据` : '还没有成片填投放数据'}。
-          {pending ? ` 另有 ${pending} 版还没出好或没出成功。` : ''}
         </p>
       )}
     </div>

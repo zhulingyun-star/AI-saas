@@ -522,7 +522,7 @@ class StoryFlowTest {
         assertThat(map(f.path("setup").path("imageLabels"))).containsOnlyKeys(big,small);
         setup(id,Map.of("imageLabels",Map.of(big,"x".repeat(21))),400);
         List<Map<String,Object>> shots=confirmedScriptWithBoard(id,script());
-        shots.get(0).put("productImages",List.of(small,"nope"));shots.get(0).put("refs",List.of(Map.of("id",scene,"note","养殖基地场景")));
+        shots.get(0).put("productImages",List.of(small,"nope"));shots.get(0).put("refs",List.of(Map.of("id",scene,"note","养殖基地场景"),Map.of("id",big,"note","服饰参考")));
         shots.get(1).put("productImages",List.of(big,small));shots.get(1).put("refs",List.of(Map.of("id",logo,"note","品牌头像"),Map.of("id",scene,"note","")));
         // 参考图要是这个客户的图片；每镜最多 3 张
         List<Map<String,Object>> bad=list(s.json.valueToTree(shots));bad.get(0).put("refs",List.of(Map.of("id",clip,"note","")));
@@ -539,14 +539,15 @@ class StoryFlowTest {
         // 出片词开头写明每张图是什么：图1、图2 商品（带规格），图3 第 1、2 镜的场景参考（同一张只算一次），图4 第 2 镜的品牌头像
         String style=b.path("draftSegments").path(0).path("text").asText();
         assertThat(style).contains("参考图按提交顺序编号：图1至图2 是商品「新百伦跑鞋」").contains("图1：大型犬包装；图2：中小型犬包装")
+            .contains("图1 同时也是第 1 镜的参考图（服饰参考）")
             .contains("图3 是第 1、2 镜的参考图（养殖基地场景）").contains("图4 是第 2 镜的参考图（品牌头像）");
         assertThat(style.indexOf("参考图按提交顺序编号")).isLessThan(style.indexOf("每一镜里商品的外形"));
-        assertThat(b.path("draftSegments").path(1).path("text").asText()).contains("这一镜的商品照图2（中小型犬包装）画。").contains("这一镜参考图3（养殖基地场景）。");
+        assertThat(b.path("draftSegments").path(1).path("text").asText()).contains("这一镜的商品照图2（中小型犬包装）画。").contains("这一镜参考图3（养殖基地场景）、图1（服饰参考）。");
         assertThat(b.path("draftSegments").path(2).path("text").asText()).contains("这一镜的商品照图1（大型犬包装）、图2（中小型犬包装）画。").contains("这一镜参考图4（品牌头像）、图3。");
         // 出片：商品图 + 每镜参考图按同样的顺序发给视频接口
         when(video.enabled()).thenReturn(true);when(video.model()).thenReturn("seedance-test");when(oss.enabled()).thenReturn(true);
         doAnswer(inv->inv.getArgument(0).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).when(analysis).readImage(any());
-        when(oss.publish(eq(client),any())).thenAnswer(inv->{String path=new String((byte[])inv.getArgument(1),java.nio.charset.StandardCharsets.UTF_8);return "https://x.oss-cn-hangzhou.aliyuncs.com/"+path.substring(path.lastIndexOf('/')+1);});
+        when(oss.publish(eq(client),any())).thenAnswer(inv->{String path=new String((byte[])inv.getArgument(1),java.nio.charset.StandardCharsets.UTF_8);return "https://x.oss-cn-hangzhou.aliyuncs.com/"+java.nio.file.Path.of(path).getFileName();});
         when(video.submit(anyString(),anyInt(),anyList(),anyString(),anyString())).thenReturn("task-story");
         JsonNode v=json(call(post(base+"/projects/"+id+"/versions"),Map.of("segments",b.path("draftSegments"),"confirmed",true)).andExpect(status().isOk()));
         assertThat(v.path("status").asText()).isEqualTo("QUEUED");

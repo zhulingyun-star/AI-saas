@@ -4,6 +4,7 @@ import { Box, Plus, Sparkles } from 'lucide-react';
 import { fileUrl } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Chip, EmptyState, Notice, PageHead, SearchBox } from '../../gy/ui';
+import { ListPages, useListNavigation, useListPage } from '../../gy/listNavigation';
 import {
   analysisLabel,
   folderPath,
@@ -19,10 +20,17 @@ let nudgeHidden = false;
 export default function ProductList() {
   const { client } = useWorkspace();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const { folders, products, isPending, error } = useLibrary();
-  const [query, setQuery] = useState('');
-  const [cat, setCat] = useState('全部');
+  const query = params.get('q') ?? '';
+  const cat = params.get('category') ?? '全部';
+  const setFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    next.delete('page');
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+  };
   const [hideNudge, setHideNudge] = useState(nudgeHidden);
   const folder = params.get('folder') ?? 'all';
   const folderObj = folders.find((f) => f.id === folder);
@@ -44,6 +52,8 @@ export default function ProductList() {
       (cat === '全部' || categoryOf(p) === cat) &&
       (!q || `${p.group.productName} ${p.group.sku}`.toLowerCase().includes(q)),
   );
+  const page = useListPage(rows, 20);
+  const list = useListNavigation(!isPending);
   const title = folderObj
     ? folderPath(folders, folderObj.id)
     : folder === 'unfiled'
@@ -53,10 +63,13 @@ export default function ProductList() {
         : '全部商品';
   const nudge = products.find((p) => needsReview(p) && p.info?.analysis?.hasReport);
   const newLink = folderObj ? `/products/new?folder=${folderObj.id}` : '/products/new';
-  const open = (p: ProductItem) => navigate(`/products/${p.anchorId}`);
+  const open = (p: ProductItem) => {
+    list.remember();
+    navigate(`/products/${p.anchorId}`, { state: list.state });
+  };
 
   return (
-    <div className="gy-page gy-new">
+    <div className="gy-page gy-new gy-product-list">
       <PageHead
         title={title}
         description={
@@ -119,7 +132,11 @@ export default function ProductList() {
       )}
       <div className="gy-toolbar">
         <div className="gy-cats" role="group" aria-label="按品类筛选">
-          <Chip pressed={cat === '全部'} count={inView.length} onClick={() => setCat('全部')}>
+          <Chip
+            pressed={cat === '全部'}
+            count={inView.length}
+            onClick={() => setFilter('category', '')}
+          >
             全部
           </Chip>
           {cats.map((c) => (
@@ -127,7 +144,7 @@ export default function ProductList() {
               key={c}
               pressed={cat === c}
               count={inView.filter((p) => categoryOf(p) === c).length}
-              onClick={() => setCat(c)}
+              onClick={() => setFilter('category', c)}
             >
               {c}
             </Chip>
@@ -137,7 +154,7 @@ export default function ProductList() {
           label="搜索商品"
           placeholder="搜索商品名或 SKU"
           value={query}
-          onChange={setQuery}
+          onChange={(value) => setFilter('q', value)}
         />
       </div>
       {error ? (
@@ -173,7 +190,7 @@ export default function ProductList() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => {
+              {page.rows.map((p) => {
                 const [label, tone] = analysisLabel(p);
                 const updated = [
                   p.info?.analysis?.analyzedAt,
@@ -260,6 +277,7 @@ export default function ProductList() {
           </table>
         </Card>
       )}
+      <ListPages {...page} />
       {!isPending && !!products.length && (
         <p className="gy-goods-foot">
           {client.name} · {products.length} 个商品

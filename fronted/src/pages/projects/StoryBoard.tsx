@@ -9,6 +9,7 @@ import { AdSummary, AdText } from './StepStoryboard';
 import { TopBar } from './parts';
 import { LinesEdit } from './StoryScript';
 import { ImagePicker, Thumb } from './StoryParts';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import type { StoryStepProps } from './StoryDetail';
 import { storyAd, type StoryCut, type StoryFlow, type StoryShotText } from './data';
 
@@ -52,7 +53,9 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
   const pid = f.project.id;
   const sc = f.script;
   const b = f.board;
-  const [draft, setDraft] = useState<Edit[] | null>(null);
+  const [draft, setDraft] = useSessionDraft<Edit[]>(
+    `story-board:${client.id}:${pid}:${b.revision}`,
+  );
   const [busy, setBusy] = useState<string>('');
   const [err, setErr] = useState('');
   const [redo, setRedo] = useState<'ai' | 'manual' | null>(null);
@@ -700,6 +703,7 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
       {pickFor !== null && draft && (
         <ImagePicker
           exclude={(draft[pickFor]?.refs ?? []).map((r) => r.id)}
+          productImages={f.product.imageIds}
           onClose={() => setPickFor(null)}
           onPick={(a) => {
             const i = pickFor;

@@ -297,6 +297,18 @@ export function versionState(v: Version): [string, string] {
   return [v.status, 'idle'];
 }
 
+export function versionSummary(versions: Version[]) {
+  const output = versions.filter((v) => v.hasOutput);
+  const counts = [
+    `已保存 ${versions.length} 版`,
+    `已出片 ${output.length} 版`,
+    `可投放 ${output.filter((v) => v.verdict?.use === 'USABLE').length} 版`,
+  ];
+  const failed = versions.filter((v) => v.status === 'FAILED').length;
+  if (failed) counts.push(`失败 ${failed} 版`);
+  return counts.join(' · ');
+}
+
 /** 两版出片词按段对齐：同 key 对在一起，哪边没有就是空 */
 export function pairSegments(a: Segment[], b: Segment[]) {
   const rows: { key: string; title: string; left: string; right: string }[] = [];
