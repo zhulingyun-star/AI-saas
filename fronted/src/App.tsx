@@ -11,6 +11,7 @@ import Login from './features/login/Login';
 import Placeholder from './features/shell/Placeholder';
 import Assets from './pages/Assets';
 import VideoList from './pages/library/VideoList';
+import AssetsPage from './features/assets/AssetsPage';
 import VideoDetail from './pages/library/VideoDetail';
 import ProductList from './pages/products/ProductList';
 import ProductNew from './pages/products/ProductNew';
@@ -106,7 +107,7 @@ export default function App() {
           <Route path="/projects" element={<ProjectList />} />
           <Route path="/p/new" element={<ProjectNew />} />
           <Route path="/p/:id" element={<ProjectDetail />} />
-          <Route path="/assets" element={<VideoList />} />
+          <Route path="/assets" element={<AssetsPage />} />
           <Route path="/library" element={<VideoList />} />
           <Route path="/library/data" element={<Navigate to="/library/data/materials" replace />} />
           <Route path="/library/data/materials" element={<DataBoard tab="materials" />} />
