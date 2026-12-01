@@ -38,7 +38,8 @@ public class ProjectService {
         if(input.duration()<4||input.duration()>30)throw Store.bad("一键成片时长须为4至30秒");
         if(!ai.enabled())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"文字模型未配置；尚未创建任务");
         if(!video.enabled())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"视频供应商未启用；尚未创建任务");
-        if(!oss.enabled())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"商品图片存储未配置；尚未创建任务");
+        video.validateOutput(input.duration(),Objects.toString(input.config().get("videoResolution"),video.defaultResolution()));
+        if(!video.acceptsInlineImages()&&!oss.enabled())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"商品图片存储未配置；尚未创建任务");
         if(!"ECOMMERCE_VIDEO".equals(input.config().get("creationMode"))||!"ONE_CLICK".equals(input.config().get("productionMode")))throw Store.bad("一键成片模式标记无效");
         if(!input.shots().isEmpty())throw Store.bad("一键成片必须从空分镜草稿开始");
         List<String> imageIds=productImages(input.config());if(imageIds.isEmpty()||imageIds.size()>30)throw Store.bad("一键成片需要1至30张商品图片");
@@ -85,6 +86,7 @@ public class ProjectService {
         for(String id:new LinkedHashSet<>(input.projectIds())) {
             Project p=s.project(client,id);
             if(input.provider().equals("VIDEO_API")&&video.enabled()){
+                video.validateOutput(p.duration(),Objects.toString(p.config().get("videoResolution"),video.defaultResolution()));
                 if(p.duration()<4||p.duration()>30)throw Store.bad("视频生成时长须为4至30秒");
                 for(String image:JobWorker.referenceIds(p))if(!s.asset(client,image).mime().startsWith("image/"))throw Store.bad("视频参考素材必须是图片");
                 if(JobWorker.referenceIds(p).isEmpty()||JobWorker.referenceIds(p).size()>30)throw Store.bad("请选择1至30张商品参考图");

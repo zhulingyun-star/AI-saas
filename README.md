@@ -4,7 +4,7 @@
 >
 > **当前主线是 `fronted/` + `backend/`（全栈版「光影云」）。**
 >
-> **`xinliu/`（心流）是旧版存档，不再是主线。请勿 `cd xinliu && npm run dev`，请勿在 `xinliu/` 下做任何新开发。**
+> `xinliu/` 保留独立 Node API、提示词策略和历史业务源码。应用入口为下方的 React + Java 服务。
 >
 > 正确启动方式：
 > - 后端：`cd backend && mvn spring-boot:run`（端口 8080）
@@ -20,15 +20,15 @@
 | 实现 | 目录 | 说明 |
 | --- | --- | --- |
 | **光影云全栈版（当前主线）** | `fronted/`、`backend/`、`deploy/` | React 19 + Java 17 / Spring AI + Docker，启动说明见下文 |
-| 旧版工作台（代号「心流」，仅存档） | [`xinliu/`](./xinliu/README.md) | 早期本地工作台实现，保留作历史参考，**不再是主线，新开发请勿基于此目录** |
+| 独立 Node API | [`xinliu/`](./xinliu/README.md) | 供应商联调、出片策略和历史任务存储 |
 
 ---
 
 ## 光影云全栈版（当前主线）
 
-2026-11-11：按新交互改造原有 React 和 Java 项目，新增交付项目、作品分工、样片套用、逐镜方案、场景变体与保存冲突恢复。升级说明见 [fronted/README.md](fronted/README.md)。`xinliu/` 为旧版参考实现，与本全栈实现分别启动。
+2026-11-11：按新交互改造原有 React 和 Java 项目，新增交付项目、作品分工、样片套用、逐镜方案、场景变体与保存冲突恢复。升级说明见 [fronted/README.md](fronted/README.md)。`xinliu/` 的 Node API 可单独用于联调。
 
-从商品事实、真实素材到分镜编导、批量排产、本地粗剪、审片交付与投放复盘的全栈 MVP。原型 HTML、截图和产品说明保留在根目录与 `production-workbench/`，新应用独立实现，业务数据保存到服务端。
+从商品事实、真实素材到分镜编导、批量排产、本地粗剪、审片交付与投放复盘的全栈 MVP。业务数据保存到服务端。早期独立「心流」网页和离线原型可查阅 Git 历史。
 
 ### 目录与技术栈
 

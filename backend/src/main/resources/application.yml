@@ -34,16 +34,16 @@ app:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:change-me-local}
   ai:
-    mode: ${AI_MODE:local}
-    base-url: ${AI_BASE_URL:https://api.openai.com}
-    api-key: ${AI_API_KEY:}
-    model: ${AI_MODEL:gemini-4-hydrogen}
+    mode: local
+    base-url: https://www.silvamux.com/api
+    api-key: ""
+    model: doubao-seed-2-1-pro-260628
   video:
-    enabled: ${VIDEO_API_ENABLED:false}
-    base-url: ${VIDEO_API_BASE_URL:https://api.openai.com/v1}
-    api-key: ${VIDEO_API_KEY:${AI_API_KEY:}}
-    model: ${VIDEO_API_MODEL:seedance-2.5-m6}
-    size: ${VIDEO_API_SIZE:720x1280}
+    enabled: false
+    base-url: https://www.silvamux.com/api/v3
+    api-key: ""
+    model: doubao-seedance-2-0-260128
+    size: 480x854
     poll-delay: ${VIDEO_API_POLL_DELAY:10000}
   ffmpeg: ${FFMPEG_PATH:ffmpeg}
   oss:

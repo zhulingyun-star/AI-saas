@@ -107,6 +107,7 @@ public class RemakeDraftService {
         JsonNode src=tree(r.source());List<Object> parts=new ArrayList<>();parts.add(Map.of("text",prompt));int i=0;long total=0;
         for(JsonNode image:src.path("images")){byte[] bytes=product.readImage(media.assetPath(r.client(),image.path("id").asText()));total+=bytes.length;if(total>20*1024*1024)throw Store.bad("商品图片总量过大");parts.add(Map.of("text","商品图片"+(++i)));parts.add(Map.of("inlineData",Map.of("mimeType","image/jpeg","data",Base64.getEncoder().encodeToString(bytes))));}
         URI base=URI.create(url);HttpRequest req=HttpRequest.newBuilder(URI.create(base.getScheme()+"://"+base.getRawAuthority()+"/v1beta/models/"+model+":streamGenerateContent?alt=sse")).timeout(Duration.ofSeconds(300)).header("Authorization","Bearer "+key).header("x-goog-api-key",key).header("Content-Type","application/json").header("User-Agent","AI-saas-remake/1.0").header("Accept","text/event-stream").POST(HttpRequest.BodyPublishers.ofString(s.write(Map.of("contents",List.of(Map.of("role","user","parts",parts)),"generationConfig",Map.of("temperature",0.2,"maxOutputTokens",6500))))).build();
+        if (SilvaMuxChat.supports(model)) req=SilvaMuxChat.request(s.json,url,key,model,SilvaMuxChat.parts(parts),true);
         long begin=System.nanoTime();long[] last={0};
         var progress=(com.fasterxml.jackson.databind.node.ObjectNode)tree(r.request()).deepCopy();
         progress.put("partialPrompt","");progress.put("streamedChars",0);
@@ -216,7 +217,7 @@ public class RemakeDraftService {
         s.db.queryForObject("SELECT id FROM clients WHERE id=? FOR UPDATE",String.class,c);
         if(renders(c,p,a,g).stream().anyMatch(x->Set.of("QUEUED","RUNNING","BLOCKED").contains(x.get("status"))))throw new ResponseStatusException(HttpStatus.CONFLICT,"已有视频任务处理中或结果未知，请先核对该任务再生成");
         if(!Set.of("480p","720p","1080p").contains(body.resolution()))throw Store.bad("清晰度无效");
-        if(!oss.enabled())throw Store.bad("请先配置OSS商品图片存储，再提交视频生成");
+        if(!video.acceptsInlineImages()&&!oss.enabled())throw Store.bad("请先配置OSS商品图片存储，再提交视频生成");
         JsonNode src=tree(r.source());List<String> imageIds=new ArrayList<>();for(JsonNode image:src.path("images"))imageIds.add(image.path("id").asText());
         Draft d=draft(r);String name=src.path("productName").asText()+" · 视频二创";
         Map<String,Object> config=new LinkedHashMap<>();config.put("campaignId",p);config.put("creationMode","VIDEO_REMAKE");config.put("remakeDraftId",r.id());config.put("productAssetIds",imageIds);config.put("generationPrompt",r.prompt());config.put("videoResolution",body.resolution());config.put("referenceLinks",List.of(Map.of("assetId",a)));config.put("sourceStoryboardRevision",src.path("storyboardRevision").asInt());config.put("productAnchorId",g);

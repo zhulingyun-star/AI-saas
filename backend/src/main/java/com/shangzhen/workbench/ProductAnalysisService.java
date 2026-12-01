@@ -126,7 +126,7 @@ public class ProductAnalysisService {
             JsonNode root=s.json.readTree(response.body());
             JsonNode choice=root.path("choices").path(0);
             if(choice.path("finish_reason").asText().equals("length")) throw new IllegalStateException("模型分析结果被截断，请重新分析");
-            String text=choice.path("message").path("content").asText();
+            String text=SilvaMuxChat.supports(model)?SilvaMuxChat.text(root):choice.path("message").path("content").asText();
             int begin=text.indexOf('{'),end=text.lastIndexOf('}');
             if(begin<0||end<begin) throw new IllegalStateException("模型未返回有效的商品分析，请重试");
             Map<String,Object> report=cleanReport(s.read(text.substring(begin,end+1),MAP),true,number);

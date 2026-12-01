@@ -1,0 +1,12 @@
+app:
+  ai:
+    mode: ${AI_MODE:local}
+    base-url: ${AI_BASE_URL:https://api.openai.com}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:gemini-4-hydrogen}
+  video:
+    enabled: ${VIDEO_API_ENABLED:false}
+    base-url: ${VIDEO_API_BASE_URL:https://api.openai.com/v1}
+    api-key: ${VIDEO_API_KEY:${AI_API_KEY:}}
+    model: ${VIDEO_API_MODEL:seedance-2.5-m6}
+    size: ${VIDEO_API_SIZE:720x1280}

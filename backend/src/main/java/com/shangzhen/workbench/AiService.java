@@ -274,6 +274,12 @@ public class AiService {
     <T> T structured(String rules,String input,Class<T> type) throws Exception {return generate(rules,input,type);}
 
     private <T> T generate(String rules,String input,Class<T> type) throws Exception {
+        if(SilvaMuxChat.supports(model)) {
+            var request=SilvaMuxChat.request(s.json,url,key,model,List.of(Map.of("type","text","text",rules+"\n商品资料：\n"+input)),false);
+            var response=http.send(request,java.net.http.HttpResponse.BodyHandlers.ofString());
+            if(response.statusCode()!=200)throw new IllegalStateException("模型返回HTTP "+response.statusCode());
+            return s.json.readValue(SilvaMuxChat.jsonText(SilvaMuxChat.text(s.json.readTree(response.body()))),type);
+        }
         if(!model.toLowerCase(Locale.ROOT).startsWith("gemini"))return chat.prompt().system(rules).user(input).call().entity(type);
         var base=java.net.URI.create(url);
         var endpoint=java.net.URI.create(base.getScheme()+"://"+base.getRawAuthority()+"/v1beta/models/"+model+":streamGenerateContent?alt=sse");

@@ -39,7 +39,6 @@ node xinliu/work/production-server.cjs
 
 ```sh
 node --test xinliu/backend/test/*.test.cjs
-node xinliu/work/verify-generation-ui.cjs
 ```
 
 测试使用真实临时H2数据库，覆盖旧JSON一次导入、原文件保留、重启恢复、无效数据拒绝、双进程锁定，以及原有供应商授权和任务流程；模型调用仅使用本地模拟。

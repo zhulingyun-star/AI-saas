@@ -39,8 +39,8 @@ public class JobWorker {
             render(id,p);
             s.db.update("UPDATE jobs SET status='REVIEW',progress=100,message='本地粗剪已完成，画面来自上传素材，并非 AI 生成',output_name=?,updated_at=? WHERE id=?",id+".mp4",Store.now(),id);
         } catch(Exception e) {
-            if(e instanceof org.springframework.web.client.RestClientResponseException r) log.warn("出片任务 {} 出错：HTTP {} {}",id,r.getStatusCode().value(),ProjectFlowService.clip(r.getResponseBodyAsString(),800),e);
-            else log.warn("出片任务 {} 出错：{}",id,e.toString(),e);
+            if(e instanceof org.springframework.web.client.RestClientResponseException r) log.warn("出片任务 {} 出错：HTTP {}",id,r.getStatusCode().value());
+            else log.warn("出片任务 {} 出错：{}",id,e.getClass().getSimpleName());
             if(task.provider().equals("VIDEO_API")) {
                 if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.server.ResponseStatusException bad && bad.getStatusCode().is4xxClientError())
                     s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",Objects.toString(bad.getReason(),"出片参数不对")+"；未向视频供应商提交",Store.now(),id);
@@ -65,7 +65,7 @@ public class JobWorker {
                 List<String> ids=referenceIds(p);
                 if(ids.isEmpty()||ids.size()>30)throw Store.bad("需要1至30张商品参考图");
                 long total=0;
-                for(String id:ids){Asset a=s.asset(p.clientId(),id);if(!a.mime().startsWith("image/"))throw Store.bad("仅支持图片参考，请重新选择商品图片");byte[] bytes=images.readImage(media.assetPath(p.clientId(),id));total+=bytes.length;if(total>20*1024*1024)throw Store.bad("商品参考图总量超过20MB，请减少图片");references.add(oss.publish(p.clientId(),bytes));}
+                for(String id:ids){Asset a=s.asset(p.clientId(),id);if(!a.mime().startsWith("image/"))throw Store.bad("仅支持图片参考，请重新选择商品图片");byte[] bytes=images.readImage(media.assetPath(p.clientId(),id));total+=bytes.length;if(total>20*1024*1024)throw Store.bad("商品参考图总量超过20MB，请减少图片");references.add(video.acceptsInlineImages()?"data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(bytes):oss.publish(p.clientId(),bytes));}
             }catch(Exception e){String message=e instanceof IllegalStateException&&e.getMessage().startsWith("OSS")?e.getMessage():"商品参考图准备失败；请核对图片和OSS配置，未向视频供应商提交";s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",message,Store.now(),task.id());return;}
             externalId=video.submit(prompt,p.duration(),references,Objects.toString(p.config().get("videoResolution"),video.defaultResolution()),ratio(p));
             s.db.update("UPDATE jobs SET external_task_id=? WHERE id=?",externalId,task.id());

@@ -72,6 +72,15 @@ final class GeminiTextStream {
         if (data.equals("[DONE]")) return false;
         var root = json.readTree(data);
         if (root.has("error")) throw new IllegalStateException("生成服务返回流式错误");
+        if (root.has("choices")) {
+            var choice = root.path("choices").path(0);
+            answer.append(choice.path("delta").path("content").asText(""));
+            if (answer.length() > 100_000) throw new IllegalStateException("生成内容过长");
+            if (!answer.isEmpty()) progress.accept(answer.toString());
+            String finish = choice.path("finish_reason").asText("");
+            if (!finish.isEmpty() && !finish.equals("stop")) throw new IllegalStateException("生成内容未完整结束");
+            return finish.equals("stop") && !answer.toString().isBlank();
+        }
         var candidate = root.path("candidates").path(0);
         for (var part : candidate.path("content").path("parts")) {
             if (!part.path("thought").asBoolean()) answer.append(part.path("text").asText(""));

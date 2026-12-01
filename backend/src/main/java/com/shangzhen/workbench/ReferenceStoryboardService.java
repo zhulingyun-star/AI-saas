@@ -137,6 +137,15 @@ public class ReferenceStoryboardService {
         long begin=System.nanoTime();Map<String,Object> record=new LinkedHashMap<>();record.put("phase",phase);record.put("model",model);calls.add(record);
         try{
             HttpRequest request=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(160)).header("Authorization","Bearer "+key).header("x-goog-api-key",key).header("Content-Type","application/json").header("User-Agent","AI-saas-video-test/1.0").POST(HttpRequest.BodyPublishers.ofString(s.write(body))).build();
+            if (SilvaMuxChat.supports(model)) {
+                if (!mime.startsWith("video/")) throw new IllegalStateException("当前 SilvaMux 模型未验证独立音频转录；请人工补充台词");
+                request=SilvaMuxChat.request(s.json,url,key,model,List.of(Map.of("type","text","text",prompt),Map.of("type","video_url","video_url",Map.of("url","data:"+mime+";base64,"+Base64.getEncoder().encodeToString(Files.readAllBytes(file))))),false);
+                var response=http.send(request,HttpResponse.BodyHandlers.ofString());
+                record.put("http",response.statusCode());
+                if(response.statusCode()!=200) throw new IllegalStateException("模型返回HTTP "+response.statusCode()+"；未自动重试");
+                JsonNode root=s.json.readTree(response.body());record.put("usage",s.json.convertValue(root.path("usage"),Object.class));
+                return s.json.readTree(SilvaMuxChat.jsonText(SilvaMuxChat.text(root)));
+            }
             HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());record.put("http",response.statusCode());if(response.statusCode()!=200)throw new IllegalStateException("模型返回HTTP "+response.statusCode()+"，未自动重试，旧结果保留");
             JsonNode root=s.json.readTree(response.body());record.put("usage",s.json.convertValue(root.path("usageMetadata"),Object.class));
             JsonNode candidate=root.path("candidates").path(0);if(!candidate.path("finishReason").asText().equals("STOP"))throw new IllegalStateException("模型输出未完整结束，未自动重试");
@@ -175,13 +184,14 @@ public class ReferenceStoryboardService {
                 Set<String> ids=new HashSet<>();for(JsonNode x:n.path("shots"))if(!ids.add(x.path("id").asText()))throw new IllegalStateException("模型镜头编号重复");
                 for(Shot b:bounds){JsonNode x=null;for(JsonNode v:n.path("shots"))if(v.path("id").asText().equals(b.id()))x=v;if(x==null)throw new IllegalStateException("模型镜头编号不匹配");shots.add(new Shot(b.id(),b.start(),b.end(),field(x,"action"),field(x,"camera"),field(x,"transition"),field(x,"effects"),field(x,"text"),"候选边界待核对；"+field(x,"review"),null));}
                 List<Line> lines=new ArrayList<>();for(JsonNode l:n.path("dialogue"))lines.add(new Line("line-"+Store.id(),l.path("start").asDouble(),Math.min(d,l.path("end").asDouble()),field(l,"text"),"subtitle"));
-                if(n.path("audio_gaps").isArray()&&!n.path("audio_gaps").isEmpty()){
+                if(!SilvaMuxChat.supports(model)&&n.path("audio_gaps").isArray()&&!n.path("audio_gaps").isEmpty()){
                     progress(task,"读取无字幕区间的语音",calls);
                     Path audio=extractAudio(source,dir);
                     List<double[]> gaps=new ArrayList<>();for(JsonNode gap:n.path("audio_gaps")){double a=gap.path("start").asDouble(-1),b=gap.path("end").asDouble(-1);if(a<0||b<=a||b>d+.05)throw new IllegalStateException("模型音频补读区间无效");gaps.add(new double[]{a,Math.min(d,b)});}
                     JsonNode heard=call(audio,"audio/wav","只听音频，为这些无字幕语音区间转录台词："+n.path("audio_gaps")+"。其他区间不要输出；听不清说明，不补写。返回JSON：{\"dialogue\":[{\"start\":0,\"end\":1,\"text\":\"听到的原文\"}]}",calls,"无字幕区间音频补词");
                     for(JsonNode l:heard.path("dialogue")){double a=l.path("start").asDouble(),b=Math.min(d,l.path("end").asDouble());if(gaps.stream().noneMatch(g->a>=g[0]-.05&&b<=g[1]+.05)||lines.stream().anyMatch(z->Math.min(z.end(),b)-Math.max(z.start(),a)>.01))continue;lines.add(new Line("line-"+Store.id(),a,b,field(l,"text"),"audio"));}
                 }
+                if(SilvaMuxChat.supports(model)&&!n.path("audio_gaps").isEmpty()) n=((com.fasterxml.jackson.databind.node.ObjectNode)n).put("summary",field(n,"summary")+"；无字幕语音未自动转录，台词待人工核对");
                 lines.sort(Comparator.comparingDouble(Line::start));result=new Report(d,shots,lines,field(n,"summary"),field(n,"music"),new ArrayList<>());validate(result);
                 // Persist the successful first pass before optional rereads, so a later network error cannot erase it.
                 s.db.update("UPDATE reference_storyboards SET report_json=?,revision=revision+1 WHERE client_id=? AND asset_id=?",s.write(result),task.client(),task.asset());

@@ -4,7 +4,10 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:8080', '/actuator': 'http://127.0.0.1:8080' },
+    proxy: {
+      '/api': process.env.LOCAL_API_URL ?? 'http://127.0.0.1:8080',
+      '/actuator': process.env.LOCAL_API_URL ?? 'http://127.0.0.1:8080',
+    },
   },
   build: { sourcemap: false },
 });
