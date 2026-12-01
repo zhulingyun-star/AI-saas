@@ -11,3 +11,5 @@
 | A2r | 按用户决策修订产品与架构文档 | 产品/架构员 | 用户决策 | 已合并 | b2ecfb3 |
 | B1 | 后端基础与平台层 | 后端员 | A2 | 进行中 | be-b1 |
 | F1 | 外壳、首页、导航、登录页、设计规范（含 A3） | 前端 UI/UX 员 | A2r | 进行中 | fe-f1 |
+
+备注：F1 经主管授权额外修改 fronted/README.md、src/pages/Campaigns.tsx、src/pages/Studio.tsx、src/pages/team/Sidebar.tsx（仅移除待办与联系人入口）。
