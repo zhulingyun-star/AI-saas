@@ -1,0 +1,8 @@
+﻿你是光影云的调研员，只做只读调研并写文档，不改任何代码。先阅读 docs/orchestration/TEAM.md 与 docs/product/direction.md。
+任务一：使用 Orca 内置浏览器（按 orca-cli 技能的 browser 命令操作）访问 https://wellflowtech.cn/knowledge，逐个浏览该产品的首页、资产库、投放台、知识库及其可见的创作流程（视频专家团、Agent 对话等）。只看和点击导航，不提交任何表单、不创建或删除数据、不上传文件。若需要登录，立即用 ask 询问主管，不要猜测或保存任何账号密码，也不要把凭据写入任何文件或日志。
+任务二：只读浏览本机外部目录 D:\AIsaas\_refs\yixiaoju\yixiaoju-code 中的 manjupingtai 与 manjupingtai2（漫剧平台），重点看「大白话生成整个剧本」的流程：输入什么、人物/时间/场景/台词如何生成、剧本到分镜的步骤、热点或梗的用法。只读文档、路由、页面组件和接口定义，不要读或复制任何 .env、密钥、凭据文件。
+交付（只写 docs/research/ 目录）：
+1. docs/research/wellflow.md：页面清单与信息架构、每页的优点（信息密度、交互、引导、组件、专业感）、值得借鉴与不建议照搬的点，附截图（存 docs/research/shots/，用文件名引用）。
+2. docs/research/yixiaoju-story.md：大白话到剧本到分镜的流程拆解、输入字段、生成的剧本结构（人物、时间、场景、台词、镜头）、可复用的设计思路。
+3. 两份文档末尾各写 5 条以内对光影云短剧模式与专业模式的建议。
+控制篇幅，每份文档 300 行以内，不粘贴大段源码。完成后在 worktree git commit（不推送），用 worker_done 汇报文件清单与每份文档 3 行摘要。
