@@ -33,7 +33,7 @@ class PlatformBaseTest {
     @TestConfiguration static class Handlers {
         @Bean TaskHandler okHandler(){return new TaskHandler(){public String type(){return TaskType.PLAN;}public Map<String,Object> run(TaskContext c){c.progress(50,"half");return Map.of("ok",true);}};}
         @Bean TaskHandler flakyHandler(){return new TaskHandler(){public String type(){return TaskType.STORYBOARD;}public Map<String,Object> run(TaskContext c){if(flaky.incrementAndGet()<3)throw new IllegalStateException("boom");return Map.of("n",flaky.get());}};}
-        @Bean TaskHandler fatalHandler(){return new TaskHandler(){public String type(){return TaskType.PRODUCT_ANALYZE;}public Map<String,Object> run(TaskContext c){throw new TaskFatalException("BAD_INPUT","no retry");}};}
+        @Bean TaskHandler fatalHandler(){return new TaskHandler(){public String type(){return "TEST_FATAL";}public Map<String,Object> run(TaskContext c){throw new TaskFatalException("BAD_INPUT","no retry");}};}
         @Bean TaskHandler alwaysFails(){return new TaskHandler(){public String type(){return TaskType.REFERENCE_ANALYZE;}public Map<String,Object> run(TaskContext c){throw new IllegalStateException("always");}};}
     }
     @Autowired MockMvc mvc; @Autowired Store s; @Autowired TaskService tasks; @Autowired TaskRunner runner;
@@ -74,7 +74,7 @@ class PlatformBaseTest {
         mvc.perform(post("/api/clients/"+client+"/tasks/"+id+"/retry").with(user("admin")).with(csrf())).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("STAGE_INVALID"));
     }
     @Test void fatalErrorSkipsRetries() {
-        String id=tasks.enqueue(client,TaskType.PRODUCT_ANALYZE,null,Map.of());
+        String id=tasks.enqueue(client,"TEST_FATAL",null,Map.of());
         runner.runOnce(); var t=tasks.get(client,id);
         assertThat(t.status()).isEqualTo("FAILED"); assertThat(t.errorCode()).isEqualTo("BAD_INPUT");
     }

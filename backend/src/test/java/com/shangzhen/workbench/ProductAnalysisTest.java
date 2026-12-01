@@ -50,7 +50,9 @@ class ProductAnalysisTest {
         doReturn(new byte[]{1,2,3}).when(analysis).readImage(any(Path.class));
         String client=Store.id(),first=Store.id(),second=Store.id();
         s.db.update("INSERT INTO clients VALUES(?,?,?,?,?)",client,"admin","商品分析测试","服饰",Store.now());
-        for(String id:List.of(first,second)) s.db.update("INSERT INTO assets VALUES(?,?,?,?,?,?,?,?,?,?,?)",id,client,"test.png","PRODUCT","SKU1","","image/png",3,"test.png",s.write(Map.of("productName","鞋子")),Store.now());
+        var created=Store.now();int order=0;
+        // 两张图必须有确定的先后：同微秒 created_at 下 productMembers 以随机 id 排序，members.get(0) 不稳定，stale 断言会偶发失败
+        for(String id:List.of(first,second)) s.db.update("INSERT INTO assets VALUES(?,?,?,?,?,?,?,?,?,?,?)",id,client,"test.png","PRODUCT","SKU1","","image/png",3,"test.png",s.write(Map.of("productName","鞋子")),created.plusSeconds(order++));
         String path="/api/clients/"+client+"/product-groups/"+first+"/analysis";
         mvc.perform(get(path).with(user("intruder"))).andExpect(status().isNotFound());
         mvc.perform(get(path).with(user("admin"))).andExpect(jsonPath("$.status").value("EMPTY"));
