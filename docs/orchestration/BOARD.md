@@ -15,3 +15,4 @@
 备注：F1 经主管授权额外修改 fronted/README.md、src/pages/Campaigns.tsx、src/pages/Studio.tsx、src/pages/team/Sidebar.tsx（仅移除待办与联系人入口）。
 | R1 | 调研 WellFlow 与易小剧漫剧 | 评审/调研员（GPT 6 Luna） | - | 进行中 | research-r1 |
 | A4 | 短剧与专业模式、新建项目流程设计 | 产品/架构员 | R1 | 待办 | - |
+备注：B6 派发时须说明删表迁移（V24、V25）暂缓，只删代码与接口，旧表保留至用户确认。
