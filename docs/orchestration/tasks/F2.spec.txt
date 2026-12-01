@@ -1,0 +1,3 @@
+﻿你是光影云前端 UI/UX 员。阅读 docs/design/design-system.md、fronted/README.md 的目录约定，以及 docs/architecture/work-breakdown.md 的「F2 资产库与商品库」卡并执行，契约以 docs/architecture/api-contract.md §3–§5 为准，后端 B2、B3 并行开发中，未实现接口用 mock。按 docs/product/direction.md「资产库左侧结构」：成片只保留全部成片/按商品/按项目/按创作方式，生产资料含全部素材、模特、穿搭、场景、套版、声音并支持上传；以现有资产库页面为基础调整。完成后截图自检存 docs/design/screenshots/f2-*.png。
+规则：严格遵守 docs/orchestration/TEAM.md。只改该卡列出的可写范围；根包共享类（Store、Models、WorkbenchController、AiService 等）原则上不改，确需修改时先用 ask 问主管。Flyway 只用该卡预分配的版本号。旧表一律保留，不写删表迁移（见 direction.md「旧数据处理」）。不接触任何凭据文件（.env、*.env、密钥）。允许安装依赖；mvn 不在 PATH 时可自行下载 Maven 到临时目录使用。只运行该卡验收命令。调用 ModelGateway 时传入 clientId（B1 遗留问题）。
+完成后在 worktree git commit（不推送），用 worker_done 汇报：改动文件列表、验收结果、未解决问题，不粘贴大段代码。
