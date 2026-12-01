@@ -10,9 +10,10 @@
 | A3 | 设计规范（视觉 token、组件、页面线框） | 前端 UI/UX 员 | A1 | 待办 | - |
 | A2r | 按用户决策修订产品与架构文档 | 产品/架构员 | 用户决策 | 已合并 | b2ecfb3 |
 | B1 | 后端基础与平台层 | 后端员 | A2 | 进行中 | be-b1 |
-| F1 | 外壳、首页、导航、登录页、设计规范（含 A3） | 前端 UI/UX 员 | A2r | 进行中 | fe-f1 |
+| F1 | 外壳、首页、导航、登录页、设计规范（含 A3） | 前端 UI/UX 员 | A2r | 已合并 | a970b42 |
 
 备注：F1 经主管授权额外修改 fronted/README.md、src/pages/Campaigns.tsx、src/pages/Studio.tsx、src/pages/team/Sidebar.tsx（仅移除待办与联系人入口）。
 | R1 | 调研 WellFlow 与易小剧漫剧 | 评审/调研员（GPT 6 Luna） | - | 进行中 | research-r1 |
 | A4 | 短剧与专业模式、新建项目流程设计 | 产品/架构员 | R1 | 待办 | - |
 备注：B6 派发时须说明删表迁移（V24、V25）暂缓，只删代码与接口，旧表保留至用户确认。
+F1 遗留：首页「故事」需改名「短剧」；新建项目入口仍走旧流程，待 A4 后迁移；src/pages/projects/Sidebar.tsx 未引用的待办文本待清理；前端包大于 500kB 待按路由拆分。
