@@ -21,10 +21,11 @@ B1 遗留：AiService 记录 usage 时 client_id 为空，需 B2 至 B5 调用�
 | B2 | 商品库与解析档案（SPU/SKU） | 后端员 | B1 | 进行中 | be-b2 |
 | B3 | 资产库与参考片解析 | 后端员 | B1 | 进行中 | be-b3 |
 | B4 | 出片与任务执行 | 后端员 | B1 | 已合并 | 8e7f57d |
-| F2 | 资产库与商品库前端 | 前端 UI/UX 员 | F1 | 进行中 | fe-f2 |
+| F2 | 资产库与商品库前端 | 前端 UI/UX 员 | F1 | 已合并 | 2712ac6 |
 | B5 | 创作流水线与四种方式 | 后端员 | B2 B3 B4 A4 | 待办 | - |
 | F3 | 复刻、简易、短剧创作流程前端 | 前端 UI/UX 员 | F1 A4 | 待办 | - |
 | F4 | 专业对话、项目与用量前端 | 前端 UI/UX 员 | F1 A4 | 待办 | - |
 | B6 | 投放台/知识库迁移与旧接口清理（不删表） | 后端员 | B5 F2-F4 | 待办 | - |
 | RV | 集成评审与全量测试 | 评审员（GPT 6 Luna） | 全部 | 待办 | - |
 B4 遗留：出片轮询占用单一 TaskRunner 线程，并发出片会串行；成片资产的库与分区暂存在 assets.metadata，需与 B3 对齐；旧 JobWorker 与 VideoApiClient 仍在根包，由 B6 处理。
+清理：已删除 xinliu/、production-workbench/ 与根目录旧原型（9df017a），备份标签 legacy-xinliu-archive；Java 包名改为 com.guangyingyun 放在全部员工合并之后。
