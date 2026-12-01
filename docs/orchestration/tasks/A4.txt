@@ -1,0 +1,7 @@
+﻿新任务 A4：短剧模式、专业模式与新建项目流程设计。先 git merge integration（含 B1 至 B4、F1、F2 实现与调研）。
+输入：docs/product/direction.md 最后几节「短剧模式与专业模式」「新建项目页问题」「旧数据处理」「计费规则」；docs/research/wellflow.md 与 docs/research/yixiaoju-story.md；已合并的后端代码（只看 product、asset、reference、generation 包的 Facade 与 SPI 接口）。
+要求：
+1. 更新 docs/product/spec.md：新建入口改为「选商品 + 选方式」两步，之后进入各方式专属流程页；复刻、简易（选 SKU + 至多 3 轮大白话引导）、短剧（大白话描述人物、对话、时间、剧情、场景，可选知识库热点，先出可检查提案，确认后生成剧本：设定与人物 → 场景（时间、内外景、地点、人物）→ 镜头（镜号、景别、运镜、台词、时长））、专业（左对话右方向卡与分镜草稿，逐层确认：方向 → 剧本 → 分镜 → 出片，专家参数折叠）。短剧与专业共用「对话 + 提案确认」组件和会话模型。知识库新增热点分类（标题、说明、来源、有效期、适用品类），热点作为可选上下文，记录来源与使用。
+2. 更新 docs/architecture/backend.md 与 api-contract.md：creation 模块的会话、提案（讨论 / 落笔 / 应用）、剧本结构、热点引用；knowledge 模块热点表与接口；内容生成逻辑只定义 SPI（GuideAgent、StoryWriter、ProposalAgent 等），默认实现可简单，后续由 AI 编导接入。Flyway 版本号：B5 用 V22、V23，热点表用 V26（V24、V25 保留给暂缓的删表）。不要设计删表迁移。
+3. 更新 docs/architecture/work-breakdown.md 中 B5、B6、F3、F4 四张卡：写清可写范围（互不重叠），B5 需实现 B2 和 B3 留下的 ProductUsage、AssetUsageChecker、AssetLinkResolver，并让出片调用 AssetFacade.registerOutput；新增 K1 知识库热点卡（后端 knowledge 包与前端 features/knowledge），首页「故事」改名「短剧」归入 F3。
+可写范围不变（docs/product/ 除 direction.md 与 references、docs/architecture/）。完成后 commit，用 worker_done 汇报改动文件与每项一行摘要，以及需用户决策的问题（如无则写无）。

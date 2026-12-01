@@ -13,8 +13,8 @@
 | F1 | 外壳、首页、导航、登录页、设计规范（含 A3） | 前端 UI/UX 员 | A2r | 已合并 | a970b42 |
 
 备注：F1 经主管授权额外修改 fronted/README.md、src/pages/Campaigns.tsx、src/pages/Studio.tsx、src/pages/team/Sidebar.tsx（仅移除待办与联系人入口）。
-| R1 | 调研 WellFlow 与易小剧漫剧 | 评审/调研员（GPT 6 Luna） | - | 进行中 | research-r1 |
-| A4 | 短剧与专业模式、新建项目流程设计 | 产品/架构员 | R1 | 待办 | - |
+| R1 | 调研 WellFlow 与易小剧漫剧 | 评审/调研员（GPT 6 Luna） | - | 已合并 | 5bb0520 |
+| A4 | 短剧与专业模式、新建项目流程设计 | 产品/架构员 | R1 | 进行中 | arch-a1a2 |
 备注：B6 派发时须说明删表迁移（V24、V25）暂缓，只删代码与接口，旧表保留至用户确认。
 F1 遗留：首页「故事」需改名「短剧」；新建项目入口仍走旧流程，待 A4 后迁移；src/pages/projects/Sidebar.tsx 未引用的待办文本待清理；前端包大于 500kB 待按路由拆分。
 B1 遗留：AiService 记录 usage 时 client_id 为空，需 B2 至 B5 调用时传入客户；Jackson non_null 导致契约 null 字段被省略，需统一；估价规则与 pricing_rules 默认价为占位值，待用户确认；ProductAnalysisTest 偶发失败（同微秒 created_at 排序），由 B2 修复。
