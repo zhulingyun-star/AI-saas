@@ -1,0 +1,1 @@
+执行任务卡 docs/orchestration/tasks/A1-A2.md（在你的 worktree 内阅读）。严格遵守 docs/orchestration/TEAM.md。只写该卡列出的可写范围，完成后在 worktree 内 git commit，不推送，然后按卡内汇报格式用 worker_done 汇报。
