@@ -79,7 +79,7 @@ class PlatformBaseTest {
         assertThat(t.status()).isEqualTo("FAILED"); assertThat(t.errorCode()).isEqualTo("BAD_INPUT");
     }
     @Test void unknownTypeFailsWithoutHandler() {
-        String id=tasks.enqueue(client,TaskType.RENDER,null,Map.of()); runner.runOnce();
+        String id=tasks.enqueue(client,"NO_SUCH_TYPE",null,Map.of()); runner.runOnce();
         assertThat(tasks.get(client,id).errorCode()).isEqualTo("NO_HANDLER");
     }
     @Test void queuedTaskCanBeCanceledAndNotClaimed() throws Exception {
