@@ -360,3 +360,95 @@
 .cv:has(.cv-chat) .cv-empty {
   left: calc(50% + 190px);
 }
+
+/* 对话里出图 / 出视频（参考 Wellflow 实测：生成占位卡 → 结果 + 操作） */
+.cv-gen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cv-gen small {
+  font-size: 11px;
+  color: var(--gy-meta);
+}
+.cv-gen-box,
+.cv-genbox {
+  border-radius: 12px;
+  background: var(--gy-sunken);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-height: 220px;
+}
+.cv-gen-box.v,
+.cv-genbox.v {
+  aspect-ratio: 9 / 16;
+  max-height: 300px;
+}
+.cv-gen-box img,
+.cv-genbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cv-genbox {
+  margin: 10px;
+  position: relative;
+  max-height: none;
+}
+.cv-genp {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  font-size: 10px;
+  color: var(--gy-sec);
+  line-height: 1.4;
+}
+.cv-spin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--gy-fs-sm);
+  color: var(--gy-sec);
+}
+.cv-spin::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--gy-hair2);
+  border-top-color: var(--gy-action);
+  animation: cv-rot 0.9s linear infinite;
+}
+@keyframes cv-rot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.cv-gen-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gy-new .cv-gen-acts button {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--gy-hair2);
+  background: #fff;
+  font-size: 12px;
+}
+.gy-new .cv-gen-acts button.hi {
+  background: #fdf0dc;
+  border-color: #f1d7ae;
+  color: #92400e;
+}
+.cv-price {
+  font-size: 11px;
+  color: var(--gy-meta);
+}

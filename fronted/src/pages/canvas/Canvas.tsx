@@ -25,7 +25,17 @@ interface Node {
   x: number;
   y: number;
   text: string;
+  /** 由对话出图 / 出片生成的节点：生成中或已完成 */
+  gen?: 'wait' | 'done';
 }
+interface Msg {
+  me: boolean;
+  text: string;
+  gen?: { meta: string; state: 'wait' | 'done'; kind: Kind };
+}
+const MODES = { chat: '助手对话', image: '出图', video: '出视频' } as const;
+type Mode = keyof typeof MODES;
+const PRICE: Record<Mode, string> = { chat: '', image: '预估 ¥0.20', video: '预估 ¥4.50' };
 const LABEL: Record<Kind, string> = { text: '文本节点', image: '图片节点', video: '视频节点' };
 const TOOLS: [string, string, typeof Type][] = [
   ['select', '选择', MousePointer2],
@@ -43,7 +53,8 @@ const WELCOME =
 export default function Canvas() {
   const { state } = useLocation() as { state?: { q?: string } };
   const [chat, setChat] = useState(!!state?.q);
-  const [msgs, setMsgs] = useState<{ me: boolean; text: string }[]>(() =>
+  const [mode, setMode] = useState<Mode>('chat');
+  const [msgs, setMsgs] = useState<Msg[]>(() =>
     state?.q
       ? [
           { me: true, text: state.q },
@@ -149,7 +160,19 @@ export default function Canvas() {
                 )}
                 {LABEL[n.kind]}
               </div>
-              {n.kind === 'text' ? (
+              {n.gen ? (
+                <div className={`cv-genbox${n.kind === 'video' ? ' v' : ''}`}>
+                  {n.gen === 'wait' ? (
+                    <span className="cv-spin">正在生成…</span>
+                  ) : (
+                    <img
+                      src={n.kind === 'video' ? '/demo/fashion.jpg' : '/demo/shirt.jpg'}
+                      alt=""
+                    />
+                  )}
+                  <small className="cv-genp">{n.text}</small>
+                </div>
+              ) : n.kind === 'text' ? (
                 <p
                   contentEditable
                   suppressContentEditableWarning
@@ -203,40 +226,127 @@ export default function Canvas() {
             </button>
           </header>
           <div className="cv-msgs">
-            {msgs.map((m, i) => (
-              <p key={i} className={m.me ? 'me' : ''}>
-                {m.text}
-              </p>
-            ))}
+            {msgs.map((m, i) =>
+              m.gen ? (
+                <div key={i} className="cv-gen">
+                  <small>{m.gen.meta}</small>
+                  <div className={`cv-gen-box${m.gen.kind === 'video' ? ' v' : ''}`}>
+                    {m.gen.state === 'wait' ? (
+                      <span className="cv-spin">
+                        {m.gen.kind === 'video' ? '排队 → 生成中…' : '等待出图…'}
+                      </span>
+                    ) : (
+                      <img
+                        src={m.gen.kind === 'video' ? '/demo/fashion.jpg' : '/demo/shirt.jpg'}
+                        alt="生成结果（示例）"
+                      />
+                    )}
+                  </div>
+                  {m.gen.state === 'done' && (
+                    <>
+                      <div className="cv-gen-acts">
+                        <button type="button">改了再出</button>
+                        <button type="button">下载</button>
+                        <button type="button">再出一次</button>
+                        <button type="button" className="hi">
+                          放进资产库
+                        </button>
+                        <button type="button">套版式</button>
+                      </div>
+                      <small>已完成 · 示例结果</small>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <p key={i} className={m.me ? 'me' : ''}>
+                  {m.text}
+                </p>
+              ),
+            )}
           </div>
           <form
             className="cv-chat-box"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!draft.trim()) return;
-              setMsgs((m) => [
-                ...m,
-                { me: true, text: draft.trim() },
-                { me: false, text: '（示例）收到，我会把结果放到右边画布上。' },
-              ]);
+              const q = draft.trim();
+              if (!q) return;
+              if (mode === 'chat') {
+                setMsgs((m) => [
+                  ...m,
+                  { me: true, text: q },
+                  { me: false, text: '（示例）收到，我会把结果放到右边画布上。' },
+                ]);
+              } else {
+                const kind: Kind = mode === 'image' ? 'image' : 'video';
+                const meta =
+                  mode === 'image'
+                    ? 'Nano Banana 2.1 · 1:1 · 2K · 1 张'
+                    : 'seedance-2.5-m6 · 9:16 · 720p · 15 秒';
+                const id = Date.now();
+                setMsgs((m) => [
+                  ...m,
+                  { me: true, text: q },
+                  { me: false, text: '', gen: { meta, state: 'wait', kind } },
+                ]);
+                setNodes((n) => [
+                  ...n,
+                  {
+                    id,
+                    kind,
+                    x: 560 + n.length * 30,
+                    y: 140 + n.length * 30,
+                    text: q,
+                    gen: 'wait',
+                  },
+                ]);
+                setSel(id);
+                window.setTimeout(() => {
+                  setMsgs((m) =>
+                    m.map((x) =>
+                      x.gen?.state === 'wait' ? { ...x, gen: { ...x.gen, state: 'done' } } : x,
+                    ),
+                  );
+                  setNodes((n) => n.map((x) => (x.id === id ? { ...x, gen: 'done' } : x)));
+                }, 4000);
+              }
               setDraft('');
             }}
           >
             <textarea
-              placeholder="和创作助手说说想法，开始创作…"
+              placeholder={
+                mode === 'chat'
+                  ? '和创作助手说说想法，开始创作…'
+                  : mode === 'image'
+                    ? '描述想出的图片…'
+                    : '描述想出的视频…'
+              }
               aria-label="对话输入"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               rows={4}
             />
             <div className="cv-chat-row">
-              <select aria-label="对话方式" defaultValue="助手">
-                <option>助手</option>
-                <option>只聊天</option>
+              <select
+                aria-label="这次要做什么"
+                value={mode}
+                onChange={(e) => setMode(e.target.value as Mode)}
+              >
+                {(Object.keys(MODES) as Mode[]).map((k) => (
+                  <option key={k} value={k}>
+                    {MODES[k]}
+                  </option>
+                ))}
               </select>
-              <select aria-label="文字模型" defaultValue="gemini-4-hydrogen">
-                <option>gemini-4-hydrogen</option>
+              <select aria-label="模型" key={mode}>
+                <option>
+                  {mode === 'chat'
+                    ? 'gemini-4-hydrogen'
+                    : mode === 'image'
+                      ? 'Nano Banana 2.1'
+                      : 'seedance-2.5-m6'}
+                </option>
               </select>
+              {PRICE[mode] && <span className="cv-price">{PRICE[mode]}</span>}
               <button type="submit" className="cv-send" aria-label="发送" disabled={!draft.trim()}>
                 <ArrowUp size={16} aria-hidden="true" />
               </button>
