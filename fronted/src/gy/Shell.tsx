@@ -67,8 +67,9 @@ export const SECTIONS: Section[] = [
   {
     key: 'assets',
     label: '资产库',
-    home: '/library',
+    home: '/asset-library',
     paths: [
+      '/asset-library',
       '/library',
       '/gallery',
       '/queue',
@@ -158,6 +159,8 @@ export default function Shell({
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const section = sectionOf(pathname);
+  /** 这些页面自带左侧分类，不显示框架左栏 */
+  const bare = pathname.startsWith('/asset-library');
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
@@ -168,7 +171,7 @@ export default function Shell({
     }
   };
   return (
-    <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}`}>
+    <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}>
       <header className="gy-top gy-new">
         <Link to="/home" className="gy-wordmark" aria-label="光影云首页">
           <span className="gy-mark" aria-hidden="true" />
@@ -229,59 +232,61 @@ export default function Shell({
         </div>
       </header>
       <div className="gy-body">
-        <aside className="gy-side gy-new" aria-label={`${section.label}导航`}>
-          <div className="gy-side-toggle">
-            <button
-              type="button"
-              aria-label={collapsed ? '展开左栏' : '收起左栏'}
-              aria-expanded={!collapsed}
-              onClick={toggle}
-            >
-              <PanelLeft size={16} />
-            </button>
-          </div>
-          {section.key === 'home' ? (
-            <HomeSidebar />
-          ) : section.key === 'proj' ? (
-            <ProjectSidebar />
-          ) : section.key === 'goods' ? (
-            <ProductSidebar />
-          ) : section.key === 'refs' ? (
-            <ReferenceSidebar />
-          ) : section.key === 'assets' ? (
-            <LibrarySidebar />
-          ) : section.key === 'team' ? (
-            <TeamSidebar />
-          ) : (
-            <>
-              <nav className="gy-snav" aria-label={`${section.label}子页面`}>
-                {section.groups?.map(([group, items]) => (
-                  <div key={group} style={{ display: 'contents' }}>
-                    <div className="g">{group}</div>
-                    {items.map((it) => {
-                      const active = [it.to, ...(it.also ?? [])].some((p) => within(pathname, p));
-                      return (
-                        <Link
-                          key={it.to}
-                          to={it.to}
-                          title={it.label}
-                          aria-current={active ? 'page' : undefined}
-                        >
-                          <it.icon size={16} aria-hidden="true" />
-                          <span className="lbl">{it.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ))}
-              </nav>
-              <div className="gy-side-foot">
-                <b>{client.name}</b>
-                {client.category}
-              </div>
-            </>
-          )}
-        </aside>
+        {!bare && (
+          <aside className="gy-side gy-new" aria-label={`${section.label}导航`}>
+            <div className="gy-side-toggle">
+              <button
+                type="button"
+                aria-label={collapsed ? '展开左栏' : '收起左栏'}
+                aria-expanded={!collapsed}
+                onClick={toggle}
+              >
+                <PanelLeft size={16} />
+              </button>
+            </div>
+            {section.key === 'home' ? (
+              <HomeSidebar />
+            ) : section.key === 'proj' ? (
+              <ProjectSidebar />
+            ) : section.key === 'goods' ? (
+              <ProductSidebar />
+            ) : section.key === 'refs' ? (
+              <ReferenceSidebar />
+            ) : section.key === 'assets' ? (
+              <LibrarySidebar />
+            ) : section.key === 'team' ? (
+              <TeamSidebar />
+            ) : (
+              <>
+                <nav className="gy-snav" aria-label={`${section.label}子页面`}>
+                  {section.groups?.map(([group, items]) => (
+                    <div key={group} style={{ display: 'contents' }}>
+                      <div className="g">{group}</div>
+                      {items.map((it) => {
+                        const active = [it.to, ...(it.also ?? [])].some((p) => within(pathname, p));
+                        return (
+                          <Link
+                            key={it.to}
+                            to={it.to}
+                            title={it.label}
+                            aria-current={active ? 'page' : undefined}
+                          >
+                            <it.icon size={16} aria-hidden="true" />
+                            <span className="lbl">{it.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </nav>
+                <div className="gy-side-foot">
+                  <b>{client.name}</b>
+                  {client.category}
+                </div>
+              </>
+            )}
+          </aside>
+        )}
         <main className={`gy-main${section.key === 'home' ? ' gy-main-home' : ''}`} key={client.id}>
           {children}
         </main>

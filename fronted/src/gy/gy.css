@@ -1030,6 +1030,12 @@
 .gy-app.gy-collapsed .gy-body {
   grid-template-columns: 52px minmax(0, 1fr);
 }
+.gy-app.gy-bare .gy-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.gy-app.gy-bare .gy-main {
+  padding: 24px 28px 40px;
+}
 .gy-side {
   position: sticky;
   top: 60px;
