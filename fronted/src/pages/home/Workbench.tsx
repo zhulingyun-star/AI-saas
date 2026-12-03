@@ -2,7 +2,7 @@ import '../assetlib/assetlib.css';
 import './home.css';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AtSign, Check, ChevronLeft, Copy, Plus, Sparkles, Upload, X } from 'lucide-react';
+import { AtSign, Check, Heart, ChevronLeft, Copy, Plus, Sparkles, Upload, X } from 'lucide-react';
 import { REF_GROUPS, ROUNDS, SUBTASKS } from './data';
 
 const RES = ['480p', '720p', '1080p'];
@@ -269,6 +269,73 @@ export default function Workbench() {
               从素材库挑
             </button>
           </div>
+          {ROUNDS.filter((r) => r.state !== '出片中')
+            .slice(0, 3)
+            .map((r) => (
+              <section
+                key={r.n}
+                id={`round-${r.n}`}
+                className="wb-card wb-result"
+                aria-label={`第 ${r.n} 次出片`}
+              >
+                <div className="wb-card-h">
+                  <h3>
+                    第 {r.n} 次出片
+                    <span className={`al-status ${r.state === '部分完成' ? 'wait' : 'ok'}`}>
+                      <i aria-hidden="true" />
+                      {r.state === '部分完成' ? '部分完成' : '已结束'} · 已出 {r.imgs.length}/
+                      {r.imgs.length + (r.state === '部分完成' ? 1 : 0)}
+                    </span>
+                  </h3>
+                  <div className="kb-inline">
+                    <button
+                      type="button"
+                      className="al-btn ghost sq"
+                      onClick={() => setPrompt(PROMPT)}
+                    >
+                      填回出片词
+                    </button>
+                    <button type="button" className="al-btn ghost sq">
+                      全选
+                    </button>
+                  </div>
+                </div>
+                <div className="wb-used">
+                  {r.imgs.slice(0, 3).map((s, i) => (
+                    <img key={s + i} src={s} alt="" />
+                  ))}
+                  <span className="al-tag">seedance-2.5-m6</span>
+                  <small>创建于 {r.time} · 林晓</small>
+                </div>
+                <div className="wb-outs">
+                  {r.imgs.map((s, i) => (
+                    <article key={s + i} className="wb-out">
+                      <div className="wb-out-img">
+                        <img src={s} alt="" />
+                        <span className="wb-play" aria-hidden="true">
+                          0:15
+                        </span>
+                        <label className="al-card-check">
+                          <input type="checkbox" aria-label={`选择第 ${i + 1} 条`} />
+                        </label>
+                      </div>
+                      <div className="wb-out-b">
+                        <b>1202-轻羽羽绒服-净版-{i + 1}</b>
+                        <button type="button" className="ws-heart" aria-label="标为满意">
+                          <Heart size={13} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <small className="wb-out-m">
+                        第 {i + 1} 条 · {r.time.split(' ')[0]}
+                        <button type="button" className="al-link">
+                          补全命名
+                        </button>
+                      </small>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            ))}
           <div className="wb-next">
             <button type="button" className="al-btn">
               下一个子任务
@@ -279,7 +346,16 @@ export default function Workbench() {
         <aside className="wb-rounds" aria-label="出片轮次">
           <h3>出片轮次</h3>
           {ROUNDS.map((r) => (
-            <button key={r.n} type="button" className="wb-round">
+            <button
+              key={r.n}
+              type="button"
+              className="wb-round"
+              onClick={() =>
+                document
+                  .getElementById(`round-${r.n}`)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+              }
+            >
               <b>第 {r.n} 次出片</b>
               <span className="wb-round-imgs">
                 {r.imgs.map((s, i) => (

@@ -87,18 +87,6 @@ export default function Home() {
             <AtSign size={11} aria-hidden="true" />
             引用
           </button>
-          {skill && (
-            <span className="gy-composer-chip on">
-              {skill.title}
-              <button
-                type="button"
-                aria-label={`取消做法 ${skill.title}`}
-                onClick={() => setSkill(null)}
-              >
-                <X size={11} aria-hidden="true" />
-              </button>
-            </span>
-          )}
         </div>
         <div className="gy-composer-bar">
           <label className="gy-composer-select">
@@ -122,7 +110,24 @@ export default function Home() {
           <Link to="/products" className="gy-composer-select gy-composer-link">
             选商品
           </Link>
-          <SkillPicker onPick={setSkill} />
+          <SkillPicker
+            onPick={(k) => {
+              setSkill(k);
+              if (!text.trim()) setText(k.desc);
+            }}
+          />
+          {skill && (
+            <span className="gy-composer-chip on in-bar">
+              {skill.title}
+              <button
+                type="button"
+                aria-label={`取消做法 ${skill.title}`}
+                onClick={() => setSkill(null)}
+              >
+                <X size={11} aria-hidden="true" />
+              </button>
+            </span>
+          )}
           <button type="submit" className="gy-composer-send" aria-label="开始创作">
             <ArrowUp size={16} aria-hidden="true" />
           </button>
