@@ -26,6 +26,7 @@ import ReferenceDetail from './pages/references/ReferenceDetail';
 import ProjectList from './pages/projects/ProjectList';
 import Home from './pages/home/Home';
 import AssetLibrary from './pages/assetlib/AssetLibrary';
+import Launch from './pages/launch/Launch';
 import ProjectNew from './pages/projects/ProjectNew';
 import ProjectDetail from './pages/projects/ProjectDetail';
 import VideoList from './pages/library/VideoList';
@@ -178,6 +179,8 @@ export default function App() {
         <Routes>
           <Route path="/home" element={<Home />} />
           <Route path="/asset-library" element={<AssetLibrary />} />
+          <Route path="/launch" element={<Navigate to="/launch/dashboard" replace />} />
+          <Route path="/launch/*" element={<Launch />} />
           <Route path="/" element={<ProjectList />} />
           <Route path="/p/new" element={<ProjectNew />} />
           <Route path="/p/:id" element={<ProjectDetail />} />
