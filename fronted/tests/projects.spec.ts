@@ -620,7 +620,7 @@ test('新建项目：复刻默认选中；商品已核对时事实只显示一�
   expect(state.created[0].facts).toContain('灰白拼色低帮系带');
 });
 
-test('新建项目：四种方式（专业灰显、故事可选，没有框架模式）；简易进新版详情；未核对的商品要填事实并勾选', async ({
+test('新建项目：四种方式（专业灰显、短剧可选，没有框架模式）；简易进新版详情；未核对的商品要填事实并勾选', async ({
   page,
 }) => {
   const state = await mockProjects(page);
@@ -630,7 +630,7 @@ test('新建项目：四种方式（专业灰显、故事可选，没有框架�
   await expect(modes.nth(0)).toContainText('复刻');
   await expect(modes.nth(1)).toContainText('简易');
   await expect(page.getByRole('radio', { name: /专业/ })).toBeDisabled();
-  await expect(page.getByRole('radio', { name: /故事/ })).toBeEnabled();
+  await expect(page.getByRole('radio', { name: /短剧/ })).toBeEnabled();
   await expect(page.getByRole('radio', { name: /框架模式/ })).toHaveCount(0);
   await page.getByRole('radio', { name: /简易/ }).click();
   await expect(page.getByRole('button', { name: /选一条参考视频/ })).toHaveCount(0);
@@ -739,7 +739,7 @@ test('视频二创四步：方向选人群、分镜编辑保存、广告用语�
   await sum
     .locator('.gy-adrow')
     .filter({ hasText: '镜头 2' })
-    .getByRole('button', { name: '没问题，忽略' })
+    .getByRole('button', { name: '无需修改，忽略' })
     .click();
   await expect(sum).toContainText('台词里有 1 处可能违规的说法');
   expect(state.ignores[0]).toMatch(/^s2:0\|最\|/);
@@ -784,7 +784,7 @@ test('多版本：单独审片（差必填原因）、改这一版再出、AI �
     .getByRole('button', { name: '差' })
     .click();
   await expect(v1.getByRole('button', { name: '保存原因' })).toBeDisabled();
-  await v1.getByLabel('第 1 版差在哪').fill('鞋面颜色偏黄');
+  await v1.getByLabel('第 1 版问题说明').fill('鞋面颜色偏黄');
   await v1.getByRole('button', { name: '保存原因' }).click();
   await expect
     .poll(() => state.verdicts.at(-1))
@@ -810,7 +810,7 @@ test('多版本：单独审片（差必填原因）、改这一版再出、AI �
   // 接力：换价格说法没价格时不可用
   await expect(cards.first().getByRole('button', { name: '换价格说法' })).toBeDisabled();
   await cards.first().getByRole('button', { name: '换开头' }).click();
-  await expect(cards.first().getByLabel('一句话说要怎么改')).toHaveValue(
+  await expect(cards.first().getByLabel('修改要求')).toHaveValue(
     /开头从「痛点型」换成「对比型」/,
   );
   await expect(cards.first()).toContainText('接力 · 换开头 · 基于「第 2 版」');
@@ -875,7 +875,7 @@ test('从商品分析返回后保留项目草稿，方向键跳过专业', async
   await expect(mode('简易')).toBeFocused();
   await expect(mode('简易')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('ArrowRight');
-  await expect(mode('故事')).toBeFocused();
+  await expect(mode('短剧')).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await page.getByLabel('项目名称').fill('临时项目名');
   await page.getByRole('link', { name: '查看商品分析' }).click();

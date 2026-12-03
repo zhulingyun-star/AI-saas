@@ -171,12 +171,12 @@ test.describe('投流数据回流（本机开发后端）', () => {
     const bar = page.getByRole('toolbar', { name: '这一步的操作' });
     await expect(bar).toContainText('4 行 · 能导入 2 行');
     await expect(bar).toContainText('1 行有问题');
-    await expect(bar).toContainText('1 行没对上');
+    await expect(bar).toContainText('1 行未匹配');
     await expect(page.getByLabel('「千川素材 ID」用表格里的哪一列')).toHaveValue('0');
     await expect(page.getByLabel('「消耗（元）」用表格里的哪一列')).toHaveValue('3');
-    await expect(page.getByRole('row', { name: '第 2 行' })).toContainText('按命名对上');
-    await expect(page.getByRole('row', { name: '第 3 行' })).toContainText('按命名对上（带后缀）');
-    await expect(page.getByRole('row', { name: '第 4 行' })).toContainText('没对上');
+    await expect(page.getByRole('row', { name: '第 2 行' })).toContainText('按命名匹配');
+    await expect(page.getByRole('row', { name: '第 3 行' })).toContainText('按命名匹配（带后缀）');
+    await expect(page.getByRole('row', { name: '第 4 行' })).toContainText('未匹配');
     await expect(page.getByRole('row', { name: '第 5 行' })).toContainText(
       '「消耗（元）」不是数字',
     );
@@ -184,7 +184,7 @@ test.describe('投流数据回流（本机开发后端）', () => {
     const confirm = bar.getByRole('button', { name: /导入能导入的/ });
     await expect(confirm).toBeDisabled();
     await shot(page, '05-import-preview.png');
-    // 没对上的手动关联到一条成片
+    // 未匹配的手动关联到一条成片
     await page.getByLabel('搜成片').fill(other.code);
     await page.getByLabel('第 4 行是哪条成片').selectOption(other.id);
     await expect(page.getByRole('row', { name: '第 4 行' })).toContainText('手动指认');

@@ -130,6 +130,12 @@ public class ReferenceStoryboardService {
         if(slow)args.addAll(List.of("-vf","setpts=3*PTS,scale=720:720:force_original_aspect_ratio=decrease","-an"));else args.addAll(List.of("-vf","scale=720:720:force_original_aspect_ratio=decrease","-c:a","aac","-b:a","64k"));
         args.addAll(List.of("-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p","-movflags","+faststart",out.toString()));command(args,90);return out;
     }
+    /** 服务商给的失败原因，截短后带进错误信息里，方便排查 400 这类问题 */
+    static String reason(String body){
+        if(body==null)return "";String t=body.replaceAll("\s+"," ").trim();
+        java.util.regex.Matcher x=Pattern.compile("\"message\"\s*:\s*\"(.*?)\"").matcher(t);if(x.find())t=x.group(1);
+        if(t.isEmpty())return "";return "（"+(t.length()>160?t.substring(0,160)+"…":t)+"）";
+    }
     JsonNode call(Path file,String mime,String prompt,List<Map<String,Object>> calls,String phase) throws Exception{
         if(Files.size(file)>20*1024*1024)throw new IllegalStateException("读片文件超过20MB，请压缩视频");
         Map<String,Object> body=Map.of("contents",List.of(Map.of("role","user","parts",List.of(Map.of("text",prompt),Map.of("inlineData",Map.of("mimeType",mime,"data",Base64.getEncoder().encodeToString(Files.readAllBytes(file))))))),"generationConfig",Map.of("temperature",0,"maxOutputTokens",6500));
@@ -142,11 +148,11 @@ public class ReferenceStoryboardService {
                 request=SilvaMuxChat.request(s.json,url,key,model,List.of(Map.of("type","text","text",prompt),Map.of("type","video_url","video_url",Map.of("url","data:"+mime+";base64,"+Base64.getEncoder().encodeToString(Files.readAllBytes(file))))),false);
                 var response=http.send(request,HttpResponse.BodyHandlers.ofString());
                 record.put("http",response.statusCode());
-                if(response.statusCode()!=200) throw new IllegalStateException("模型返回HTTP "+response.statusCode()+"；未自动重试");
+                if(response.statusCode()!=200) throw new IllegalStateException("模型返回HTTP "+response.statusCode()+reason(response.body())+"；未自动重试");
                 JsonNode root=s.json.readTree(response.body());record.put("usage",s.json.convertValue(root.path("usage"),Object.class));
                 return s.json.readTree(SilvaMuxChat.jsonText(SilvaMuxChat.text(root)));
             }
-            HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());record.put("http",response.statusCode());if(response.statusCode()!=200)throw new IllegalStateException("模型返回HTTP "+response.statusCode()+"，未自动重试，旧结果保留");
+            HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());record.put("http",response.statusCode());if(response.statusCode()!=200)throw new IllegalStateException("模型返回HTTP "+response.statusCode()+reason(response.body())+"，未自动重试，旧结果保留");
             JsonNode root=s.json.readTree(response.body());record.put("usage",s.json.convertValue(root.path("usageMetadata"),Object.class));
             JsonNode candidate=root.path("candidates").path(0);if(!candidate.path("finishReason").asText().equals("STOP"))throw new IllegalStateException("模型输出未完整结束，未自动重试");
             StringBuilder text=new StringBuilder();for(JsonNode part:candidate.path("content").path("parts"))if(!part.path("thought").asBoolean())text.append(part.path("text").asText());
@@ -179,7 +185,10 @@ public class ReferenceStoryboardService {
                     "台词优先读对白字幕；营销花字、包装字、品牌字不能当台词。没有对白字幕且有语音的区间写audio_gaps，先不猜台词。"+
                     "返回JSON：{\"shots\":[{\"id\":\"shot-1\",\"action\":\"主体构图和起止动作\",\"camera\":\"机位/运镜\",\"transition\":\"进入衔接\",\"effects\":\"特效/速度\",\"text\":\"仅后期花字，无则空字符串\",\"review\":\"疑点/切点证据\"}],\"dialogue\":[{\"start\":0,\"end\":1,\"text\":\"字幕原文\"}],\"audio_gaps\":[{\"start\":0,\"end\":1}],\"summary\":\"全片结构节奏\",\"music\":\"音乐音效\"}。不要输出长文，片长="+d+"。候选表="+s.write(bounds.stream().map(x->Map.of("id",x.id(),"start",x.start(),"end",x.end())).toList());
                 progress(task,"读取整片画面与字幕（"+bounds.size()+"个候选镜头）",calls);
-                JsonNode n=call(upload,"video/mp4",prompt,calls,"整片原速＋切点表");List<Shot> shots=new ArrayList<>();
+                JsonNode n=call(upload,"video/mp4",prompt,calls,"整片原速＋切点表");
+                // 有的服务商会把视频丢掉只把文字给模型，模型就每一镜都答「无法确认」。这种不算拆解成功，直接报出来让人重拆
+                if(n.path("shots").isArray()&&!n.path("shots").isEmpty()){boolean blind=true;for(JsonNode x:n.path("shots"))if(!field(x,"action").contains("无法确认")){blind=false;break;}if(blind)throw new IllegalStateException("模型没有读到视频内容（服务商可能没有转交视频）；请再拆一次");}
+List<Shot> shots=new ArrayList<>();
                 if(!n.path("shots").isArray()||n.path("shots").size()!=bounds.size())throw new IllegalStateException("模型遗漏镜头，旧结果保留；请重试或人工编辑");
                 Set<String> ids=new HashSet<>();for(JsonNode x:n.path("shots"))if(!ids.add(x.path("id").asText()))throw new IllegalStateException("模型镜头编号重复");
                 for(Shot b:bounds){JsonNode x=null;for(JsonNode v:n.path("shots"))if(v.path("id").asText().equals(b.id()))x=v;if(x==null)throw new IllegalStateException("模型镜头编号不匹配");shots.add(new Shot(b.id(),b.start(),b.end(),field(x,"action"),field(x,"camera"),field(x,"transition"),field(x,"effects"),field(x,"text"),"候选边界待核对；"+field(x,"review"),null));}
@@ -188,8 +197,13 @@ public class ReferenceStoryboardService {
                     progress(task,"读取无字幕区间的语音",calls);
                     Path audio=extractAudio(source,dir);
                     List<double[]> gaps=new ArrayList<>();for(JsonNode gap:n.path("audio_gaps")){double a=gap.path("start").asDouble(-1),b=gap.path("end").asDouble(-1);if(a<0||b<=a||b>d+.05)throw new IllegalStateException("模型音频补读区间无效");gaps.add(new double[]{a,Math.min(d,b)});}
-                    JsonNode heard=call(audio,"audio/wav","只听音频，为这些无字幕语音区间转录台词："+n.path("audio_gaps")+"。其他区间不要输出；听不清说明，不补写。返回JSON：{\"dialogue\":[{\"start\":0,\"end\":1,\"text\":\"听到的原文\"}]}",calls,"无字幕区间音频补词");
-                    for(JsonNode l:heard.path("dialogue")){double a=l.path("start").asDouble(),b=Math.min(d,l.path("end").asDouble());if(gaps.stream().noneMatch(g->a>=g[0]-.05&&b<=g[1]+.05)||lines.stream().anyMatch(z->Math.min(z.end(),b)-Math.max(z.start(),a)>.01))continue;lines.add(new Line("line-"+Store.id(),a,b,field(l,"text"),"audio"));}
+                    // 音频补词只是补充：模型或服务商不支持音频时跳过，保留已经读出来的画面拆解，不让整次拆解失败
+                    try{
+                        JsonNode heard=call(audio,"audio/wav","只听音频，为这些无字幕语音区间转录台词："+n.path("audio_gaps")+"。其他区间不要输出；听不清说明，不补写。返回JSON：{\"dialogue\":[{\"start\":0,\"end\":1,\"text\":\"听到的原文\"}]}",calls,"无字幕区间音频补词");
+                        for(JsonNode l:heard.path("dialogue")){double a=l.path("start").asDouble(),b=Math.min(d,l.path("end").asDouble());if(gaps.stream().noneMatch(g->a>=g[0]-.05&&b<=g[1]+.05)||lines.stream().anyMatch(z->Math.min(z.end(),b)-Math.max(z.start(),a)>.01))continue;lines.add(new Line("line-"+Store.id(),a,b,field(l,"text"),"audio"));}
+                    }catch(Exception audioError){
+                        n=((com.fasterxml.jackson.databind.node.ObjectNode)n).put("summary",field(n,"summary")+"；无字幕语音未自动转录，台词待人工核对");
+                    }
                 }
                 if(SilvaMuxChat.supports(model)&&!n.path("audio_gaps").isEmpty()) n=((com.fasterxml.jackson.databind.node.ObjectNode)n).put("summary",field(n,"summary")+"；无字幕语音未自动转录，台词待人工核对");
                 lines.sort(Comparator.comparingDouble(Line::start));result=new Report(d,shots,lines,field(n,"summary"),field(n,"music"),new ArrayList<>());validate(result);

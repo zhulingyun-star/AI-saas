@@ -24,7 +24,8 @@ async function login(page: Page, username = ADMIN, password = ADMIN_PW) {
   await expect(page.getByRole('heading', { name: '全部项目', exact: true })).toBeVisible();
 }
 async function logout(page: Page) {
-  await page.getByRole('button', { name: '退出登录' }).click();
+  await page.getByRole('button', { name: /^账号菜单/ }).click();
+  await page.getByRole('menuitem', { name: '退出登录' }).click();
   await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible();
 }
 async function api(page: Page, method: string, url: string, data?: unknown, ok = true) {
@@ -148,7 +149,7 @@ test.describe('团队管理（本机开发后端）', () => {
     await page.getByLabel('姓名').fill(name);
     await page.getByLabel('登录账号').fill(username);
     await page.getByLabel('初始密码（至少 12 位）').fill(pw);
-    await page.getByLabel('再输一次初始密码').fill(pw);
+    await page.getByLabel('确认初始密码').fill(pw);
     await page.getByRole('radio', { name: /^内容制作/ }).click();
     await page.getByLabel('添加负责的客户').selectOption(allClients[0].id);
     await expect(page.locator('.gy-tm-cpick')).toContainText(allClients[0].name);
@@ -201,7 +202,11 @@ test.describe('团队管理（本机开发后端）', () => {
     // 成员登录：只看到分给他的两个客户，右上角是姓名 · 角色；团队页只能看
     await logout(page);
     await login(page, username, pw);
-    await expect(page.locator('.gy-username')).toHaveText(`${name} · 投手`);
+    // 姓名和角色在头像菜单里
+    await page.getByRole('button', { name: /^账号菜单/ }).click();
+    await expect(page.locator('.gy-user-h')).toContainText(name);
+    await expect(page.locator('.gy-user-h')).toContainText('投手');
+    await page.keyboard.press('Escape');
     const options = await page.getByLabel('切换客户').locator('option').allTextContents();
     expect(options.sort()).toEqual([allClients[0].name, allClients[1].name].sort());
     await expect(page.getByRole('button', { name: '新建客户' })).toHaveCount(0);
@@ -277,7 +282,7 @@ test.describe('团队管理（本机开发后端）', () => {
       }),
     );
     await page.goto('/team/workload');
-    await expect(page.getByText('你能进的客户里还没有项目')).toBeVisible();
+    await expect(page.getByText('可访问的客户下暂无项目')).toBeVisible();
     await shot(page, '08-workload-empty-mock.png');
     await page.unroute('**/api/team/workload');
     await page.setViewportSize({ width: 390, height: 900 });

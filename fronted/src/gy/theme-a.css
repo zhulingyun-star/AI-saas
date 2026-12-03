@@ -59,7 +59,22 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9);
 }
 
-/* 自己的下拉菜单（代替浏览器原生下拉框） */
+/* 自己的下拉菜单（代替浏览器原生下拉框）。真的 <select> 收成一个看不见的点，留给表单、读屏和键盘用 */
+.gy select.gy-dd-native,
+select.gy-dd-native {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  pointer-events: none;
+  appearance: none;
+}
 .gy button.gy-dd,
 .gy-legacy button.gy-dd {
   display: inline-flex;
@@ -89,8 +104,8 @@
   background: #fff;
   color: var(--gy-text);
 }
-.gy button.gy-dd[aria-expanded='true'],
-.gy button.gy-dd:focus-visible {
+.gy button.gy-dd[data-open],
+.gy .gy-dd-native:focus-visible + button.gy-dd {
   border-color: rgba(194, 65, 12, 0.5);
   box-shadow: var(--gy-focus);
   outline: none;
@@ -110,7 +125,7 @@
   color: var(--gy-meta);
   transition: transform 0.15s;
 }
-.gy-dd[aria-expanded='true'] .gy-dd-c {
+.gy-dd[data-open] .gy-dd-c {
   transform: rotate(180deg);
 }
 .gy-dd-pop {
@@ -164,7 +179,7 @@
   color: var(--gy-action);
   flex: none;
 }
-.gy-dd-o[aria-disabled='true'] {
+.gy-dd-o.off {
   color: var(--gy-placeholder);
   cursor: not-allowed;
 }
@@ -243,4 +258,9 @@
 
 .gy {
   --gy-top-h: 60px;
+}
+
+/* 表格外框做定位基准：里面给读屏用的隐藏文字不会跑到滚动区外面，把整页撑宽 1 像素 */
+.gy-table-wrap {
+  position: relative;
 }

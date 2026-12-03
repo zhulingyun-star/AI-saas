@@ -1,5 +1,5 @@
 /* 登录页（布局参考 Wellflow 登录页；颜色用光影云 token） */
-.lg {
+.gy.lg {
   position: relative;
   min-height: 100vh;
   overflow: hidden;
@@ -7,7 +7,7 @@
   flex-direction: column;
   font-size: 13px;
 }
-.lg::before {
+.gy.lg::before {
   content: '';
   position: absolute;
   inset: 0 0 auto 0;

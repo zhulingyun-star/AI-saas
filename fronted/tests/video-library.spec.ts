@@ -3,7 +3,7 @@ import path from 'node:path';
 
 /**
  * 资产库和投放数据。
- * 第一组用 page.route 拦截的假接口（数字都是测试里编的，只用来测页面逻辑）：筛选、分组、空状态、哪种赢了、该换新了。
+ * 第一组用 page.route 拦截的假接口（数字都是测试里编的，只用来测页面逻辑）：筛选、分组、空状态、效果对比、素材衰退。
  * 第二组跑在本机开发后端上（127.0.0.1:18090 的 H2，不是 8088 那套）：手填一条、改、删；CSV 导入（含错误行、手动指认、跳过）；
  * 从资产库接力跳回项目的出片步。测试写进去的投放记录备注都是「自动验收」，开始和结束都会删掉，不调用任何模型或视频接口。
  * 设了 IMPL4_SHOTS 时顺便把截图存到那个目录。
@@ -219,16 +219,16 @@ test.describe('资产库（拦截的假接口）', () => {
     await expect(page.locator('.gy-vcard')).toHaveCount(1);
     await expect(page.getByRole('navigation', { name: '分页' })).toHaveCount(0);
   });
-  test('列表：筛选、按分类分组、排序，没数据的显示「还没填投放数据」', async ({ page }) => {
+  test('列表：筛选、按分类分组、排序，没数据的显示「无投放数据」', async ({ page }) => {
     await mock(page, VIDEOS);
     await page.goto('/library');
     await expect(page.getByRole('heading', { name: '全部成片', exact: true })).toBeVisible();
     const cards = page.locator('.gy-vcard');
     await expect(cards).toHaveCount(6);
     await expect(page.getByRole('link', { name: /新百伦鞋子 · 视频二创 · 第 1 版/ })).toContainText(
-      '还没填投放数据',
+      '无投放数据',
     );
-    await expect(page.getByRole('link', { name: /方向 B · 第 1 版/ })).toContainText('该换新了');
+    await expect(page.getByRole('link', { name: /方向 B · 第 1 版/ })).toContainText('素材衰退');
     // 筛选：商品 + 开头类型
     await page.getByLabel('按商品筛选').selectOption('新百伦 992');
     await expect(cards).toHaveCount(5);
@@ -245,11 +245,11 @@ test.describe('资产库（拦截的假接口）', () => {
     // 排序：点击率高的在前，没填数据的在最后
     await page.getByRole('group', { name: '排序' }).getByRole('button', { name: '点击率' }).click();
     await expect(cards.first()).toContainText('3.2%');
-    await expect(cards.last()).toContainText('还没填投放数据');
-    await page.getByLabel('只看填了投放数据的').click();
-    await expect(page.getByLabel('只看填了投放数据的')).toBeChecked();
+    await expect(cards.last()).toContainText('无投放数据');
+    await page.getByLabel('只看有投放数据的').click();
+    await expect(page.getByLabel('只看有投放数据的')).toBeChecked();
     await expect(cards).toHaveCount(5);
-    await page.getByLabel('只看填了投放数据的').click();
+    await page.getByLabel('只看有投放数据的').click();
     await expect(cards).toHaveCount(6);
     // 左栏分类方式：按开头类型分组
     await page
@@ -289,21 +289,21 @@ test.describe('资产库（拦截的假接口）', () => {
     await expect(page).toHaveURL(/\/library\/v1$/);
   });
 
-  test('空状态：没有成片、哪种赢了和该换新了都不编数字', async ({ page }) => {
+  test('空状态：没有成片、效果对比和素材衰退都不编数字', async ({ page }) => {
     await mock(page, []);
     await page.goto('/library');
     await expect(page.getByText('还没有出好的成片')).toBeVisible();
     await expect(page.getByText('3 版暂无成片')).toBeVisible();
     await shot(page, '03-empty-list-mock.png');
     await page.goto('/library/win');
-    await expect(page.getByText('还没有成片填了投放数据，比不出来')).toBeVisible();
+    await expect(page.getByText('暂无投放数据，无法对比')).toBeVisible();
     await expect(page.getByRole('table')).toHaveCount(0);
     await shot(page, '04-win-empty-mock.png');
     await page.goto('/library/tired');
-    await expect(page.getByText('还没有成片填了投放数据，判断不了')).toBeVisible();
+    await expect(page.getByText('暂无投放数据，无法判断')).toBeVisible();
   });
 
-  test('哪种赢了：只用填了数据的成片分组比，条数少的标出来', async ({ page }) => {
+  test('效果对比：只用填了数据的成片分组比，条数少的标出来', async ({ page }) => {
     await mock(page, VIDEOS);
     await page.goto('/library/win');
     await expect(page.getByText('5 条有数据的成片（共 6 条）')).toBeVisible();
@@ -332,13 +332,13 @@ test.describe('资产库（拦截的假接口）', () => {
       .getByRole('group', { name: '比较维度' })
       .getByRole('button', { name: '开头类型' })
       .click();
-    await expect(page.getByRole('heading', { name: /该换新了/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /素材衰退/ })).toBeVisible();
     await shot(page, '05-win-mock.png');
     await page.getByRole('button', { name: /方向 B · 第 1 版/ }).click();
     await expect(page).toHaveURL(/\/library\/v3$/);
   });
 
-  test('该换新了：列出碰到信号的成片，详情里写清每个信号', async ({ page }) => {
+  test('素材衰退：列出碰到信号的成片，详情里写清每个信号', async ({ page }) => {
     await mock(page, VIDEOS);
     await page.goto('/library/tired');
     await expect(page.locator('.gy-vcard')).toHaveCount(1);
@@ -416,7 +416,7 @@ test.describe('资产库（本机开发后端）', () => {
     await page.goto(`/library/${v.id}`);
     await expect(page.getByRole('heading', { name: new RegExp(`第 ${v.no} 版`) })).toBeVisible();
     const card = page.locator('#perf');
-    if (!d.records.length) await expect(card).toContainText('还没填投放数据');
+    if (!d.records.length) await expect(card).toContainText('无投放数据');
     await shot(page, '08-detail-real.png');
     await card.getByRole('button', { name: /^填数据$|再填一条/ }).click();
     const form = page.getByRole('group', { name: '填一条投放数据' });
@@ -506,12 +506,12 @@ test.describe('资产库（本机开发后端）', () => {
     const bar = page.getByRole('toolbar', { name: '这一步的操作' });
     await expect(bar).toContainText('千川素材报表.csv · 7 行 · 能导入 2 行');
     await expect(bar).toContainText('4 行有问题');
-    await expect(bar).toContainText('1 行没对上');
+    await expect(bar).toContainText('1 行未匹配');
     await expect(page.getByLabel('「曝光」用表格里的哪一列')).toHaveValue('3');
     await expect(page.getByLabel('「支付 ROI」用表格里的哪一列')).toHaveValue('7');
     await expect(page.getByText(/没用上的列：点击率/)).toBeVisible();
-    await expect(page.getByRole('row', { name: '第 2 行' })).toContainText('按投放用名对上');
-    await expect(page.getByRole('row', { name: '第 3 行' })).toContainText('按视频编号对上');
+    await expect(page.getByRole('row', { name: '第 2 行' })).toContainText('按投放用名匹配');
+    await expect(page.getByRole('row', { name: '第 3 行' })).toContainText('按视频编号匹配');
     await expect(page.getByRole('row', { name: '第 5 行' })).toContainText('「曝光」不是数字');
     await expect(page.getByRole('row', { name: '第 6 行' })).toContainText(
       '和第 2 行是同一条成片，日期重叠',
@@ -553,7 +553,7 @@ test.describe('资产库（本机开发后端）', () => {
     await expect(card.locator('.gy-pftiles')).toContainText('10,000');
     await expect(card.locator('.gy-pftiles')).toContainText('2.10');
     await shot(page, '12-detail-imported-real.png');
-    // 哪种赢了（旧地址跳到投流看板里）：按真实数据分组，有一句话的结论
+    // 效果对比（旧地址跳到投流看板里）：按真实数据分组，有一句话的结论
     await page.goto('/library/win');
     await expect(page).toHaveURL(/\/library\/data\/win/);
     await expect(page.locator('.gy-winsay')).not.toBeEmpty();
@@ -574,7 +574,7 @@ test.describe('资产库（本机开发后端）', () => {
     await shot(page, '14-relay-card-real.png');
     await page.getByRole('button', { name: /^换开头/ }).click();
     await expect(page).toHaveURL(new RegExp(`/p/${v.projectId}\\?step=4`));
-    const ask = page.getByLabel('一句话说要怎么改');
+    const ask = page.getByLabel('修改要求');
     await expect(ask).toHaveValue(/开头从「.*」换成「.*」/);
     await expect(page.getByText(`接力 · 换开头 · 基于「第 ${v.no} 版」`)).toBeVisible();
     await expect(page).not.toHaveURL(/relay=/);

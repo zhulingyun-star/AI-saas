@@ -276,7 +276,7 @@ export default function PerfPanel({
       {formCard}
       {!rows.length && !form && (
         <div className="gy-pfempty">
-          <b>还没填投放数据</b>
+          <b>暂无投放数据</b>
           {v.hasOutput ? (
             <>
               <span className="gy-row">

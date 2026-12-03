@@ -15,6 +15,8 @@ import javax.crypto.spec.SecretKeySpec;
 
 @Service
 public class OssReferenceService {
+    /** HTTP 日期，日固定两位。Java 自带的 RFC_1123_DATE_TIME 在每月 1–9 号会写成一位（"3 Dec"），OSS 不认，返回 403。 */
+    static final DateTimeFormatter HTTP_DATE=DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'",Locale.US);
     private final String bucket,endpoint,id,secret;
     private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).followRedirects(HttpClient.Redirect.NEVER).build();
     public OssReferenceService(@Value("${app.oss.bucket:}") String bucket,@Value("${app.oss.endpoint:}") String endpoint,@Value("${app.oss.access-key-id:}") String id,@Value("${app.oss.access-key-secret:}") String secret){this.bucket=bucket.trim();this.endpoint=endpoint.trim().replaceAll("/+$","");this.id=id.trim();this.secret=secret.trim();}
@@ -28,7 +30,7 @@ public class OssReferenceService {
     public String publish(String client,byte[] bytes) throws Exception {
         if(!client.matches("[a-zA-Z0-9-]{1,60}")||bytes.length==0||bytes.length>3*1024*1024)throw Store.bad("商品参考图无效");
         String hash=HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));String object="ai-saas/video-reference/"+client+"/"+hash+".jpg",resource="/"+bucket+"/"+object;
-        String date=DateTimeFormatter.RFC_1123_DATE_TIME.format(ZonedDateTime.now(ZoneOffset.UTC));String canonical="PUT\n\nimage/jpeg\n"+date+"\nx-oss-object-acl:private\n"+resource;
+        String date=OssReferenceService.HTTP_DATE.format(ZonedDateTime.now(ZoneOffset.UTC));String canonical="PUT\n\nimage/jpeg\n"+date+"\nx-oss-object-acl:private\n"+resource;
         HttpRequest put=HttpRequest.newBuilder(URI.create(base()+"/"+object)).timeout(Duration.ofSeconds(45)).header("Date",date).header("Content-Type","image/jpeg").header("x-oss-object-acl","private").header("Authorization","OSS "+id+":"+signature(secret,canonical)).PUT(HttpRequest.BodyPublishers.ofByteArray(bytes)).build();
         int status=http.send(put,HttpResponse.BodyHandlers.discarding()).statusCode();if(status<200||status>=300)throw new IllegalStateException("OSS上传失败（HTTP "+status+"），请核对存储配置；未提交视频生成");
         long expiry=Instant.now().getEpochSecond()+86400;String sig=signature(secret,"GET\n\n\n"+expiry+"\n"+resource);

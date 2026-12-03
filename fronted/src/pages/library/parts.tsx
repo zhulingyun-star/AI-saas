@@ -94,7 +94,7 @@ export function VideoCard({
               {metric('roi', '投产比')}
             </span>
           ) : (
-            <span className="met none">还没填投放数据</span>
+            <span className="met none">无投放数据</span>
           )}
           {extra}
         </span>

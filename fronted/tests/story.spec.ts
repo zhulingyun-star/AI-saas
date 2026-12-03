@@ -459,7 +459,7 @@ test('故事模式主流程（拦截的桩）：对话写剧本、AI 改剧本�
   const { client, product } = await realProduct(page);
   // 新建页：故事卡点亮，专业还是即将开放
   await page.goto('/p/new');
-  const story = page.getByRole('radio', { name: /故事/ });
+  const story = page.getByRole('radio', { name: /短剧/ });
   await expect(story).toBeEnabled();
   await expect(story).not.toContainText('即将开放');
   await expect(page.getByRole('radio', { name: /专业/ })).toBeDisabled();
@@ -542,7 +542,7 @@ test('故事模式主流程（拦截的桩）：对话写剧本、AI 改剧本�
   await expect(page.locator('#sshot-3 .gy-sprompt')).toContainText('侧面跟拍短发');
   // 单镜重写
   await page.locator('#sshot-2').getByRole('button', { name: '重写这一镜' }).click();
-  await page.getByLabel('镜头 2 怎么改').fill('改成雨夜');
+  await page.getByLabel('镜头 2 修改要求').fill('改成雨夜');
   await page.locator('#sshot-2').getByRole('button', { name: '重写' }).click();
   await expect(page.locator('#sshot-2 .gy-sprompt')).toContainText('雨夜，路灯冷光下');
   expect(fake.s.calls).toContain('POST /story/board/shots/k2/rewrite');
@@ -597,7 +597,7 @@ test('故事模式本地模式（真后端，AI_MODE=local）：对话框禁用�
     'step',
   );
   // 没有文字模型：明确写出来，输入框和发送都禁用，没有任何 AI 回复
-  await expect(page.getByText('还没配置文字模型，暂时不能对话')).toBeVisible();
+  await expect(page.getByText('未配置文字模型，暂不可对话')).toBeVisible();
   await expect(page.getByLabel('对 AI 说')).toBeDisabled();
   await expect(page.getByRole('button', { name: '发送' })).toBeDisabled();
   await expect(page.locator('.gy-msg')).toHaveCount(0);
@@ -653,7 +653,7 @@ test('故事模式本地模式（真后端，AI_MODE=local）：对话框禁用�
   // 资产库筛选认得「故事」（这一版没有成片，所以只检查项目列表的创作方式）
   await page.goto('/');
   await expect(
-    page.locator('td[data-label="创作方式"]', { hasText: '故事' }).first(),
+    page.locator('td[data-label="创作方式"]', { hasText: '短剧' }).first(),
   ).toBeVisible();
 });
 
@@ -1087,7 +1087,7 @@ test('故事改编（拦截的桩）：选参考视频、讨论两回合（点�
   const ref = await ensureReference(page, client);
   // 新建页：故事下面可以选参考视频
   await page.goto('/p/new');
-  await page.getByRole('radio', { name: /故事/ }).click();
+  await page.getByRole('radio', { name: /短剧/ }).click();
   const refCard = page.locator('.gy-pjs').filter({ hasText: '照爆款的剧情和节奏改编' });
   await expect(refCard).toBeVisible();
   await refCard.getByRole('button', { name: '加参考' }).click();
@@ -1113,7 +1113,7 @@ test('故事改编（拦截的桩）：选参考视频、讨论两回合（点�
   const fake = fakeAdapt(client, PID, item.product, ref);
   await page.route(`**/api/clients/${client}/projects/${PID}/**`, fake.handle);
   await page.goto(`/p/${PID}`);
-  const setupBar = page.getByLabel('这条怎么拍');
+  const setupBar = page.getByLabel('拍摄设置');
   await expect(setupBar.locator('.gy-sref')).toContainText(ref.name);
   // 换参考：去掉再加回来
   await setupBar.getByRole('button', { name: `不参考「${ref.name}」` }).click();
@@ -1266,7 +1266,7 @@ test('故事改编（真后端，AI_MODE=local）：活动、每镜文案和参�
   }));
   await api(page, 'PUT', `${base}/story/board`, { revision: 1, shots, confirmed: false });
   await page.goto(`/p/${id}?step=2`);
-  const setupBar = page.getByLabel('这条怎么拍');
+  const setupBar = page.getByLabel('拍摄设置');
   await expect(setupBar.locator('.gy-sref')).toContainText(ref.name);
   await expect(setupBar.getByLabel('风格')).toHaveValue('泰式广告');
   await setupBar.getByLabel('这次的活动').fill('直降 6 折；拍一到手 6 袋');

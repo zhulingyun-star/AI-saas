@@ -144,7 +144,7 @@ export default function VideoList() {
             checked={!!get('perf')}
             onChange={(e) => set('perf', e.target.checked ? '1' : '')}
           />
-          只看填了投放数据的
+          只看有投放数据的
         </label>
         <SearchBox
           label="搜索成片"

@@ -316,7 +316,7 @@ test('upload shows 拆解中, then the finished storyboard opens in detail', asy
   await page.goto('/references');
   await page.getByRole('button', { name: '上传参考视频' }).first().click();
   const dialog = page.getByRole('dialog', { name: '上传参考视频' });
-  await expect(dialog).toContainText('只学结构和节奏，不放进成片');
+  await expect(dialog).toContainText('仅用于学习结构与节奏，不会出现在成片中');
   await expect(dialog).not.toContainText(/费用|价格/);
   await dialog
     .getByLabel('选择参考视频文件')

@@ -301,10 +301,13 @@ test('new frame keeps old routes and opens 项目 by default', async ({ page }) 
   await page.goto('/');
   const top = page.getByRole('navigation', { name: '主栏目' });
   await expect(top.getByRole('link')).toHaveText([
+    '首页',
     '项目',
     '商品库',
     '参考视频',
     '资产库',
+    '投放台',
+    '知识库',
     '团队管理',
   ]);
   await expect(top.getByRole('link', { name: '项目' })).toHaveAttribute('aria-current', 'page');
@@ -312,7 +315,8 @@ test('new frame keeps old routes and opens 项目 by default', async ({ page }) 
   await expect(page.getByLabel('切换客户')).toHaveValue('c');
   for (const [section, path] of [
     ['参考视频', '/references'],
-    ['资产库', '/library'],
+    ['资产库', '/asset-library'],
+    ['投放台', '/library/data/materials'],
     ['团队管理', '/team'],
     ['商品库', '/products'],
   ]) {
@@ -409,7 +413,7 @@ test('new product: fill, upload and analyze, then review and save', async ({ pag
   ).toBeTruthy();
   // 第一次核对：已验证的（看得到的卖点、卖点文案、用户痛点）默认勾上，待验证的不勾
   await expect(page.locator('.gy-prog')).toContainText('3 / 4');
-  await expect(page.locator('.gy-actbar')).toContainText('还有 1 条待你看一眼 · 1 项信息待补充');
+  await expect(page.locator('.gy-actbar')).toContainText('还有 1 条待核对 · 1 项信息待补充');
   await page.getByRole('button', { name: '本节全部确认' }).first().click();
   await expect(page.locator('.gy-prog')).toContainText('3 / 4');
   await page.getByRole('button', { name: '补充', exact: true }).click();

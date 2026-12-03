@@ -46,8 +46,10 @@ public class JobWorker {
                     s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",Objects.toString(bad.getReason(),"出片参数不对")+"；未向视频供应商提交",Store.now(),id);
                 else if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException noModel && noModel.getResponseBodyAsString().contains("model_not_found"))
                     s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","视频接口现在没有可用的「"+video.model()+"」模型，没有生成视频；请换一个视频模型再出",Store.now(),id);
+                else if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException quota && quota.getStatusCode().is4xxClientError() && quota.getResponseBodyAsString().toLowerCase().matches("(?s).*(quota|insufficient|balance|额度不足|余额不足).*"))
+                    s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","视频接口账户额度不足，没有生成视频、没有扣费；请充值或更换密钥后点「原样再出」",Store.now(),id);
                 else if(task.externalTaskId().isBlank() && e instanceof org.springframework.web.client.RestClientResponseException response && response.getStatusCode().is4xxClientError())
-                    s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","供应商明确拒绝了请求（HTTP "+response.getStatusCode().value()+"）；未生成视频，请核对图片链接和请求参数",Store.now(),id);
+                    s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","供应商明确拒绝了请求（HTTP "+response.getStatusCode().value()+reason(response.getResponseBodyAsString())+"）；未生成视频，请核对图片链接和请求参数",Store.now(),id);
                 else if(task.externalTaskId().isBlank()) s.db.update("UPDATE jobs SET status='BLOCKED',message='供应商提交结果不确定；请核对供应商控制台后再决定是否重试，系统不会自动重复提交',updated_at=? WHERE id=?",Store.now(),id);
                 else s.db.update("UPDATE jobs SET message='暂时无法查询供应商任务状态；保留原任务编号并继续查询，不会重新提交',updated_at=? WHERE id=?",Store.now(),id);
                 return;
@@ -145,5 +147,11 @@ public class JobWorker {
         Process process=new ProcessBuilder(args).redirectErrorStream(true).redirectOutput(dir.resolve("ffmpeg.log").toFile()).start();
         try {if(!process.waitFor(180,TimeUnit.SECONDS)) throw new IllegalStateException("timeout");if(process.exitValue()!=0)throw new IllegalStateException("ffmpeg failed");}
         finally {if(process.isAlive()){process.destroyForcibly();process.waitFor(5,TimeUnit.SECONDS);}}
+    }
+    /** 供应商返回的失败原因（截短），带进任务信息里，不然只有一个状态码查不出是余额、参数还是内容审核 */
+    static String reason(String body){
+        if(body==null||body.isBlank())return "";String t=body.replaceAll("[\r\n\t ]+"," ").trim();
+        java.util.regex.Matcher x=java.util.regex.Pattern.compile("\"message\" *: *\"(.*?)\"").matcher(t);if(x.find())t=x.group(1);
+        return "："+(t.length()>120?t.substring(0,120)+"…":t);
     }
 }

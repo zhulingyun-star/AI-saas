@@ -5,8 +5,10 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type CSSProperties,
   type ReactNode,
+  type SelectHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';
@@ -16,39 +18,21 @@ interface Opt {
   label: ReactNode;
   disabled?: boolean;
 }
-type ChangeLike = { target: { value: string; name?: string }; currentTarget: { value: string } };
 
 /**
- * 代替浏览器原生 <select> 的下拉菜单：写法和 <select> 一样（value / defaultValue / onChange / name，里面放 <option>），
- * 但弹出来的菜单用我们自己的样式。带 name 时会放一个隐藏输入框，表单提交照常拿得到值。
+ * 代替浏览器原生下拉框的样子，但底下仍然是一个真的 <select>：
+ * 表单提交、标签关联、读屏软件、键盘上下键、自动化测试都还是对着这个 <select>；
+ * 它被收成看不见的一个点，用户看到和点到的是上面这颗按钮和我们自己画的菜单。
+ * 写法和 <select> 完全一样（value / defaultValue / onChange / name，里面放 <option>）。
  */
 export default function Select({
-  value,
-  defaultValue,
-  onChange,
-  name,
-  disabled,
-  required,
   className = '',
   style,
-  id,
   title,
   children,
-  'aria-label': ariaLabel,
-}: {
-  value?: string | number;
-  defaultValue?: string | number;
-  onChange?: (e: ChangeLike) => void;
-  name?: string;
-  disabled?: boolean;
-  required?: boolean;
-  className?: string;
-  style?: CSSProperties;
-  id?: string;
-  title?: string;
-  children?: ReactNode;
-  'aria-label'?: string;
-}) {
+  onChange,
+  ...rest
+}: SelectHTMLAttributes<HTMLSelectElement>) {
   const opts: Opt[] = [];
   Children.forEach(children, (c) => {
     if (!isValidElement(c)) return;
@@ -56,11 +40,12 @@ export default function Select({
     const text = Children.toArray(p.children).join('');
     opts.push({ value: String(p.value ?? text), label: p.children, disabled: p.disabled });
   });
-  const [inner, setInner] = useState(String(defaultValue ?? opts[0]?.value ?? ''));
-  const cur = value !== undefined ? String(value) : inner;
+  const [inner, setInner] = useState(String(rest.defaultValue ?? opts[0]?.value ?? ''));
+  const cur = rest.value !== undefined ? String(rest.value) : inner;
   const [open, setOpen] = useState(false);
   const [hot, setHot] = useState(-1);
   const [pos, setPos] = useState<CSSProperties>({});
+  const sel = useRef<HTMLSelectElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   const shown = opts.find((o) => o.value === cur) ?? opts[0];
@@ -100,13 +85,16 @@ export default function Select({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  /** 在自己的菜单里选了一项：把值写回真的 <select> 并发一个 change，外面的 onChange 照常收到 */
   const pick = (o: Opt) => {
     if (o.disabled) return;
-    setInner(o.value);
     setOpen(false);
-    btn.current?.focus();
-    if (o.value !== cur)
-      onChange?.({ target: { value: o.value, name }, currentTarget: { value: o.value } });
+    const el = sel.current;
+    if (!el) return;
+    el.focus();
+    if (o.value === cur) return;
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(el, o.value);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
   };
   const move = (d: number) => {
     let i = hot < 0 ? opts.findIndex((o) => o.value === cur) : hot;
@@ -116,38 +104,61 @@ export default function Select({
     }
     setHot(i);
   };
+  const toggle = () => {
+    if (rest.disabled) return;
+    setHot(-1);
+    setOpen((x) => !x);
+  };
   return (
     <>
-      {name && <input type="hidden" name={name} value={cur} />}
+      <select
+        {...rest}
+        ref={sel}
+        className="gy-dd-native"
+        onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+          setInner(e.target.value);
+          onChange?.(e);
+        }}
+        // 点到关联的 <label> 文字时浏览器会把点击转给它：打开我们自己的菜单
+        onClick={toggle}
+        onKeyDown={(e) => {
+          rest.onKeyDown?.(e);
+          const opens = e.key === ' ' || e.key === 'Enter' || e.key === 'F4' || e.altKey;
+          if (open) {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              move(e.key === 'ArrowDown' ? 1 : -1);
+            } else if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              if (hot >= 0) pick(opts[hot]);
+              else setOpen(false);
+            } else if (e.key === 'Escape') {
+              e.stopPropagation();
+              setOpen(false);
+            } else if (e.key === 'Tab') setOpen(false);
+          } else if (opens && (e.key.startsWith('Arrow') || e.key !== 'Alt')) {
+            // 不让浏览器弹它自己的菜单
+            e.preventDefault();
+            toggle();
+          }
+        }}
+      >
+        {children}
+      </select>
       <button
         ref={btn}
-        id={id}
         type="button"
         className={`gy-dd ${className}`}
         style={style}
         title={title}
-        disabled={disabled}
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={ariaLabel}
-        aria-required={required}
-        onClick={() => {
-          setHot(-1);
-          setOpen(!open);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            if (!open) setOpen(true);
-            else move(e.key === 'ArrowDown' ? 1 : -1);
-          } else if (e.key === 'Escape' && open) {
-            e.stopPropagation();
-            setOpen(false);
-          } else if ((e.key === 'Enter' || e.key === ' ') && open && hot >= 0) {
-            e.preventDefault();
-            pick(opts[hot]);
-          } else if (e.key === 'Tab') setOpen(false);
+        disabled={rest.disabled}
+        tabIndex={-1}
+        aria-hidden="true"
+        data-open={open || undefined}
+        onClick={(e) => {
+          // 按钮在 <label> 里时，不让这次点击再转给 <select>
+          e.preventDefault();
+          toggle();
         }}
       >
         <span className="gy-dd-v">{shown?.label}</span>
@@ -155,14 +166,11 @@ export default function Select({
       </button>
       {open &&
         createPortal(
-          <div className="gy gy-dd-pop" ref={pop} role="listbox" style={pos}>
+          <div className="gy gy-dd-pop" ref={pop} aria-hidden="true" style={pos}>
             {opts.map((o, i) => (
               <div
                 key={o.value + i}
-                role="option"
-                aria-selected={o.value === cur}
-                aria-disabled={o.disabled}
-                className={`gy-dd-o${o.value === cur ? ' on' : ''}${i === hot ? ' hot' : ''}`}
+                className={`gy-dd-o${o.value === cur ? ' on' : ''}${i === hot ? ' hot' : ''}${o.disabled ? ' off' : ''}`}
                 onMouseEnter={() => setHot(i)}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => pick(o)}
