@@ -1,3 +1,4 @@
+import GySelect from '../gy/Select';
 import { useSearchParams } from 'react-router-dom';
 import { ProductionNav } from '../components/ProductionNav';
 import { useState } from 'react';
@@ -67,7 +68,7 @@ export default function Queue({ reviewOnly = false }: { reviewOnly?: boolean }) 
             placeholder="搜索内容名称"
           />
         </div>
-        <select
+        <GySelect
           aria-label="产单状态"
           value={status}
           onChange={(e) => {
@@ -83,7 +84,7 @@ export default function Queue({ reviewOnly = false }: { reviewOnly?: boolean }) 
                 {v}
               </option>
             ))}
-        </select>
+        </GySelect>
         <span className="muted">共 {filtered.length} 条 · 自动更新</span>
       </div>
       {data.isPending ? (
@@ -248,7 +249,7 @@ function ReviewDialog({ job, onClose }: { job: Job; onClose: () => void }) {
             />
           </Field>
           <Field label="审核决定">
-            <select value={decision} onChange={(e) => setDecision(e.target.value)}>
+            <GySelect value={decision} onChange={(e) => setDecision(e.target.value)}>
               <option value="COMMENT">记录意见</option>
               {job.hasOutput && (
                 <>
@@ -256,7 +257,7 @@ function ReviewDialog({ job, onClose }: { job: Job; onClose: () => void }) {
                   {job.status !== 'DELIVERED' && <option value="DELIVERED">确认交付</option>}
                 </>
               )}
-            </select>
+            </GySelect>
           </Field>
         </div>
         <Field label="意见说明">

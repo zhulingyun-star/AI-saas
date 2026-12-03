@@ -12,7 +12,7 @@ import {
 
 /**
  * 资产库 = 所有项目出好的成片（每一版出片一条），接口见 backend/API.md「资产库与投放数据」。
- * 投放数据只来自手填或导入的表格；没填就是没有，累计、「哪种赢了」「该换新了」都只按真实记录算。
+ * 投放数据只来自手填或导入的表格；没填就是没有，累计、「效果对比」「素材衰退」都只按真实记录算。
  */
 export interface PerfSummary {
   records: number;
@@ -194,7 +194,7 @@ export const sceneLabel = (v: VideoItem) => v.scene || '未标场景';
 export const hookLabel = (v: VideoItem) => v.hook || '未标开头';
 export const personaLabel = (v: VideoItem) => v.personaName || '未标人群';
 export const perfLabel = (v: VideoItem) =>
-  v.tired.length ? '该换新了' : v.perf ? '填了投放数据' : '还没填投放数据';
+  v.tired.length ? '素材衰退' : v.perf ? '有投放数据' : '无投放数据';
 
 /** 左栏的分类方式：选哪种就按它分组（同一条成片在一种分类里只出现一次） */
 export const DIMS: {
@@ -209,7 +209,7 @@ export const DIMS: {
     key: 'mode',
     label: '按创作方式',
     of: (v) => MODE_LABEL[v.mode] ?? '其他',
-    order: ['复刻', '简易', '故事', '框架模式', '快捷制作'],
+    order: ['复刻', '简易', '短剧', '框架模式', '快捷制作'],
   },
   { key: 'direction', label: '按方向', of: directionLabel },
   { key: 'hook', label: '按开头类型', of: hookLabel },
@@ -230,7 +230,7 @@ export const DIMS: {
     key: 'perf',
     label: '按投放数据',
     of: perfLabel,
-    order: ['该换新了', '填了投放数据', '还没填投放数据'],
+    order: ['素材衰退', '有投放数据', '无投放数据'],
   },
 ];
 export function groupBy(videos: VideoItem[], dim: (typeof DIMS)[number]) {
@@ -260,7 +260,7 @@ export const fix = (x?: number | null, d = 2) => (x == null ? '—' : x.toFixed(
 export const md = (iso: string) => iso.slice(5);
 export const dateRange = (a: string, b: string) => (a === b ? md(a) : `${md(a)} 至 ${md(b)}`);
 
-/** 「哪种赢了」的比较维度 */
+/** 「效果对比」的比较维度 */
 export const WIN_DIMS: {
   key: string;
   label: string;
@@ -303,7 +303,7 @@ export function winRows(videos: VideoItem[], of: (v: VideoItem) => string): WinR
 export function winSay(rows: WinRow[], suffix: string) {
   const lab = (x: WinRow) => `「${x.group}」${suffix}`;
   if (!rows.length) return '';
-  if (rows.length < 2) return `只有${lab(rows[0])}这一组有数据，还比不出来。`;
+  if (rows.length < 2) return `只有${lab(rows[0])}这一组有数据，暂无法对比。`;
   const top = rows[0];
   const base = rows.slice(1).sort((a, b) => b.n - a.n)[0];
   if (top.ctr == null || base.ctr == null) return '点击率还算不出来（曝光都是 0）。';

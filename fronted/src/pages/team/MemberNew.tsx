@@ -55,8 +55,8 @@ export default function MemberNew() {
     return (
       <div className="gy-page gy-new">
         <PageHead title="新增成员" />
-        <Notice tone="warn" title="只有管理员能开通成员">
-          找团队管理员帮你开通同事的账号。
+        <Notice tone="warn" title="仅管理员可开通成员">
+          请联系团队管理员开通成员账号。
         </Notice>
       </div>
     );
@@ -64,7 +64,7 @@ export default function MemberNew() {
     <div className="gy-page gy-new gy-tm-new">
       <PageHead
         title="新增成员"
-        description="给同事开通账号。初始密码由你定，开通后不会再显示；对方第一次登录后可以自己改。"
+        description="为成员开通账号。初始密码由你设置，开通后不再显示；成员首次登录后可自行修改。"
       />
       <TopBar
         actions={
@@ -83,7 +83,7 @@ export default function MemberNew() {
           </>
         }
       >
-        {problems.length ? `还差：${problems.join('、')}` : `开通一个「${roleOf(role).label}」账号`}
+        {problems.length ? `待补充：${problems.join('、')}` : `开通一个「${roleOf(role).label}」账号`}
       </TopBar>
       {err && <Notice tone="error">{err}</Notice>}
       <div className="gy-tm-newgrid">
@@ -120,7 +120,7 @@ export default function MemberNew() {
               onChange={(e) => setPw(e.target.value)}
             />
           </Field>
-          <Field label="再输一次初始密码" required htmlFor="tm-n-pw2">
+          <Field label="确认初始密码" required htmlFor="tm-n-pw2">
             <input
               id="tm-n-pw2"
               className="gy-input"

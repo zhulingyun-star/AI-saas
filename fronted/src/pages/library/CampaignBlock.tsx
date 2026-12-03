@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -59,7 +60,7 @@ function RoiTrend({ points }: { points: NonNullable<CampaignStats['trend']> }) {
     return (
       <div className="gy-fine">
         {has.length
-          ? `${has[0].date.slice(5)} 净 ROI ${roi(has[0].netRoi)}，再有一天数据就能画走势。`
+          ? `${has[0].date.slice(5)} 净 ROI ${roi(has[0].netRoi)}，满两天数据后显示走势。`
           : '近 7 天没有按天的数据。'}
       </div>
     );
@@ -191,7 +192,7 @@ export function NamingRow({ v, apply }: { v: VideoDetail; apply: (next: VideoDet
           </label>
           <label>
             <span>内容形式</span>
-            <select
+            <GySelect
               className="gy-select"
               aria-label="内容形式"
               value={edit.form}
@@ -200,7 +201,7 @@ export function NamingRow({ v, apply }: { v: VideoDetail; apply: (next: VideoDet
               {FORMS.map((f) => (
                 <option key={f}>{f}</option>
               ))}
-            </select>
+            </GySelect>
           </label>
           <label>
             <span>版本</span>

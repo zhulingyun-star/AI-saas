@@ -75,7 +75,7 @@ export default function ProductReview() {
           <EmptyState
             title={
               ['QUEUED', 'RUNNING'].includes(a?.status ?? '')
-                ? '还在分析，完成后就能核对'
+                ? '分析中，完成后可核对'
                 : '还没有可以核对的分析结果'
             }
           >
@@ -167,7 +167,7 @@ export default function ProductReview() {
       }
       await put(`${endpoint}/review`, { confirmed: all.filter((k) => done.has(k)), reviewed });
       await refresh();
-      notify(reviewed ? `${product.group.productName}已核对保存` : '已存为草稿，之后可以接着核对');
+      notify(reviewed ? `${product.group.productName}已核对保存` : '已保存为草稿，可稍后继续核对');
       navigate(`/products/${anchor}`);
     } catch (e) {
       setError((e as Error).message);
@@ -429,7 +429,7 @@ export default function ProductReview() {
             <>
               {left ? (
                 <>
-                  还有 <b>{left} 条</b>待你看一眼
+                  还有 <b>{left} 条</b>待核对
                 </>
               ) : (
                 '都看过了'

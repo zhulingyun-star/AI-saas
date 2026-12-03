@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pencil, RotateCcw } from 'lucide-react';
@@ -25,7 +26,7 @@ export interface ModeStepProps {
 const hookTip = (h: string) => HOOK_TYPES.find(([x]) => x === h)?.[1] ?? '';
 const PRICE_NO = '商品资料里没有价格，先去商品库补上';
 
-/** 一个方向卡：开头类型、前 3 秒怎么拍 / 怎么说、结构、卖点、场景和其余格子 */
+/** 一个方向卡：开头类型、前 3 秒画面 / 怎么说、结构、卖点、场景和其余格子 */
 export function DirectionCard({
   d,
   letter,
@@ -226,7 +227,7 @@ export function DirectionForm({
         </label>
         <label>
           给谁看
-          <select
+          <GySelect
             className="gy-select"
             value={value.personaName}
             onChange={(e) => set({ personaName: e.target.value })}
@@ -240,7 +241,7 @@ export function DirectionForm({
             {value.personaName && !persona && (
               <option value={value.personaName}>{value.personaName}（商品库里已经没有）</option>
             )}
-          </select>
+          </GySelect>
         </label>
       </div>
       <CellRow
@@ -271,12 +272,12 @@ export function DirectionForm({
       />
       <div className="gy-dirgrid">
         <label className="wide">
-          前 3 秒怎么拍
+          前 3 秒画面
           <input
             className="gy-input"
             maxLength={300}
             value={value.openVisual}
-            placeholder="一句话：谁、在哪、做什么动作、拍到商品哪里"
+            placeholder="一句话描述：人物、场景、动作与商品露出部位"
             onChange={(e) => set({ openVisual: e.target.value })}
           />
         </label>
@@ -551,7 +552,7 @@ export default function StepDirections({ flow, apply, go }: ModeStepProps) {
           {personas.length ? (
             <span className="gy-hooks" role="group" aria-label="给谁看">
               <Chip pressed={!persona} onClick={() => setPersona('')}>
-                {flow.aiEnabled ? '交给 AI 挑' : '不指定'}
+                {flow.aiEnabled ? '由 AI 选择' : '不指定'}
               </Chip>
               {personas.map((p) => (
                 <Chip

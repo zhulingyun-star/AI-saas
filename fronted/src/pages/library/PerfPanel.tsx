@@ -105,7 +105,7 @@ function draftOf(r?: PerfRecord): Draft {
 }
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
-/** 一条成片的投放数据：手填（一天或一段日期）、改、删；累计、按天点击率、该换新了的每个信号。只显示真实填的数字。 */
+/** 一条成片的投放数据：手填（一天或一段日期）、改、删；累计、按天点击率、素材衰退的每个信号。只显示真实填的数字。 */
 export default function PerfPanel({
   v,
   apply,
@@ -135,7 +135,7 @@ export default function PerfPanel({
         await reload();
         setForm(null);
         setConfirmDel(null);
-        setErr(`${e.message}（已经刷新成最新的，再改一次就行）`);
+        setErr(`${e.message}（已刷新为最新数据，请重新修改）`);
       } else setErr((e as Error).message);
       return false;
     } finally {
@@ -288,7 +288,7 @@ export default function PerfPanel({
                   <Plus size={13} aria-hidden="true" />
                   填数据
                 </Btn>
-                <span className="gy-fine">上传千川时用这条的标准命名，导入时自动对上</span>
+                <span className="gy-fine">上传千川时用这条的标准命名，导入时自动匹配</span>
               </span>
             </>
           ) : (
@@ -300,7 +300,7 @@ export default function PerfPanel({
         <>
           {!traffic ? null : tired.length > 0 ? (
             <div className="gy-tiredbox" role="status">
-              <b>该换新了</b>
+              <b>素材衰退</b>
               <span>按下面三个信号查了一遍，这条碰到了 {tired.length} 个：</span>
               <ul>
                 {sig!.map((x) => (
@@ -315,7 +315,7 @@ export default function PerfPanel({
             </div>
           ) : sig ? (
             <div className="gy-fine">
-              该换新了的信号：
+              素材衰退信号：
               {sig.length ? sig.map((x) => x.title).join('、') : '这几条记录里还没有能判断的数字'}
               {sig.length ? '，目前都没碰到。' : '。'}
             </div>

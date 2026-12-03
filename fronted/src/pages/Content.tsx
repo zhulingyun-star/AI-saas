@@ -1,3 +1,4 @@
+import GySelect from '../gy/Select';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -163,7 +164,7 @@ export function Gallery() {
       <Header title="样片广场" description="" />
       <ProductionNav />
       <div className="toolbar">
-        <select
+        <GySelect
           aria-label="样片品类"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
@@ -172,11 +173,11 @@ export function Gallery() {
           {categories.map((c) => (
             <option key={c}>{c}</option>
           ))}
-        </select>
-        <select aria-label="样片范围" value={tab} onChange={(e) => setTab(e.target.value)}>
+        </GySelect>
+        <GySelect aria-label="样片范围" value={tab} onChange={(e) => setTab(e.target.value)}>
           <option value="all">推荐拍法</option>
           <option value="favorites">我的收藏</option>
-        </select>
+        </GySelect>
         <input
           className="project-search"
           aria-label="搜索样片"
@@ -355,11 +356,11 @@ export function Team() {
               <input required maxLength={100} name="name" />
             </Field>
             <Field label="负责环节">
-              <select name="responsibility">
+              <GySelect name="responsibility">
                 {['编导', '制作', '剪辑', '审核', '项目负责人'].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
-              </select>
+              </GySelect>
             </Field>
             {action.error && <ErrorState error={new Error(action.error)} />}
             <button disabled={action.busy} className="primary">

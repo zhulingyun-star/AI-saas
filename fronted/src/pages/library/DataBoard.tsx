@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -22,23 +23,23 @@ import {
 import { WinView } from './Insights';
 import AccountsTab from './Accounts';
 
-const TABS = ['素材维度', '商品维度', '账户维度', '哪种赢了'] as const;
+const TABS = ['素材维度', '商品维度', '账户维度', '效果对比'] as const;
 type Tab = (typeof TABS)[number];
 const PATH: Record<Tab, string> = {
   素材维度: '/library/data/materials',
   商品维度: '/library/data/products',
   账户维度: '/library/data/accounts',
-  哪种赢了: '/library/data/win',
+  效果对比: '/library/data/win',
 };
 export type BoardKey = 'materials' | 'products' | 'accounts' | 'win';
 const TAB_OF: Record<BoardKey, Tab> = {
   materials: '素材维度',
   products: '商品维度',
   accounts: '账户维度',
-  win: '哪种赢了',
+  win: '效果对比',
 };
 
-/** 投流看板：素材 / 商品 / 账户三个维度 + 哪种赢了。数据只来自导入或手填的真实记录。 */
+/** 投流看板：素材 / 商品 / 账户三个维度 + 效果对比。数据只来自导入或手填的真实记录。 */
 export default function DataBoard({ tab }: { tab: BoardKey }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -46,11 +47,11 @@ export default function DataBoard({ tab }: { tab: BoardKey }) {
     // 切维度时带上日期和账户筛选
     const p: Record<string, string> = {};
     for (const k of ['start', 'end', 'accountId']) if (params.get(k)) p[k] = params.get(k)!;
-    return PATH[t] + (t === '哪种赢了' ? '' : qs(p));
+    return PATH[t] + (t === '效果对比' ? '' : qs(p));
   };
   return (
     <div className="gy-page gy-new">
-      <PageHead title="投流看板" description="千川素材的真实投放数据，净成交和整体成交对照看。">
+      <PageHead title="投流看板" description="千川素材的真实投放数据，支持净成交与整体成交对照。">
         <Btn onClick={() => navigate('/library/data/import')}>
           <Upload size={14} aria-hidden="true" />
           导入数据
@@ -104,7 +105,7 @@ export function FilterBar({
   const sel = (key: string, label: string, list: { id: string; name: string }[]) => (
     <label className={`gy-fsel${get(key) ? ' on' : ''}`}>
       {label}
-      <select
+      <GySelect
         aria-label={`按${label}筛选`}
         value={get(key)}
         onChange={(e) => set({ [key]: e.target.value })}
@@ -115,7 +116,7 @@ export function FilterBar({
             {o.name}
           </option>
         ))}
-      </select>
+      </GySelect>
     </label>
   );
   const any = FILTER_KEYS.some((k) => get(k));
@@ -146,7 +147,7 @@ export function FilterBar({
       {show.includes('client') && (
         <label className="gy-fsel">
           客户空间
-          <select
+          <GySelect
             aria-label="按客户空间筛选"
             value={client.id}
             onChange={(e) => switchClient?.(e.target.value)}
@@ -156,7 +157,7 @@ export function FilterBar({
                 {c.name}
               </option>
             ))}
-          </select>
+          </GySelect>
         </label>
       )}
       {show.includes('creator') && sel('creator', '创作者', options?.creators ?? [])}
@@ -431,7 +432,7 @@ export function EmptyBoard() {
   const navigate = useNavigate();
   return (
     <EmptyState title="还没有投流数据" icon={<ChartNoAxesCombined size={22} />}>
-      <span>从千川导出素材报表，导进来就能看。</span>
+      <span>从千川导出素材报表并导入后即可查看。</span>
       <span className="gy-row">
         <Btn variant="primary" onClick={() => navigate('/library/data/import')}>
           导入数据

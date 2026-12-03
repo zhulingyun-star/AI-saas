@@ -15,7 +15,7 @@ export const MODE_LABEL: Record<Mode, string> = {
   REMAKE: '复刻',
   FRAMEWORK: '框架模式',
   ONE_CLICK: '简易',
-  STORY: '故事',
+  STORY: '短剧',
   OTHER: '快捷制作',
 };
 export const RATIOS = [

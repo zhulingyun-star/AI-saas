@@ -16,7 +16,7 @@ import {
 import { CATEGORIES, DOCS, LOGS, QUICK, WIKI } from './data';
 import { Empty, Select } from '../assetlib/parts';
 import '../assetlib/assetlib.css';
-import '../launch/launch.css';
+import '../shared/panels.css';
 import './knowledge.css';
 
 type View = 'wiki' | 'documents' | 'graph' | 'api' | 'logs';
@@ -46,7 +46,7 @@ export default function Knowledge() {
         <span className="kb-eyebrow">资料沉淀</span>
         <h1>
           知识库
-          <Tip text="把品牌、商品、平台规则整理成知识，写脚本和出片时会自动引用。" />
+          <Tip text="沉淀品牌、商品与平台规则，在脚本创作与出片时自动引用。" />
         </h1>
       </div>
       <span className="kb-space">团队独立空间</span>
@@ -206,7 +206,7 @@ function WikiView({ cat, onAsk }: { cat: string; onAsk: () => void }) {
       <div className="kb-title-row">
         <h2>
           团队知识库
-          <Tip text="已审核通过的知识条目，写脚本、出片和 AI 问答都从这里取。" />
+          <Tip text="已审核通过的知识条目，供脚本创作、出片与 AI 问答引用。" />
         </h2>
         <button type="button" className="al-refresh" aria-label="刷新">
           <RotateCw size={15} aria-hidden="true" />
@@ -240,7 +240,7 @@ function WikiView({ cat, onAsk }: { cat: string; onAsk: () => void }) {
       </div>
       {items.length === 0 ? (
         <div className="kb-emptybox">
-          <Empty title="这个分类还没有知识" hint="上传第一份文档开始吧。" />
+          <Empty title="该分类暂无知识" hint="上传文档后将自动生成知识条目。" />
         </div>
       ) : (
         <div className={list ? 'kb-list' : 'kb-cards'}>
@@ -274,7 +274,7 @@ function DocsView() {
       <div className="kb-title-row">
         <h2>
           原文档
-          <Tip text="上传的原始文件。解析后生成知识条目，审核通过才进入知识库。" />
+          <Tip text="原始文档经解析生成知识条目，审核通过后进入知识库。" />
         </h2>
         <button type="button" className="al-refresh" aria-label="刷新">
           <RotateCw size={15} aria-hidden="true" />
@@ -335,7 +335,7 @@ function DocsView() {
       <section className="kb-panel kb-proc">
         <h3>
           处理进度
-          <Tip text="上传后依次：解析 → 生成知识 → 等你审核。" />
+          <Tip text="上传后依次进行：解析 → 生成知识 → 人工审核。" />
         </h3>
         <div className="kb-proc-row">
           <ChevronRight size={14} aria-hidden="true" />
@@ -476,7 +476,7 @@ function ApiView() {
               </tr>
             </thead>
           </table>
-          <Empty title="还没有应用" hint="新增应用后就能开始调用。" />
+          <Empty title="还没有应用" hint="新增应用后即可调用。" />
         </div>
       </section>
     </>
@@ -586,7 +586,7 @@ function Chat({ onClose }: { onClose: () => void }) {
         <header>
           <div>
             <h2>
-              AI 知识问答 <Tip text="只根据团队知识库回答，答不了会直说。" />
+              AI 知识问答 <Tip text="仅基于团队知识库作答，无依据时会明确说明。" />
             </h2>
             <div className="kb-chat-sub">
               轻羽·服饰内容组 <span className="al-tag">知识问答</span>

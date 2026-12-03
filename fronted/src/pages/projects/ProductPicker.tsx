@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useRef, useState } from 'react';
 import { Box, ChevronLeft, Plus } from 'lucide-react';
 import { fileUrl, post, put, request } from '../../api';
@@ -263,7 +264,7 @@ export default function ProductPicker({
                   </Field>
                 </div>
                 <Field label="放进文件夹" htmlFor="pk-fold">
-                  <select
+                  <GySelect
                     id="pk-fold"
                     className="gy-select"
                     value={newFolder}
@@ -276,7 +277,7 @@ export default function ProductPicker({
                         {folderPath(folders, f.id)}
                       </option>
                     ))}
-                  </select>
+                  </GySelect>
                 </Field>
                 <input
                   ref={input}

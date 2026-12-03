@@ -74,7 +74,7 @@ export default function Members() {
     <div className="gy-page gy-new">
       <PageHead
         title="成员与权限"
-        description="账号由管理员开通。管理员能进全部客户，其他人只能进分给他的客户；角色决定在客户里能改什么。"
+        description="账号由管理员开通。管理员可访问全部客户，其他成员仅可访问已分配的客户；角色决定其在客户内的操作权限。"
       >
         {me.data?.status && (
           <Btn onClick={() => setOwnPw(true)}>
@@ -90,7 +90,7 @@ export default function Members() {
         )}
       </PageHead>
       {team.error ? (
-        <Notice tone="error" title="成员列表没读出来">
+        <Notice tone="error" title="成员列表加载失败">
           {(team.error as Error).message}
         </Notice>
       ) : !data ? (
@@ -241,7 +241,7 @@ export default function Members() {
           </Card>
           {members.length <= 1 && (
             <Card>
-              <EmptyState title="团队里还只有你一个人" icon={<Users size={22} />}>
+              <EmptyState title="团队暂无其他成员" icon={<Users size={22} />}>
                 <span>
                   {canManage
                     ? '点「新增成员」给同事开通账号，选好角色和负责的客户，对方用你告诉他的初始密码登录。'
@@ -524,7 +524,7 @@ function ResetPassword({ m, onClose }: { m: Member; onClose: () => void }) {
           onChange={(e) => setPw(e.target.value)}
         />
       </Field>
-      <Field label="再输一次" htmlFor="tm-rpw2">
+      <Field label="确认密码" htmlFor="tm-rpw2">
         <input
           id="tm-rpw2"
           className="gy-input"
@@ -603,7 +603,7 @@ function OwnPassword({ onClose }: { onClose: () => void }) {
           onChange={(e) => setPw(e.target.value)}
         />
       </Field>
-      <Field label="再输一次新密码" htmlFor="tm-new2">
+      <Field label="确认新密码" htmlFor="tm-new2">
         <input
           id="tm-new2"
           className="gy-input"

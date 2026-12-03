@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Film, Plus, Upload } from 'lucide-react';
 import { Btn, EmptyState, Notice, PageHead, SearchBox } from '../../gy/ui';
@@ -87,7 +88,7 @@ export default function VideoList() {
     <div className="gy-page gy-new">
       <PageHead
         title={by ? `全部成片 · ${by.label}分组` : '全部成片'}
-        description="项目里出好的每一版。"
+        description="项目产出的全部成片版本。"
       >
         <Btn onClick={() => navigate('/library/data/import')}>
           <Upload size={14} aria-hidden="true" />
@@ -102,7 +103,7 @@ export default function VideoList() {
         {filters.map(([k, label, options]) => (
           <label key={k} className={`gy-fsel${get(k) ? ' on' : ''}`}>
             {label}
-            <select
+            <GySelect
               aria-label={`按${label}筛选`}
               value={get(k)}
               onChange={(e) => set(k, e.target.value)}
@@ -113,7 +114,7 @@ export default function VideoList() {
                   {o}
                 </option>
               ))}
-            </select>
+            </GySelect>
           </label>
         ))}
         <span className="gy-sortby">
@@ -141,7 +142,7 @@ export default function VideoList() {
         </label>
         <SearchBox
           label="搜索成片"
-          placeholder="搜项目、商品、命名、开头、人群或视频编号"
+          placeholder="搜索项目、商品、命名、开头、人群或视频编号"
           value={get('q')}
           onChange={(v) => set('q', v)}
         />

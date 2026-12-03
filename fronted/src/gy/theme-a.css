@@ -1,0 +1,246 @@
+/* 方案 A「晨雾」：只改颜色、光感和栏目选中样式，布局不动。
+   冷灰蓝底 + 右上一处暖光；顶部栏目选中是一块白色玻璃，不用黑色胶囊。 */
+.gy {
+  --gy-ground: #eef1f4;
+  --gy-sunken: #e5e9ed;
+  --gy-ink: #1b2026;
+  --gy-text: #1b2026;
+  --gy-sec: #5a636e;
+  --gy-meta: #76808b;
+  --gy-placeholder: #9aa3ad;
+  --gy-line: #dfe4e9;
+  --gy-hair: rgba(27, 32, 38, 0.06);
+  --gy-hair2: rgba(27, 32, 38, 0.1);
+  --gy-tint: rgba(27, 32, 38, 0.05);
+  --gy-brand: #d9601a;
+  --gy-action: #c2410c;
+  --gy-action-hover: #9a3412;
+  --gy-selected: #fdeee4;
+  --gy-selected-line: #f1c2a2;
+  --gy-glass-nav: rgba(238, 241, 244, 0.6);
+  --gy-glass-side: rgba(255, 255, 255, 0.62);
+  --gy-glass-1: rgba(255, 255, 255, 0.7);
+  --gy-glass-2: rgba(255, 255, 255, 0.5);
+  --gy-shadow-lift: 0 16px 40px -20px rgba(27, 32, 38, 0.3);
+  --gy-shadow-side: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 14px 34px -22px rgba(27, 32, 38, 0.45);
+  --gy-shadow-card: 0 1px 2px rgba(27, 32, 38, 0.04), 0 8px 24px -18px rgba(27, 32, 38, 0.2);
+  --gy-shadow-pop: 0 30px 60px -30px rgba(27, 32, 38, 0.4);
+  --gy-focus: 0 0 0 3px rgba(194, 65, 12, 0.16);
+}
+.gy-app::before {
+  height: 420px;
+  opacity: 1;
+  filter: blur(48px);
+  background:
+    radial-gradient(42% 60% at 80% -6%, rgba(255, 196, 150, 0.8), transparent 70%),
+    radial-gradient(38% 56% at 8% 0%, rgba(186, 206, 230, 0.95), transparent 72%);
+}
+.gy-app:has(.gy-main-home)::before {
+  height: 560px;
+  opacity: 1;
+}
+.gy-top {
+  border-bottom: 1px solid var(--gy-hair);
+}
+.gy-new .gy-tnav a:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+.gy-new .gy-tnav a[aria-current='page'] {
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--gy-ink);
+  font-weight: 600;
+  box-shadow:
+    0 1px 2px rgba(27, 32, 38, 0.08),
+    0 6px 16px -8px rgba(27, 32, 38, 0.25);
+}
+.gy-new .gy-snav [aria-current='page'],
+.gy-new .gy-snav [aria-current='true'] {
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+}
+
+/* 自己的下拉菜单（代替浏览器原生下拉框） */
+.gy button.gy-dd,
+.gy-legacy button.gy-dd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 10px 0 12px;
+  border-radius: var(--gy-r-md);
+  border: 1px solid var(--gy-hair2);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--gy-text);
+  font: inherit;
+  font-size: var(--gy-fs-base);
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.gy button.gy-dd:hover:not(:disabled) {
+  border-color: rgba(27, 32, 38, 0.22);
+  background: #fff;
+  color: var(--gy-text);
+}
+.gy button.gy-dd[aria-expanded='true'],
+.gy button.gy-dd:focus-visible {
+  border-color: rgba(194, 65, 12, 0.5);
+  box-shadow: var(--gy-focus);
+  outline: none;
+}
+.gy button.gy-dd:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.gy-dd-v {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gy-dd-c {
+  flex: none;
+  color: var(--gy-meta);
+  transition: transform 0.15s;
+}
+.gy-dd[aria-expanded='true'] .gy-dd-c {
+  transform: rotate(180deg);
+}
+.gy-dd-pop {
+  position: fixed;
+  z-index: 1000;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(24px) saturate(1.4);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(27, 32, 38, 0.06),
+    0 18px 40px -16px rgba(27, 32, 38, 0.35);
+  font-family: var(--gy-font);
+  font-size: var(--gy-fs-base);
+  color: var(--gy-text);
+  scrollbar-width: thin;
+  animation: gy-dd-in 0.12s ease-out;
+}
+@keyframes gy-dd-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gy-dd-pop {
+    animation: none;
+  }
+}
+.gy-dd-o {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gy-dd-o.hot {
+  background: rgba(27, 32, 38, 0.06);
+}
+.gy-dd-o.on {
+  font-weight: 600;
+}
+.gy-dd-o svg {
+  color: var(--gy-action);
+  flex: none;
+}
+.gy-dd-o[aria-disabled='true'] {
+  color: var(--gy-placeholder);
+  cursor: not-allowed;
+}
+/* 放在已有外框里的几处：去掉自己的边框，免得两层框 */
+.gy .gy-client button.gy-dd,
+.gy .gy-composer-select button.gy-dd,
+.gy .al-select button.gy-dd {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  height: 30px;
+}
+.gy .gy-client button.gy-dd {
+  padding: 0 4px;
+  font-weight: 500;
+  font-size: var(--gy-fs-sm);
+  max-width: 200px;
+}
+.gy .gy-composer-select button.gy-dd {
+  font-size: 12px;
+  color: var(--gy-sec);
+}
+.gy .al-select button.gy-dd {
+  width: 100%;
+}
+
+/* 「做法」菜单：条目不再被压扁叠在一起 */
+.sk-pop {
+  max-height: min(420px, max(260px, calc(100vh - 430px)));
+}
+.gy-new .sk-item {
+  flex: none;
+  gap: 4px;
+  padding: 10px 12px;
+}
+.sk-list {
+  gap: 4px;
+  scrollbar-width: thin;
+}
+
+/* 顶部栏目：窗口窄的时候收紧间距，放不下的部分淡出并可以左右滑，不再被右边盖住 */
+.gy-tnav {
+  flex: 1 1 auto;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  padding-right: 20px;
+}
+.gy-top-right {
+  margin-left: 0;
+}
+@media (max-width: 1180px) {
+  .gy-top {
+    gap: 14px;
+    padding: 0 16px;
+  }
+  .gy-tnav {
+    gap: 2px;
+  }
+  .gy-new .gy-tnav a {
+    padding: 0 10px;
+  }
+}
+
+/* 输入框整体压在下面的入口卡片之上，弹出的「做法」菜单不会被卡片盖住 */
+.gy-composer {
+  position: relative;
+  z-index: 5;
+}
+
+/* 标志「影格」：一格画面里照进来的光 */
+.gy-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 0;
+  background: url('/logo.svg') center / contain no-repeat;
+}
+
+.gy {
+  --gy-top-h: 60px;
+}

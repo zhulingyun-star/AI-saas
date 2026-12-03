@@ -1,5 +1,6 @@
+import GySelect from '../../gy/Select';
 import { useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 /** 一组胶囊单选：左边灰色标签，右边选项，选中为暖黑底 */
 export function ChipRow({
@@ -53,12 +54,11 @@ export function Select({
   return (
     <label className={`al-select${pill ? ' pill' : ''}`}>
       <span className={hideLabel ? 'sr-only' : 'al-select-l'}>{label}</span>
-      <select value={value} onChange={(e) => onChange?.(e.target.value)}>
+      <GySelect value={value} onChange={(e) => onChange?.(e.target.value)}>
         {options.map((o) => (
           <option key={o}>{o}</option>
         ))}
-      </select>
-      <ChevronDown size={13} aria-hidden="true" />
+      </GySelect>
     </label>
   );
 }

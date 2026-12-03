@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useRef, useState } from 'react';
 import { AlertCircle, Plus, Sparkles, Upload } from 'lucide-react';
 import { fileUrl } from '../../api';
@@ -118,7 +119,7 @@ export function UploadFields({
         </span>
         <span>
           <b>
-            {draft.file ? draft.file.name : dragging ? '松开就能添加' : '拖入参考视频，或点击选择'}
+            {draft.file ? draft.file.name : dragging ? '松开即可添加' : '拖入参考视频或点击选择'}
           </b>
           <small>
             {draft.file
@@ -140,12 +141,12 @@ export function UploadFields({
             maxLength={60}
             value={draft.name}
             disabled={disabled}
-            placeholder="不填就用文件名，例如 防晒霜 · 美妆带货"
+            placeholder="留空则使用文件名，例如 防晒霜 · 美妆带货"
             onChange={(e) => onChange({ ...draft, name: e.target.value })}
           />
         </Field>
         <Field label="放进文件夹" htmlFor="rf-fold">
-          <select
+          <GySelect
             id="rf-fold"
             className="gy-select"
             value={draft.folderId}
@@ -158,13 +159,13 @@ export function UploadFields({
                 {folderPath(folders, f.id)}
               </option>
             ))}
-          </select>
+          </GySelect>
         </Field>
       </div>
       <div className="gy-rsync">
         {analysisEnabled
-          ? '只学结构和节奏，不放进成片。'
-          : '读片模型还没配置，先存进库里。只学结构和节奏，不放进成片。'}
+          ? '仅用于学习结构与节奏，不会出现在成片中。'
+          : '读片模型还没配置，先存进库里。仅用于学习结构与节奏，不会出现在成片中。'}
       </div>
     </div>
   );

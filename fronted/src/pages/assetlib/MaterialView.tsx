@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ChevronDown,
+  Download,
   Film,
   Heart,
   Image as ImageIcon,
@@ -13,6 +14,7 @@ import {
   CheckSquare,
   FolderOpen,
 } from 'lucide-react';
+import { useWorkspace } from '../../components/UI';
 import { CATEGORY_TREE, MATERIALS, type Kind, type Material } from './data';
 import { ChipRow, Empty, Pager, Select } from './parts';
 import AssetDetail from './AssetDetail';
@@ -26,13 +28,15 @@ const KINDS: [Kind, string, typeof ImageIcon][] = [
 
 /** 素材视图：左侧分类 + 右侧 搜索/筛选/工具条/卡片网格/分页。成片产出、我的上传、我的收藏共用。 */
 export default function MaterialView({ mode }: { mode: Mode }) {
+  const { notify } = useWorkspace();
   const [cat, setCat] = useState('all');
   const [open, setOpen] = useState<string[]>([CATEGORY_TREE[0].series]);
   const [q, setQ] = useState('');
   const [showFilters, setShowFilters] = useState(true);
   const [entry, setEntry] = useState('全部');
   const [status, setStatus] = useState('全部');
-  const [channel, setChannel] = useState('全部');
+  /** 这一页里刚导出的：素材 id → 导出时间 */
+  const [exported, setExported] = useState<Record<string, string>>({});
   const [kind, setKind] = useState<Kind>(mode === 'uploads' ? 'video' : 'image');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [sort, setSort] = useState(mode === 'uploads' ? '最早' : '最新');
@@ -42,13 +46,24 @@ export default function MaterialView({ mode }: { mode: Mode }) {
 
   const base = useMemo(
     () =>
-      mode === 'favorites'
+      (mode === 'favorites'
         ? MATERIALS.filter((m) => favs.includes(m.id))
         : mode === 'uploads'
           ? MATERIALS.slice(0, 12)
-          : MATERIALS,
-    [mode, favs],
+          : MATERIALS
+      ).map((m) =>
+        exported[m.id] ? { ...m, status: '已导出' as const, exportedAt: exported[m.id] } : m,
+      ),
+    [mode, favs, exported],
   );
+  /** 导出：单个或批量下载，记下导出时间。现在是示例数据，不会真的下载文件 */
+  const doExport = (ids: string[]) => {
+    const d = new Date();
+    const at = `${d.getMonth() + 1}/${String(d.getDate()).padStart(2, '0')} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+    setExported((x) => ({ ...x, ...Object.fromEntries(ids.map((id) => [id, at])) }));
+    notify(`已导出 ${ids.length} 个素材（示例数据，未生成下载文件）`);
+    setPicked([]);
+  };
   const counts = useMemo(
     () => Object.fromEntries(KINDS.map(([k]) => [k, base.filter((m) => m.kind === k).length])),
     [base],
@@ -60,16 +75,14 @@ export default function MaterialView({ mode }: { mode: Mode }) {
         (cat === 'all' || cat === m.product || cat === m.series) &&
         (!q || (m.name + m.file + m.product).includes(q)) &&
         (entry === '全部' || m.entry === entry) &&
-        (status === '全部' || m.status === status) &&
-        (channel === '全部' || (channel === '未关联' ? m.plans === 0 : m.plans > 0)),
+        (status === '全部' || m.status === status),
     );
     return sort === '最早' ? [...r].reverse() : r;
-  }, [base, kind, cat, q, entry, status, channel, sort]);
+  }, [base, kind, cat, q, entry, status, sort]);
   const allPicked = list.length > 0 && list.every((m) => picked.includes(m.id));
   const reset = () => {
     setEntry('全部');
     setStatus('全部');
-    setChannel('全部');
     setQ('');
   };
   const togglePick = (id: string) =>
@@ -202,16 +215,10 @@ export default function MaterialView({ mode }: { mode: Mode }) {
                   />
                 )}
                 <ChipRow
-                  label="素材状态"
-                  options={['全部', '待投放', '已投放', '已归档']}
+                  label="导出状态"
+                  options={['全部', '未导出', '已导出', '已归档']}
                   value={status}
                   onChange={setStatus}
-                />
-                <ChipRow
-                  label="投放渠道"
-                  options={['全部', '千川', '小红书', '视频号', '未关联']}
-                  value={channel}
-                  onChange={setChannel}
                 />
               </div>
             </>
@@ -238,10 +245,16 @@ export default function MaterialView({ mode }: { mode: Mode }) {
                 hideLabel
                 pill
                 value="批量操作"
-                options={['批量操作', '批量下载', '加入收藏', '归档', '改商品']}
+                options={['批量操作', '加入收藏', '归档', '改商品']}
               />
-              <button type="button" className="al-btn dark" disabled={!picked.length}>
-                推送到千川
+              <button
+                type="button"
+                className="al-btn dark"
+                disabled={!picked.length}
+                onClick={() => doExport(picked)}
+              >
+                <Download size={14} aria-hidden="true" />
+                导出{picked.length ? ` · ${picked.length}` : ''}
               </button>
             </div>
           </div>
@@ -294,7 +307,7 @@ export default function MaterialView({ mode }: { mode: Mode }) {
           {list.length === 0 ? (
             <Empty
               title="没有找到符合条件的素材"
-              hint="试试调整筛选条件，或切换素材类型。"
+              hint="请调整筛选条件或切换素材类型。"
               action={
                 <button type="button" className="al-btn" onClick={reset}>
                   清空筛选条件
@@ -353,7 +366,7 @@ export default function MaterialView({ mode }: { mode: Mode }) {
                       </td>
                       <td>{m.product}</td>
                       <td>
-                        <StatusPill s={m.status} plans={m.plans} />
+                        <StatusPill s={m.status} at={m.exportedAt} />
                       </td>
                       <td>{m.date}</td>
                       <td>{m.size}</td>
@@ -371,16 +384,14 @@ export default function MaterialView({ mode }: { mode: Mode }) {
           <CheckSquare size={15} aria-hidden="true" />
           <b>已选 {picked.length} 个</b>
           <button type="button" className="al-btn">
-            批量下载
-          </button>
-          <button type="button" className="al-btn">
             加入收藏
           </button>
           <button type="button" className="al-btn ghost" onClick={() => setPicked([])}>
             取消选择
           </button>
-          <button type="button" className="al-btn dark">
-            推送到千川 · {picked.length}
+          <button type="button" className="al-btn dark" onClick={() => doExport(picked)}>
+            <Download size={14} aria-hidden="true" />
+            导出 · {picked.length}
           </button>
         </div>
       )}
@@ -422,13 +433,13 @@ function DateField({ label }: { label: string }) {
   );
 }
 
-export function StatusPill({ s, plans }: { s: string; plans?: number }) {
-  const cls = s === '已投放' ? 'ok' : s === '已归档' ? 'mute' : 'wait';
+export function StatusPill({ s, at }: { s: string; at?: string }) {
+  const cls = s === '已导出' ? 'ok' : s === '已归档' ? 'mute' : 'wait';
   return (
     <span className={`al-status ${cls}`}>
       <i aria-hidden="true" />
       {s}
-      {plans ? ` · ${plans} 个计划` : ''}
+      {at ? ` · ${at}` : ''}
     </span>
   );
 }
@@ -488,7 +499,7 @@ function Card({
           {m.date}
         </small>
         <div className="al-card-tags">
-          <StatusPill s={m.status} plans={m.plans} />
+          <StatusPill s={m.status} at={m.exportedAt} />
           <span className="al-entry">{m.entry}</span>
         </div>
       </div>

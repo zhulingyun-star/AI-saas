@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useMemo, useState } from 'react';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { post, put } from '../../api';
@@ -330,7 +331,7 @@ export default function StepDirBoard({
       {sb.stale && (
         <Notice
           tone="warn"
-          title="方向改过了，分镜还是按改之前的方向写的"
+          title="方向已变更，当前分镜基于变更前的方向"
           actions={
             <Btn size="xs" onClick={() => setRewrite(true)}>
               按新方向重写分镜
@@ -376,7 +377,7 @@ export default function StepDirBoard({
                 <div className="gy-tkrow">
                   <span>这一镜的任务</span>
                   {editing ? (
-                    <select
+                    <GySelect
                       className="gy-select"
                       aria-label={`镜头 ${i + 1} 的任务`}
                       value={s.task}
@@ -386,7 +387,7 @@ export default function StepDirBoard({
                       {flow.options.tasks.map((t) => (
                         <option key={t}>{t}</option>
                       ))}
-                    </select>
+                    </GySelect>
                   ) : s.task ? (
                     <i className={`gy-tkb ${taskClass(s.task)}`}>{s.task}</i>
                   ) : (
@@ -403,7 +404,7 @@ export default function StepDirBoard({
                         maxLength={1000}
                         aria-label={`镜头 ${i + 1} 的画面`}
                         value={s.visual}
-                        placeholder="这一镜怎么拍：谁、在哪、做什么动作、拍到商品哪里"
+                        placeholder="本镜画面：人物、场景、动作与商品露出部位"
                         onChange={(e) => setShot(i, { visual: e.target.value })}
                       />
                     </label>
@@ -470,7 +471,7 @@ export default function StepDirBoard({
                   <dl>
                     <dt>画面</dt>
                     <dd>
-                      {s.visual || <em className="miss">还没写：点「编辑分镜」写这一镜怎么拍</em>}
+                      {s.visual || <em className="miss">未填写：点击「编辑分镜」补充本镜画面</em>}
                     </dd>
                     <dt>台词</dt>
                     <dd className="nl">

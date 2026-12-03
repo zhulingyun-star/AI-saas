@@ -141,7 +141,7 @@ export default function ProductList() {
         />
       </div>
       {error ? (
-        <Notice tone="error" title="商品库没加载出来">
+        <Notice tone="error" title="商品库加载失败">
           {(error as Error).message}
         </Notice>
       ) : isPending ? (

@@ -1,3 +1,4 @@
+import GySelect from '../gy/Select';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -183,7 +184,7 @@ export default function Studio() {
         ) : (
           <span>未归入交付项目</span>
         )}
-        <Link to="/tasks">分工与接力</Link>
+        
         <Link to="/gallery">样片拍法</Link>
       </div>
       {form.config.creationMode === 'VIDEO_REMAKE' && <p className="hint">已按参考片结构创建二创分镜。请核对每镜的商品画面、参考素材和新台词；参考片未作为成片素材使用。
@@ -252,14 +253,14 @@ export default function Studio() {
                   />
                 </Field>
                 <Field label="内容平台">
-                  <select value={form.platform} onChange={(e) => set('platform', e.target.value)}>
+                  <GySelect value={form.platform} onChange={(e) => set('platform', e.target.value)}>
                     {['抖音', '小红书', 'TikTok', '视频号'].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
-                  </select>
+                  </GySelect>
                 </Field>
                 <Field label="所属交付项目">
-                  <select
+                  <GySelect
                     value={String(form.config.campaignId ?? '')}
                     onChange={(e) => set('config', { ...form.config, campaignId: e.target.value })}
                   >
@@ -271,7 +272,7 @@ export default function Studio() {
                           {c.name}
                         </option>
                       ))}
-                  </select>
+                  </GySelect>
                 </Field>
               </div>
               <details>
@@ -280,18 +281,18 @@ export default function Studio() {
                 </summary>
                 <div className="form-grid">
                   <Field label="商品品类">
-                    <select value={form.category} onChange={(e) => set('category', e.target.value)}>
+                    <GySelect value={form.category} onChange={(e) => set('category', e.target.value)}>
                       {categories.map((c) => (
                         <option key={c}>{c}</option>
                       ))}
-                    </select>
+                    </GySelect>
                   </Field>
                   <Field label="内容拍法">
-                    <select value={form.format} onChange={(e) => set('format', e.target.value)}>
+                    <GySelect value={form.format} onChange={(e) => set('format', e.target.value)}>
                       {[...new Set([...formats, ...recipes.map((r) => r.format)])].map((c) => (
                         <option key={c}>{c}</option>
                       ))}
-                    </select>
+                    </GySelect>
                   </Field>
                   <Field label="成片时长 / 秒">
                     <input
@@ -338,7 +339,7 @@ export default function Studio() {
                     ['GARMENT', '服装参考', 'garmentId'],
                   ].map(([kind, label, key]) => (
                     <Field key={key} label={label}>
-                      <select
+                      <GySelect
                         value={String(form.config[key] ?? '')}
                         onChange={(e) => set('config', { ...form.config, [key]: e.target.value })}
                       >
@@ -350,7 +351,7 @@ export default function Studio() {
                               {a.name}
                             </option>
                           ))}
-                      </select>
+                      </GySelect>
                     </Field>
                   ))}
                   <Field label="行动文案">
@@ -439,7 +440,7 @@ export default function Studio() {
               </div>
               {notice && <div className="caption">{notice}</div>}
               <Field label="默认画面素材">
-                <select
+                <GySelect
                   value=""
                   onChange={(e) => {
                     const assetId = e.target.value;
@@ -456,7 +457,7 @@ export default function Studio() {
                       {a.name}
                     </option>
                   ))}
-                </select>
+                </GySelect>
               </Field>
               {!form.shots.length && (
                 <Empty title="尚未建立镜头单" description="生成编导草稿，或手动添加镜头。" />
@@ -675,7 +676,7 @@ export default function Studio() {
             </Field>
           </div>
           <Field label="实际画面素材">
-            <select
+            <GySelect
               disabled={edit.locked}
               value={edit.assetId ?? ''}
               onChange={(e) => updateShot(editing, { assetId: e.target.value || null })}
@@ -686,7 +687,7 @@ export default function Studio() {
                   {a.name}
                 </option>
               ))}
-            </select>
+            </GySelect>
           </Field>
           <div className="row between">
             <button

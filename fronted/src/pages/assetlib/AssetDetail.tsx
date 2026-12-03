@@ -132,8 +132,6 @@ export default function AssetDetail({
                   修改
                 </button>
               </Row>
-              <Row k="关联店铺">未关联</Row>
-              <Row k="投放计划">{m.plans} 个</Row>
             </section>
             <section className="al-two">
               <h3>时间与状态</h3>
@@ -141,10 +139,10 @@ export default function AssetDetail({
               <Row k="入库时间">{m.date} 12:04</Row>
               <Row k="交付时间">{m.date}</Row>
               <Row k="入库类型">{m.entry}</Row>
-              <Row k="素材状态">
+              <Row k="导出状态">
                 <StatusPill s={m.status} />
               </Row>
-              <Row k="投放渠道">{m.plans ? '千川' : '未关联'}</Row>
+              <Row k="导出时间">{m.exportedAt || '还没导出过'}</Row>
             </section>
             <section>
               <h3>素材标签</h3>

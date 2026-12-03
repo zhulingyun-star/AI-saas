@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FolderInput, LayoutDashboard, Pencil, Plus } from 'lucide-react';
@@ -102,7 +103,7 @@ export default function ProjectList() {
         />
       </div>
       {error ? (
-        <Notice tone="error" title="项目没加载出来">
+        <Notice tone="error" title="项目加载失败">
           {(error as Error).message}
         </Notice>
       ) : isPending ? (
@@ -254,7 +255,7 @@ export default function ProjectList() {
           }
         >
           <Field label={`把「${moving.name}」放进`} htmlFor="pj-move">
-            <select
+            <GySelect
               id="pj-move"
               className="gy-select"
               value={moveTo}
@@ -266,7 +267,7 @@ export default function ProjectList() {
                   {folderPath(folders, f.id)}
                 </option>
               ))}
-            </select>
+            </GySelect>
           </Field>
           {err && <Notice tone="error">{err}</Notice>}
         </Dialog>

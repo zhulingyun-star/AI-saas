@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
 import { ApiError, post, put } from '../../api';
@@ -21,11 +22,11 @@ const EXAMPLES = ['想拍一条霸总反转短剧', '泰式广告，先惨后爽
 const REF_EXAMPLES = [
   '照参考视频的剧情，人物换成小猫',
   '保留节奏，换成我们的商品',
-  '先说说有哪几种改法',
+  '有哪些改编方式',
 ];
 const OWN = '__own__';
 const SCENE_FIELDS = ['place', 'action', 'lines', 'mood', 'product'] as const;
-/** 一处改动落在剧本哪里：返回要高亮的 key（和 data-chg 对上） */
+/** 一处改动落在剧本哪里：返回要高亮的 key（和 data-chg 匹配） */
 export function changeKeys(changes: string[]) {
   const out = new Set<string>();
   for (const c of changes) {
@@ -41,7 +42,7 @@ export const removedCount = (changes: string[]) =>
 const cloneScript = (s: StoryScript): StoryScript => JSON.parse(JSON.stringify(s));
 type Pending = { text: string; state: 'sending' | 'failed'; error?: string; conflict?: boolean };
 
-/** 第 2 步 剧本：左边和 AI 对话，右边是结构化的剧本，随对话更新；也可以直接改。确认按钮在顶部操作栏。 */
+/** 第 2 步 剧本：左边和 AI 对话，右边是结构化的剧本，随对话更新；也可直接修改。确认按钮在顶部操作栏。 */
 export default function StoryScriptStep({ flow: f, apply, go, reload }: StoryStepProps) {
   const { client, notify } = useWorkspace();
   const pid = f.project.id;
@@ -165,7 +166,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
     ownStyle !== null ? OWN : !curStyle || styles.includes(curStyle) ? curStyle : OWN;
   const promoDirty = promo.trim() !== f.setup.promo;
   const setupBar = (
-    <Card className="gy-ssetup" aria-label="这条怎么拍">
+    <Card className="gy-ssetup" aria-label="拍摄设置">
       <span className="k">参考视频</span>
       <span className="v">
         <StoryRefChips
@@ -187,7 +188,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
         风格
       </label>
       <span className="v">
-        <select
+        <GySelect
           id="story-style"
           className="gy-select"
           value={styleValue}
@@ -204,7 +205,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
             </option>
           ))}
           <option value={OWN}>自己写…</option>
-        </select>
+        </GySelect>
         {styleValue === OWN && (
           <form
             className="gy-row"
@@ -216,8 +217,8 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
             <input
               className="gy-input"
               maxLength={40}
-              aria-label="自己写风格"
-              placeholder="比如：复古港风、黏土动画"
+              aria-label="自定义风格"
+              placeholder="例如：复古港风、黏土动画"
               value={ownStyle ?? curStyle}
               disabled={busy || editing}
               onChange={(e) => setOwnStyle(e.target.value)}
@@ -245,7 +246,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
           className="gy-input"
           maxLength={300}
           value={promo}
-          placeholder="比如：双十一直降 6 折；拍一到手 6 袋；送 6 包试吃（没有就空着）"
+          placeholder="比如：双十一直降 6 折；拍一到手 6 袋；送 6 包试吃（选填）"
           onChange={(e) => setPromo(e.target.value)}
         />
         {promoDirty && (
@@ -323,12 +324,12 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
   );
 
   const chat = (
-    <Card className={`gy-chat${f.aiEnabled ? '' : ' off'}`} aria-label="和 AI 聊剧本">
+    <Card className={`gy-chat${f.aiEnabled ? '' : ' off'}`} aria-label="与 AI 共创剧本">
       <div className="hd">
-        <b>和 AI 聊剧本</b>
+        <b>与 AI 共创剧本</b>
         <label className="gy-chatp">
           <span>给谁看</span>
-          <select
+          <GySelect
             className="gy-select"
             aria-label="给谁看"
             value={f.settings.personaName}
@@ -340,11 +341,11 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
                 {p.name}
               </option>
             ))}
-          </select>
+          </GySelect>
         </label>
       </div>
       {!f.aiEnabled && (
-        <Notice tone="info" title="还没配置文字模型，暂时不能对话">
+        <Notice tone="info" title="未配置文字模型，暂不可对话">
           剧本和分镜可以自己写。
         </Notice>
       )}
@@ -353,7 +354,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
           <div className="gy-chatempty">
             {f.aiEnabled ? (
               <>
-                <b>说说想拍什么，先一起商量</b>
+                <b>描述创作想法，与 AI 讨论后再生成剧本</b>
                 <span className="gy-row wrap">
                   {(f.setup.references.length ? REF_EXAMPLES : EXAMPLES).map((x) => (
                     <button key={x} type="button" className="gy-chip" onClick={() => setText(x)}>
@@ -470,7 +471,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
                 ? '先保存或取消正在改的剧本'
                 : sc.saved
                   ? '比如：第二场改成雨夜'
-                  : '说说想拍什么，比如：照参考视频改成小猫版'
+                  : '描述创作想法，例如：参照参考视频改编为小猫版'
           }
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -552,7 +553,7 @@ export function ScriptView({
       <div className="gy-lockc">
         <b>还没有剧本</b>
         <span className="gy-muted">
-          {flow.aiEnabled ? '在对话框里说说想拍什么。' : '点顶部「自己写」。'}
+          {flow.aiEnabled ? '在对话框中描述创作想法。' : '点顶部「自己写」。'}
         </span>
       </div>
     );
@@ -731,7 +732,7 @@ function ScriptForm({
           list="story-styles"
           value={s.style ?? ''}
           aria-label="剧本风格"
-          placeholder="选一个，或自己写"
+          placeholder="选择或自定义"
           onChange={(e) => set({ style: e.target.value })}
         />
         <datalist id="story-styles">
@@ -1095,7 +1096,7 @@ export function LinesEdit({
         return (
           <div className="ln" key={j}>
             <span className="gy-row">
-              <select
+              <GySelect
                 className="gy-select"
                 aria-label={`${label}第 ${j + 1} 句是谁说`}
                 value={l.who}
@@ -1104,7 +1105,7 @@ export function LinesEdit({
                 {opts.map((w) => (
                   <option key={w}>{w}</option>
                 ))}
-              </select>
+              </GySelect>
               <input
                 className="gy-input"
                 maxLength={60}

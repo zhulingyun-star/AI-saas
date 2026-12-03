@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,7 +36,7 @@ const MODES: [NewMode | 'PRO', string, string, string, typeof Film, boolean][] =
   ['REMAKE', '复刻', '照参考视频的结构和节奏，换成你的商品。', '主推', Film, false],
   ['ONE_CLICK', '简易', '资料齐了，自动出方向、分镜和成片。', '', Sparkles, false],
   ['PRO', '专业', '和 AI 对话出方向和分镜，细调镜头数和时长。', '即将开放', MessagesSquare, true],
-  ['STORY', '故事', '说一句想拍的故事，AI 写成剧本和分镜。', '', Users, false],
+  ['STORY', '短剧', '剧情化带货，从人物设定生成完整剧本与分镜。', '', Users, false],
 ];
 const MODE_PARAM: Record<string, NewMode> = {
   remake: 'REMAKE',
@@ -324,7 +325,7 @@ export default function ProjectNew() {
                 onChange={(e) => setName(e.target.value)}
               />
               <label htmlFor="pj-folder">放进文件夹</label>
-              <select
+              <GySelect
                 id="pj-folder"
                 className="gy-select"
                 value={folderId}
@@ -336,7 +337,7 @@ export default function ProjectNew() {
                     {folderPath(folders, f.id)}
                   </option>
                 ))}
-              </select>
+              </GySelect>
             </div>
           </Card>
           <Card className="gy-pjs">
@@ -373,7 +374,7 @@ export default function ProjectNew() {
                   aria-label="商品事实"
                   value={facts}
                   disabled={!product}
-                  placeholder="只写能证明的外观和卖点"
+                  placeholder="仅填写可证实的外观与卖点"
                   onChange={(e) => {
                     setFacts(e.target.value);
                     setFactsOk(false);

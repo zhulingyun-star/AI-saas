@@ -13,7 +13,7 @@ export const HOOK_TYPES: readonly [string, string][] = [
   ['反常识型', '先说一句和常识反着来的话'],
   ['对比型', '左右或前后放一起看'],
   ['结果前置型', '先给结果，再讲怎么来的'],
-  ['价格型', '直接说价格或优惠'],
+  ['价格型', '直接呈现价格或优惠'],
   ['人群锁定型', '开口点名“谁该看”'],
   ['悬念型', '先抛问题，不马上给答案'],
   ['身份代入型', '让观众代入一个身份'],
@@ -115,7 +115,7 @@ export function boardLabel(b: RefBoard | undefined): [string, 'ok' | 'check' | '
   if (!b || b.status === 'EMPTY') return ['还没拆解', 'none'];
   if (isRunning(b.status)) return ['拆解中', 'check'];
   if (b.status === 'FAILED')
-    return b.hasReport ? ['已拆解 · 最近一次重拆没成功', 'check'] : ['拆解没成功', 'bad'];
+    return b.hasReport ? ['已拆解 · 最近一次重新拆解失败', 'check'] : ['拆解失败', 'bad'];
   return ['已拆解', 'ok'];
 }
 

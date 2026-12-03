@@ -1,3 +1,4 @@
+import GySelect from '../gy/Select';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -120,7 +121,7 @@ export default function ProjectVideoStart({ campaign, remake, productionMode = '
           {remake && <label className="checkbox-line"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />已核对以上事实和素材使用权</label>}
         </div>
         <div>
-          <Field label="发布平台"><select value={platform} onChange={e => setPlatform(e.target.value)}>{['抖音','小红书','TikTok','视频号'].map(p => <option key={p}>{p}</option>)}</select></Field>
+          <Field label="发布平台"><GySelect value={platform} onChange={e => setPlatform(e.target.value)}>{['抖音','小红书','TikTok','视频号'].map(p => <option key={p}>{p}</option>)}</GySelect></Field>
           <Field label="视频时长（秒）"><input type="number" min={4} max={30} value={duration} onChange={e => setDuration(Number(e.target.value))} /></Field>
           <p className="caption">{remake ? '先创建二创草稿，不会提交视频生成。' : productionMode === 'ONE_CLICK' ? oneClickUnavailable ? system.isPending ? '正在检查文字模型与视频生成服务…' : !system.data?.videoProviderConnected ? '视频生成服务未启用，当前不能使用一键成片。' : '文字模型未启用，当前不能使用一键成片。' : '确认后后台自动生成创作框架和分镜，并提交视频供应商。文字模型和视频生成可能产生费用。' : '先创建草稿并生成创作框架，确认后再生成分镜与视频。'}</p>
           {remake && <button className="primary" disabled={!canContinue} onClick={() => void action.run(createVideo)}>{nextLabel}</button>}

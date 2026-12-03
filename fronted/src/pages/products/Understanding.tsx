@@ -53,7 +53,7 @@ export function UnderstandingCard({ anchor }: { anchor: string }) {
     );
   if (query.error || !u)
     return (
-      <Notice tone="error" title="商品理解没加载出来">
+      <Notice tone="error" title="商品理解加载失败">
         {(query.error as Error)?.message}
       </Notice>
     );
@@ -136,7 +136,7 @@ export function UnderstandingCard({ anchor }: { anchor: string }) {
                     <button
                       type="button"
                       className="t"
-                      title="点一下修改"
+                      title="点击修改"
                       disabled={busy}
                       onClick={() => setEditing(`${k}:${i}`)}
                     >

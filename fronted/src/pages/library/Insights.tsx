@@ -15,7 +15,7 @@ import { VideoCard } from './parts';
 
 const TIRED_RULE = '点击率掉了 30% 以上、负反馈超过 0.8%、有效播放低于 25%（用 3 秒留存看）';
 
-/** 哪种赢了：把填了投放数据的成片按一个维度分组，比平均点击率、转化率、投产比。只用真实填的数据。 */
+/** 效果对比：把填了投放数据的成片按单一维度分组，对比平均点击率、转化率与投产比。只用真实填的数据。 */
 export function WinView({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -42,17 +42,17 @@ export function WinView({ embedded = false }: { embedded?: boolean }) {
   return (
     <div className={embedded ? 'gy-stack' : 'gy-page gy-new'}>
       {embedded ? (
-        <span className="gy-fine">按一个维度分组，比平均点击率、转化率、投产比。</span>
+        <span className="gy-fine">按单一维度分组，对比平均点击率、转化率与投产比。</span>
       ) : (
-        <PageHead title="哪种赢了" description="按一个维度分组，比平均点击率、转化率、投产比。" />
+        <PageHead title="效果对比" description="按单一维度分组，对比平均点击率、转化率与投产比。" />
       )}
       {isPending ? (
         <span className="gy-muted">正在加载…</span>
       ) : !withData.length ? (
-        <EmptyState title="还没有成片填了投放数据，比不出来" icon={<Trophy size={22} />}>
+        <EmptyState title="暂无投放数据，无法对比" icon={<Trophy size={22} />}>
           <span className="gy-row">
             <Btn variant="primary" onClick={() => navigate('/library')}>
-              去给成片填数据
+              补充成片投放数据
             </Btn>
             <Btn onClick={() => navigate('/library/data/import')}>导入投放表格</Btn>
           </span>
@@ -126,7 +126,7 @@ function TiredCard({ list }: { list: ReturnType<typeof useVideoLibrary>['videos'
   return (
     <Card className="gy-pjs">
       <h3>
-        该换新了
+        素材衰退
         <small>
           {list.length} 条 · 判断依据：{TIRED_RULE}
         </small>
@@ -149,7 +149,7 @@ function TiredCard({ list }: { list: ReturnType<typeof useVideoLibrary>['videos'
   );
 }
 
-/** 该换新了：只看填了投放数据、并且碰到了信号的成片 */
+/** 素材衰退：只看填了投放数据、并且碰到了信号的成片 */
 export function TiredView({ embedded = false }: { embedded?: boolean }) {
   const navigate = useNavigate();
   const { videos, isPending } = useVideoLibrary();
@@ -160,16 +160,16 @@ export function TiredView({ embedded = false }: { embedded?: boolean }) {
       {embedded ? (
         <span className="gy-fine">判断依据：{TIRED_RULE}。至少 3 条有曝光的记录。</span>
       ) : (
-        <PageHead title="该换新了" description={`判断依据：${TIRED_RULE}。至少 3 条有曝光的记录。`}>
+        <PageHead title="素材衰退" description={`判断依据：${TIRED_RULE}。至少 3 条有曝光的记录。`}>
           <Btn onClick={() => navigate('/library/data/import')}>导入投放表格</Btn>
         </PageHead>
       )}
       {isPending ? (
         <span className="gy-muted">正在加载…</span>
       ) : !withData.length ? (
-        <EmptyState title="还没有成片填了投放数据，判断不了" icon={<Flame size={22} />}>
+        <EmptyState title="暂无投放数据，无法判断" icon={<Flame size={22} />}>
           <Btn variant="primary" onClick={() => navigate('/library')}>
-            去给成片填数据
+            补充成片投放数据
           </Btn>
         </EmptyState>
       ) : !tired.length ? (
@@ -188,7 +188,7 @@ export function TiredView({ embedded = false }: { embedded?: boolean }) {
             ))}
           </div>
           <p className="gy-muted">
-            {tired.length} 条该换新了 · 共 {withData.length} 条成片填了投放数据。
+            {tired.length} 条素材衰退 · 共 {withData.length} 条成片有投放数据。
           </p>
         </>
       )}

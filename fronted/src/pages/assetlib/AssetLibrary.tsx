@@ -4,17 +4,15 @@ import { RotateCw } from 'lucide-react';
 import { LIB_TABS, type LibTab } from './data';
 import MaterialView from './MaterialView';
 import TaskView from './TaskView';
-import GoodsTab from './GoodsTab';
-import TemplatesTab from './TemplatesTab';
-import RefLibTab from './RefLibTab';
+import SubLib from './SubLib';
 import './assetlib.css';
 
 const fmt = (n?: number) =>
   n == null ? '' : n >= 10000 ? `${(n / 10000).toFixed(1)}万` : String(n);
 
 /**
- * 资产库：顶部一排胶囊页签切换八个库；「成片产出」再分素材视图 / 任务视图。
- * 布局参考 Wellflow 资产库，数据先用示例。
+ * 资产库：顶部一排页签：成片、我的上传、我的收藏，加上套版模板、模特库、穿搭库、场景库四个分库。
+ * 「成片」再分素材视图 / 任务视图。成片数据先用示例。
  */
 export default function AssetLibrary() {
   const [params, setParams] = useSearchParams();
@@ -30,14 +28,11 @@ export default function AssetLibrary() {
   };
   const body = useMemo(() => {
     switch (tab) {
-      case 'products':
-        return <GoodsTab />;
       case 'templates':
-        return <TemplatesTab />;
       case 'models':
       case 'outfits':
       case 'scenes':
-        return <RefLibTab kind={tab} />;
+        return <SubLib key={tab} kind={tab} />;
       case 'uploads':
         return <MaterialView mode="uploads" />;
       case 'favorites':

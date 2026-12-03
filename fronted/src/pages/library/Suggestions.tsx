@@ -23,7 +23,7 @@ import {
 import { NameCell, Thumb } from './DataBoard';
 import { TiredView } from './Insights';
 
-const TABS = ['待处理', '已接受', '已执行', '已忽略', '该换新了', '规则'] as const;
+const TABS = ['待处理', '已接受', '已执行', '已忽略', '素材衰退', '规则'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_STATUS: Partial<Record<Tab, SuggestionStatus>> = {
   待处理: 'PENDING',
@@ -32,14 +32,14 @@ const TAB_STATUS: Partial<Record<Tab, SuggestionStatus>> = {
   已忽略: 'REJECTED',
 };
 const KEY: Record<string, Tab> = {
-  tired: '该换新了',
+  tired: '素材衰退',
   rules: '规则',
   accepted: '已接受',
   done: '已执行',
   rejected: '已忽略',
 };
 const PARAM_OF: Partial<Record<Tab, string>> = {
-  该换新了: 'tired',
+  素材衰退: 'tired',
   规则: 'rules',
   已接受: 'accepted',
   已执行: 'done',
@@ -111,7 +111,7 @@ export default function Suggestions() {
     <div className="gy-page gy-new">
       <PageHead
         title="投放建议"
-        description="按投放数据给出建议。只记录你的决定，操作请到千川后台。"
+        description="基于投放数据生成建议，此处仅记录处理结果，实际操作请在千川后台完成。"
       >
         {can && (
           <Btn busy={busy} onClick={() => void scan()}>
@@ -134,7 +134,7 @@ export default function Suggestions() {
         ))}
       </div>
       {err && <Notice tone="error">{err}</Notice>}
-      {tab === '该换新了' ? (
+      {tab === '素材衰退' ? (
         <TiredView embedded />
       ) : tab === '规则' ? (
         <Rules can={can} />

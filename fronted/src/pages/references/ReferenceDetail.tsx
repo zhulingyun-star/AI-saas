@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -83,7 +84,7 @@ export default function ReferenceDetail() {
           <ChevronLeft size={14} aria-hidden="true" />
           返回参考视频库
         </button>
-        <Notice tone="error" title="没找到这条参考视频">
+        <Notice tone="error" title="未找到该参考视频">
           {(detail.error as Error | null)?.message ?? '它可能已经被删除了。'}
         </Notice>
       </div>
@@ -192,7 +193,7 @@ export default function ReferenceDetail() {
         </>
       ) : board.data?.status === 'FAILED' ? (
         <>
-          <b>拆解没成功</b>
+          <b>拆解失败</b>
           <span>{board.data.error || '视频处理或读片出了问题。'}</span>
           {enabled && (
             <Btn variant="primary" onClick={() => setDialog('redo')}>
@@ -242,7 +243,7 @@ export default function ReferenceDetail() {
             {labels ? (
               <label className="gy-rtask">
                 任务
-                <select
+                <GySelect
                   className="gy-select"
                   aria-label={`镜头 ${i + 1} 的任务`}
                   value={labels.tasks[s.id] ?? ''}
@@ -254,7 +255,7 @@ export default function ReferenceDetail() {
                   {SHOT_TASKS.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
-                </select>
+                </GySelect>
               </label>
             ) : (
               <span className="gy-rtask">
@@ -425,7 +426,7 @@ export default function ReferenceDetail() {
         </Notice>
       )}
       {!running && board.data?.status === 'FAILED' && report && (
-        <Notice tone="warn" title="最近一次重新拆解没成功，下面是之前的结果">
+        <Notice tone="warn" title="最近一次重新拆解失败，以下为上一次的结果">
           {board.data.error}
         </Notice>
       )}
@@ -583,7 +584,7 @@ export default function ReferenceDetail() {
           }
         >
           <Field label="放进文件夹" htmlFor="ref-move">
-            <select
+            <GySelect
               id="ref-move"
               className="gy-select"
               value={moveTo}
@@ -595,7 +596,7 @@ export default function ReferenceDetail() {
                   {folderPath(folders, f.id)}
                 </option>
               ))}
-            </select>
+            </GySelect>
           </Field>
           {dialogErr && <Notice tone="error">{dialogErr}</Notice>}
         </Dialog>

@@ -1,26 +1,12 @@
+import GySelect from './Select';
 import { useEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import {
-  BookOpen,
-  ChartNoAxesCombined,
-  ChevronDown,
-  Receipt,
-  Film,
-  Images,
-  LayoutDashboard,
-  ListTodo,
-  LogOut,
-  Mic,
-  PanelLeft,
-  Plus,
-  Shirt,
-  User,
-} from 'lucide-react';
+import { LogOut, PanelLeft, Plus, Receipt } from 'lucide-react';
 import type { Client } from '../types';
 import ProductSidebar from '../pages/products/Sidebar';
 import ReferenceSidebar from '../pages/references/Sidebar';
 import ProjectSidebar from '../pages/projects/Sidebar';
-import LibrarySidebar from '../pages/library/Sidebar';
+import LibrarySidebar, { LaunchSidebar } from '../pages/library/Sidebar';
 import TeamSidebar from '../pages/team/Sidebar';
 import HomeSidebar from '../pages/home/HomeSidebar';
 
@@ -36,37 +22,12 @@ type Section = {
 
 /** 顶部五个主栏目。旧页面先挂在对应栏目下，原有路由都还能直接打开。 */
 export const SECTIONS: Section[] = [
-  {
-    key: 'home',
-    label: '首页',
-    home: '/home',
-    paths: ['/home', '/experts', '/workspace', '/workbench', '/product-set', '/detail-page'],
-  },
+  { key: 'home', label: '首页', home: '/home', paths: ['/home', '/create'] },
   {
     key: 'proj',
     label: '项目',
     home: '/',
-    paths: [
-      '/',
-      '/p',
-      '/campaigns',
-      '/projects',
-      '/tasks',
-      '/content',
-      '/batch',
-      '/studio',
-      '/presets',
-    ],
-    groups: [
-      [
-        '项目',
-        [
-          { to: '/', label: '全部项目', icon: LayoutDashboard, also: ['/projects'] },
-          { to: '/tasks', label: '我的待办', icon: ListTodo },
-        ],
-      ],
-      ['资料', [{ to: '/presets', label: '客户知识', icon: BookOpen }]],
-    ],
+    paths: ['/', '/p', '/campaigns', '/projects', '/content', '/batch', '/studio'],
   },
   { key: 'goods', label: '商品库', home: '/products', paths: ['/products'] },
   { key: 'refs', label: '参考视频', home: '/references', paths: ['/references', '/reference'] },
@@ -80,57 +41,37 @@ export const SECTIONS: Section[] = [
       '/gallery',
       '/queue',
       '/review',
-      '/analytics',
       '/assets',
       '/models',
       '/wardrobe',
       '/voices',
     ],
-    groups: [
-      ['成片', [{ to: '/library', label: '全部成片', icon: Film }]],
-      [
-        '数据',
-        [
-          {
-            to: '/library/data/materials',
-            label: '投流看板',
-            icon: ChartNoAxesCombined,
-            also: ['/library/data'],
-          },
-          {
-            to: '/library/data/import',
-            label: '数据导入',
-            icon: ChartNoAxesCombined,
-            also: ['/library/import'],
-          },
-          { to: '/library/data/suggestions', label: '投放建议', icon: ChartNoAxesCombined },
-        ],
-      ],
-      [
-        '生产资料',
-        [
-          { to: '/assets', label: '全部素材', icon: Images },
-          { to: '/models', label: '模特', icon: User },
-          { to: '/wardrobe', label: '服装搭配', icon: Shirt },
-          { to: '/voices', label: '声音', icon: Mic },
-        ],
-      ],
-    ],
   },
-  { key: 'launch', label: '投放台', home: '/launch/dashboard', paths: ['/launch'] },
-  { key: 'kb', label: '知识库', home: '/knowledge', paths: ['/knowledge'] },
   {
-    key: 'team',
-    label: '团队管理',
-    home: '/team',
-    paths: ['/team'],
+    key: 'launch',
+    label: '投放台',
+    home: '/library/data/materials',
+    paths: ['/library/data', '/library/import', '/library/win', '/library/tired', '/analytics'],
   },
+  { key: 'kb', label: '知识库', home: '/knowledge', paths: ['/knowledge', '/presets'] },
+  { key: 'team', label: '团队管理', home: '/team', paths: ['/team', '/billing'] },
 ];
 
 const within = (pathname: string, base: string) =>
   base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(base + '/');
-export const sectionOf = (pathname: string) =>
-  SECTIONS.find((s) => s.paths.some((p) => within(pathname, p))) ?? SECTIONS[1];
+/** 一个地址可能同时落在两个栏目的前缀里（/library 和 /library/data），取最长的那个 */
+const matchOf = (pathname: string) => {
+  let best: Section | undefined;
+  let len = -1;
+  for (const s of SECTIONS)
+    for (const p of s.paths)
+      if (within(pathname, p) && p.length > len) {
+        best = s;
+        len = p.length;
+      }
+  return best;
+};
+export const sectionOf = (pathname: string) => matchOf(pathname) ?? SECTIONS[1];
 
 function readCollapsed() {
   try {
@@ -168,9 +109,9 @@ export default function Shell({
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const section = sectionOf(pathname);
   /** 费用明细等不属于任何栏目的页面，顶部不高亮 */
-  const activeKey = SECTIONS.find((s) => s.paths.some((p) => within(pathname, p)))?.key;
+  const activeKey = matchOf(pathname)?.key;
   /** 这些页面自带左侧分类，不显示框架左栏 */
-  const bare = ['/asset-library', '/launch', '/knowledge', '/workbench', '/billing'].some((p) =>
+  const bare = ['/asset-library', '/knowledge', '/billing', '/create'].some((p) =>
     pathname.startsWith(p),
   );
   const toggle = () => {
@@ -182,7 +123,6 @@ export default function Shell({
       /* 浏览器不让存也没关系 */
     }
   };
-  if (pathname.startsWith('/canvas')) return <div className="gy">{children}</div>;
   return (
     <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}>
       <header className="gy-top gy-new">
@@ -202,7 +142,7 @@ export default function Shell({
         <div className="gy-top-right">
           <span className="gy-client">
             客户
-            <select
+            <GySelect
               aria-label="切换客户"
               value={client.id}
               onChange={(e) => onSwitch(e.target.value)}
@@ -212,8 +152,7 @@ export default function Shell({
                   {c.name}
                 </option>
               ))}
-            </select>
-            <ChevronDown size={12} className="chev" aria-hidden="true" />
+            </GySelect>
             {canCreateClient && (
               <button
                 type="button"
@@ -258,6 +197,8 @@ export default function Shell({
               <ReferenceSidebar />
             ) : section.key === 'assets' ? (
               <LibrarySidebar />
+            ) : section.key === 'launch' ? (
+              <LaunchSidebar />
             ) : section.key === 'team' ? (
               <TeamSidebar />
             ) : (
@@ -292,7 +233,7 @@ export default function Shell({
           </aside>
         )}
         <main
-          className={`gy-main${pathname === '/home' || pathname === '/experts' ? ' gy-main-home' : ''}`}
+          className={`gy-main${pathname === '/home' ? ' gy-main-home' : ''}`}
           key={client.id}
         >
           {children}

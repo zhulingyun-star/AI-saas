@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -104,7 +105,7 @@ export default function ProjectDetail() {
           return legacy ? (
             <Notice
               tone="info"
-              title="这个项目还在旧的制作页里"
+              title="该项目仍使用旧版制作页"
               actions={
                 <Btn size="xs" variant="primary" onClick={() => navigate(legacy)}>
                   去旧页面打开
@@ -112,7 +113,7 @@ export default function ProjectDetail() {
               }
             ></Notice>
           ) : (
-            <Notice tone="error" title="项目没打开">
+            <Notice tone="error" title="项目加载失败">
               {message}
             </Notice>
           );
@@ -160,7 +161,7 @@ export default function ProjectDetail() {
         ? `${shots.length} 个镜头 · ${lineCount} 句台词 · 已确认`
         : f.storyboard.saved
           ? `${shots.length} 个镜头 · 编辑中，还没确认`
-          : `${shots.length} 个镜头 · 等你改成自己的`,
+          : `${shots.length} 个镜头 · 待改编`,
       f.storyboard.confirmed ? 'done' : f.storyboard.saved ? 'now' : 'wait',
     ],
     [
@@ -215,7 +216,7 @@ export default function ProjectDetail() {
       </div>
       <label className="gy-rrrail">
         <b>文件夹</b>
-        <select
+        <GySelect
           className="gy-select"
           aria-label="项目所在文件夹"
           value={p.folderId ?? ''}
@@ -237,7 +238,7 @@ export default function ProjectDetail() {
               {folderPath(folders, x.id)}
             </option>
           ))}
-        </select>
+        </GySelect>
       </label>
       <dl>
         <dt>创作方式</dt>

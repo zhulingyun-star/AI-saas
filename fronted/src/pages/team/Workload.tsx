@@ -32,7 +32,7 @@ export default function Workload() {
     <div className="gy-page gy-new">
       <PageHead
         title="工作负荷"
-        description="每个人手上有多少项目、多少版等着审。项目的负责人默认是建项目的人。只算你能进的客户。"
+        description="各成员在办项目数与待审版本数。项目负责人默认为创建人，仅统计你可访问的客户。"
       >
         <div className="gy-tm-seg" role="group" aria-label="查看方式">
           <button type="button" aria-pressed={by === 'member'} onClick={() => setBy('member')}>
@@ -44,7 +44,7 @@ export default function Workload() {
         </div>
       </PageHead>
       {w.error ? (
-        <Notice tone="error" title="工作负荷没读出来">
+        <Notice tone="error" title="工作负荷加载失败">
           {(w.error as Error).message}
         </Notice>
       ) : !data ? (
@@ -95,7 +95,7 @@ export default function Workload() {
           </div>
           {!projects ? (
             <Card>
-              <EmptyState title="你能进的客户里还没有项目" icon={<LayoutDashboard size={22} />}>
+              <EmptyState title="可访问的客户下暂无项目" icon={<LayoutDashboard size={22} />}>
                 <span>有人新建项目以后，这里会按人统计手上的项目、待审片和出片中的版本。</span>
               </EmptyState>
             </Card>
@@ -248,7 +248,7 @@ function Panel({ m, clientId }: { m: LoadMember; clientId: string }) {
                     打开
                   </Link>
                 ) : (
-                  <span className="gy-muted" title="切换到这个客户后才能打开">
+                  <span className="gy-muted" title="切换至该客户后可打开">
                     在别的客户
                   </span>
                 )}

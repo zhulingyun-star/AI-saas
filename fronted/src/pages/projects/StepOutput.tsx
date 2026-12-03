@@ -209,7 +209,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
     openEdit(v, kind[0]);
     notify(`已带上「${kind[1]}」的改法`);
     window.setTimeout(() => {
-      const el = document.querySelector<HTMLInputElement>('[aria-label="一句话说要怎么改"]');
+      const el = document.querySelector<HTMLInputElement>('[aria-label="修改要求"]');
       el?.scrollIntoView?.({ block: 'center' });
       el?.focus({ preventScroll: true });
     }, 80);
@@ -218,7 +218,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   const rewrite = (v: Version) =>
     edit &&
     void runIt(async () => {
-      if (!edit.ask.trim()) throw new Error('先写一句要怎么改');
+      if (!edit.ask.trim()) throw new Error('请先填写修改要求');
       try {
         const r = await post<{ segments: Segment[]; note: string }>(
           `/clients/${client.id}/projects/${flow.project.id}/versions/rewrite`,
@@ -508,7 +508,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                     <span className="gy-row">
                       <input
                         className="gy-input"
-                        aria-label="一句话说要怎么改"
+                        aria-label="修改要求"
                         value={edit.ask}
                         placeholder="例：第 5 镜改成上脚特写；开头再快一点"
                         onChange={(e) => setEdit({ ...edit, ask: e.target.value })}
@@ -721,10 +721,10 @@ export function Review({
         <span className="gy-row reason">
           <input
             className="gy-input"
-            aria-label={`第 ${v.no} 版差在哪`}
+            aria-label={`第 ${v.no} 版问题说明`}
             maxLength={300}
             value={reason}
-            placeholder="差在哪（必填），下一版会带上"
+            placeholder="问题说明（必填），将带入下一版"
             onChange={(e) => setReason(e.target.value)}
           />
           <Btn

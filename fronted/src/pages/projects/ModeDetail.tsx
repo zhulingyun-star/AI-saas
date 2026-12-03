@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Pencil } from 'lucide-react';
@@ -218,7 +219,7 @@ export default function ModeDetail({
       </div>
       <label className="gy-rrrail">
         <b>文件夹</b>
-        <select
+        <GySelect
           className="gy-select"
           aria-label="项目所在文件夹"
           value={p.folderId ?? ''}
@@ -240,7 +241,7 @@ export default function ModeDetail({
               {folderPath(folders, x.id)}
             </option>
           ))}
-        </select>
+        </GySelect>
       </label>
       <dl>
         <dt>创作方式</dt>
@@ -790,19 +791,19 @@ function OneClickSettingsCard({
         </span>
         <span className="gy-ocg">
           <span>给谁看</span>
-          <select
+          <GySelect
             className="gy-select"
             aria-label="给谁看"
             value={o.personaName}
             onChange={(e) => set({ personaName: e.target.value })}
           >
-            <option value="">{flow.aiEnabled ? '交给 AI 挑' : '不指定'}</option>
+            <option value="">{flow.aiEnabled ? '由 AI 选择' : '不指定'}</option>
             {flow.product.personas.map((p) => (
               <option key={p.id ?? p.name} value={p.name}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </GySelect>
         </span>
       </div>
       <label className="gy-ocbox">

@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Plus, Sparkles, X } from 'lucide-react';
@@ -219,7 +220,7 @@ export default function ProductNew() {
               <span className="ic">
                 <Plus size={24} aria-hidden="true" />
               </span>
-              <b>{dragging ? '松开就能添加' : '把商品图拖到这里'}</b>
+              <b>{dragging ? '松开即可添加' : '拖入商品图'}</b>
               <span>或点击选择，一次可以选多张 · JPG / PNG / WebP</span>
               <span className="gy-hint4" aria-hidden="true">
                 <span>正面</span>
@@ -255,7 +256,7 @@ export default function ProductNew() {
             />
           </Field>
           <Field label="放进文件夹" htmlFor="np-folder">
-            <select
+            <GySelect
               id="np-folder"
               className="gy-select"
               value={folderId}
@@ -267,7 +268,7 @@ export default function ProductNew() {
                   {folderPath(folders, f.id)}
                 </option>
               ))}
-            </select>
+            </GySelect>
           </Field>
           <div className="gy-need3">
             <div className={name.trim() ? 'ok' : ''}>

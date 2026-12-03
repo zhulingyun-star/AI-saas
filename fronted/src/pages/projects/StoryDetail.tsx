@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Pencil } from 'lucide-react';
@@ -157,7 +158,7 @@ export default function StoryDetail({
       </div>
       <label className="gy-rrrail">
         <b>文件夹</b>
-        <select
+        <GySelect
           className="gy-select"
           aria-label="项目所在文件夹"
           value={p.folderId ?? ''}
@@ -179,7 +180,7 @@ export default function StoryDetail({
               {folderPath(folders, x.id)}
             </option>
           ))}
-        </select>
+        </GySelect>
       </label>
       <dl>
         <dt>创作方式</dt>
@@ -222,7 +223,7 @@ export default function StoryDetail({
       </TopBar>
       <Card className="gy-pjs">
         <h3>
-          商品<small>在故事里是一个固定道具</small>
+          商品<small>在短剧里是一个固定道具</small>
         </h3>
         <ProductButton
           name={f.product.name}

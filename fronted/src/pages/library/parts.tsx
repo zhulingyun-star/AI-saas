@@ -8,7 +8,7 @@ import { fix, hookLabel, pct, personaLabel, reviewState, videoName, type VideoIt
 
 const pillTone = (tone: string) => (tone === 'ok' ? 'ok' : tone === 'wait' ? 'warn' : 'idle');
 
-/** 复制成片的标准命名（投到千川时粘贴，导入时就能对上）；没命名的写「未规范化」 */
+/** 复制成片的标准命名（投到千川时粘贴，导入时就能匹配）；没命名的写「未规范化」 */
 export function CopyName({ name, size = 'xs' }: { name?: string | null; size?: 'xs' | 'md' }) {
   const { notify } = useWorkspace();
   if (!name) return <span className="gy-unnamed">未规范化</span>;
@@ -33,7 +33,7 @@ export function CopyName({ name, size = 'xs' }: { name?: string | null; size?: '
   );
 }
 
-/** 成片卡片：商品图做封面（成片在详情里播放），审片状态、该换新了、来源和投放数据；下面一行是标准命名和「复制命名」 */
+/** 成片卡片：商品图做封面（成片在详情里播放），审片状态、素材衰退、来源和投放数据；下面一行是标准命名和「复制命名」 */
 export function VideoCard({ v, sort, extra }: { v: VideoItem; sort?: string; extra?: ReactNode }) {
   const { client } = useWorkspace();
   const [state, tone] = reviewState(v);
@@ -52,7 +52,7 @@ export function VideoCard({ v, sort, extra }: { v: VideoItem; sort?: string; ext
         <span className={`pv${v.ratio === '16:9' ? ' land' : ''}`}>
           {v.product?.coverId ? <img src={fileUrl(client.id, v.product.coverId)} alt="" /> : null}
           <span className={`gy-pill ${pillTone(tone)} st`}>{state}</span>
-          {v.tired.length > 0 && <span className="tired">该换新了</span>}
+          {v.tired.length > 0 && <span className="tired">素材衰退</span>}
           <span className="play" aria-hidden="true">
             <Play size={14} />
           </span>

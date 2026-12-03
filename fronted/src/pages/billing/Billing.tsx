@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Search } from 'lucide-react';
 import { Select } from '../assetlib/parts';
 import '../assetlib/assetlib.css';
-import '../launch/launch.css';
+import '../shared/panels.css';
 import './billing.css';
 
 const RANGES = ['近1天', '近3天', '近7天', '近1个月', '本月'];
@@ -67,6 +67,8 @@ export default function Billing() {
   const [range, setRange] = useState('近7天');
   const [tab, setTab] = useState('我的概览');
   const max = Math.max(...DAYS.map(([, v]) => v));
+  /** 免确认额度：默认 0，也就是每次都确认。还没接后端，改了只在这一页有效 */
+  const [limit, setLimit] = useState(0);
   return (
     <div className="bl gy-new">
       <header className="bl-head">
@@ -95,6 +97,30 @@ export default function Billing() {
           </div>
         </div>
       </header>
+      <section className="bl-confirm" aria-label="出片前确认费用">
+        <div>
+          <h2>出片费用确认</h2>
+          <p>
+            {limit > 0
+              ? `单次预计费用不超过 ¥${limit} 时自动出片，超出时需确认`
+              : '当前每次出片前均需确认；设置额度后，额度内的出片将自动执行'}
+          </p>
+        </div>
+        <label htmlFor="bl-limit">
+          免确认额度
+          <span>
+            ¥
+            <input
+              id="bl-limit"
+              type="number"
+              min={0}
+              step={1}
+              value={limit}
+              onChange={(e) => setLimit(Math.max(0, Number(e.target.value) || 0))}
+            />
+          </span>
+        </label>
+      </section>
       <div className="bl-cards">
         {[
           ['本期已核对净消耗', '¥85.10', ''],

@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useMemo, useState } from 'react';
 import { Plus, Sparkles, Trash2 } from 'lucide-react';
 import { post, put } from '../../api';
@@ -83,7 +84,7 @@ export function AdText({
             <FixButton hit={cur} onFix={(h, v) => (setOpen(null), onFix(h, v))} />
             {onIgnore && (
               <Btn size="xs" variant="ghost" onClick={() => (setOpen(null), onIgnore(cur))}>
-                没问题，忽略
+                无需修改，忽略
               </Btn>
             )}
           </span>
@@ -162,7 +163,7 @@ export function AdSummary({
                 {!readOnly && <FixButton hit={h} onFix={(x, v) => h.it.fix(x, v)} />}
                 {!readOnly && (
                   <Btn size="xs" variant="ghost" onClick={() => onIgnore(h.it.scope, h.it.text, h)}>
-                    没问题，忽略
+                    无需修改，忽略
                   </Btn>
                 )}
                 <Btn
@@ -267,7 +268,7 @@ export function ConvBar({
         )}
         {short && (
           <small className="gy-muted">
-            15 秒的收尾三段有一个就行。
+            15 秒视频的收尾三段满足其一即可。
           </small>
         )}
       </div>
@@ -458,7 +459,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
       {sb.stale && (
         <Notice
           tone="warn"
-          title="参考视频重新拆解过，这份分镜是按旧的拆解做的"
+          title="参考视频已重新拆解，当前分镜基于旧版拆解"
           actions={
             <Btn size="xs" onClick={() => setReset(true)}>
               按新拆解重做
@@ -540,7 +541,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
                         maxLength={1000}
                         aria-label={`镜头 ${i + 1} 改成的画面`}
                         value={s.visual}
-                        placeholder="这一镜怎么拍你的商品：谁、在哪、做什么动作、拍到商品哪里"
+                        placeholder="本镜画面：人物、场景、动作与商品露出部位"
                         onChange={(e) => setShot(i, { visual: e.target.value })}
                       />
                     </label>
@@ -610,7 +611,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
                     <dt>画面</dt>
                     <dd>
                       {s.visual || (
-                        <em className="miss">还没写：点「编辑分镜」写这一镜怎么拍你的商品</em>
+                        <em className="miss">未填写：点击「编辑分镜」补充本镜画面</em>
                       )}
                     </dd>
                     <dt>新台词</dt>
@@ -638,7 +639,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
                 <div className="gy-tkrow">
                   <span>这一镜的任务</span>
                   {editing ? (
-                    <select
+                    <GySelect
                       className="gy-select"
                       aria-label={`镜头 ${i + 1} 的任务`}
                       value={s.task}
@@ -648,7 +649,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
                       {SHOT_TASKS.map((t) => (
                         <option key={t}>{t}</option>
                       ))}
-                    </select>
+                    </GySelect>
                   ) : s.task ? (
                     <i className={`gy-tkb ${taskClass(s.task)}`}>{s.task}</i>
                   ) : (

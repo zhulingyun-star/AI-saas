@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -81,7 +82,7 @@ export default function ProductDetail() {
           返回商品列表
         </button>
         <Card>
-          <EmptyState title="没找到这个商品">
+          <EmptyState title="未找到该商品">
             {error ? (error as Error).message : '它可能属于别的客户，或者已经不在商品库里。'}
           </EmptyState>
         </Card>
@@ -417,7 +418,7 @@ export default function ProductDetail() {
                 'provable_points',
                 [
                   ['claim', '卖点'],
-                  ['how', '怎么拍出来'],
+                  ['how', '呈现方式'],
                 ],
                 '添加卖点',
               )
@@ -564,7 +565,7 @@ export default function ProductDetail() {
               </span>
             </div>
             <div className="gy-uf">
-              <span>拍到了什么</span>
+              <span>画面内容</span>
               {!num ? (
                 <span className="gy-muted">分析之后加的图，还没有说明</span>
               ) : editing ? (
@@ -572,7 +573,7 @@ export default function ProductDetail() {
                   className="gy-textarea"
                   rows={5}
                   maxLength={800}
-                  aria-label="拍到了什么"
+                  aria-label="画面内容"
                   value={viewIndex >= 0 ? views[viewIndex].view : ''}
                   onChange={(e) =>
                     upd(
@@ -819,7 +820,7 @@ export default function ProductDetail() {
           </div>
           <label className="gy-row gy-muted">
             移到
-            <select
+            <GySelect
               className="gy-select"
               style={{ width: 180, height: 30 }}
               aria-label="移动到文件夹"
@@ -842,7 +843,7 @@ export default function ProductDetail() {
                   {folderPath(folders, f.id)}
                 </option>
               ))}
-            </select>
+            </GySelect>
           </label>
         </div>
       </Card>
@@ -959,7 +960,7 @@ export default function ProductDetail() {
               rows={4}
               maxLength={3000}
               value={brief}
-              placeholder="写下已确认的材质、规格、用法，不确定的写“待确认”。"
+              placeholder="填写已确认的材质、规格与用法，未确认的请注明“待确认”。"
               onChange={(e) => setBrief(e.target.value)}
             />
           </Field>

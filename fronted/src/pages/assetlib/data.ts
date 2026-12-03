@@ -4,21 +4,19 @@ export type LibTab =
   | 'production'
   | 'uploads'
   | 'favorites'
-  | 'products'
   | 'templates'
   | 'models'
   | 'outfits'
   | 'scenes';
 
 export const LIB_TABS: { key: LibTab; label: string; count?: number }[] = [
-  { key: 'production', label: '成片产出', count: 1286 },
+  { key: 'production', label: '成片', count: 30 },
   { key: 'uploads', label: '我的上传', count: 42 },
   { key: 'favorites', label: '我的收藏', count: 6 },
-  { key: 'products', label: '商品', count: 18 },
-  { key: 'templates', label: '版式模板', count: 3 },
-  { key: 'models', label: '模特库', count: 12 },
-  { key: 'outfits', label: '服装库', count: 0 },
-  { key: 'scenes', label: '场景库', count: 0 },
+  { key: 'templates', label: '套版模板' },
+  { key: 'models', label: '模特库' },
+  { key: 'outfits', label: '穿搭库' },
+  { key: 'scenes', label: '场景库' },
 ];
 
 const IMGS = [
@@ -32,7 +30,8 @@ const IMGS = [
   '/demo/model-lin-neutral.jpg',
 ];
 
-export type Status = '待投放' | '已投放' | '已归档';
+/** 成片不直接推到投放平台：导出后到剪映二次剪辑再投放，这里只记有没有导出过、什么时候导出的 */
+export type Status = '未导出' | '已导出' | '已归档';
 export type Kind = 'image' | 'video' | 'album';
 
 export interface Material {
@@ -48,7 +47,8 @@ export interface Material {
   product: string;
   series: string;
   maker: string;
-  plans: number;
+  /** 最近一次导出时间，没导出过是空 */
+  exportedAt: string;
   fav: boolean;
 }
 
@@ -63,7 +63,7 @@ const MAKERS = ['林晓', '周一', '陈默', '胡思宇'];
 
 export const MATERIALS: Material[] = Array.from({ length: 30 }, (_, i) => {
   const [series, product] = PRODUCTS[i % PRODUCTS.length];
-  const status: Status = i % 7 === 3 ? '已归档' : i % 3 === 0 ? '已投放' : '待投放';
+  const status: Status = i % 7 === 3 ? '已归档' : i % 3 === 0 ? '已导出' : '未导出';
   return {
     id: `m${i + 1}`,
     name: `1202-${product}-${['主图', '卖点', '场景', '细节', '净版'][i % 5]}-${(i % 9) + 1}`,
@@ -77,7 +77,7 @@ export const MATERIALS: Material[] = Array.from({ length: 30 }, (_, i) => {
     product,
     series,
     maker: MAKERS[i % MAKERS.length],
-    plans: status === '已投放' ? (i % 3) + 1 : 0,
+    exportedAt: status === '已导出' ? `12/0${(i % 3) + 1} 1${i % 10}:2${i % 6}` : '',
     fav: i % 9 === 0,
   };
 });

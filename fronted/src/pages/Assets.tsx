@@ -1,3 +1,4 @@
+import GySelect from '../gy/Select';
 import ResourceNav from '../components/ResourceNav';
 import { Link, useSearchParams } from 'react-router-dom';
 import ProductAnalysis from '../components/ProductAnalysis';
@@ -156,14 +157,14 @@ export default function Assets({ kind }: { kind?: string }) {
           />
         </div>
         {!kind && (
-          <select aria-label="素材分类" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <GySelect aria-label="素材分类" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="ALL">全部素材</option>
             {Object.entries(kindLabel).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
             ))}
-          </select>
+          </GySelect>
         )}
         <span className="muted">{productGroups.length > 0 ? `${productGroups.length} 个商品 · ` : ''}{list.length} 个文件</span>
       </div>
@@ -418,13 +419,13 @@ export default function Assets({ kind }: { kind?: string }) {
               )}
             </Field>
             <Field label="分类">
-              <select name="kind" value={uploadKind} onChange={(e) => setUploadKind(e.target.value)} disabled={!!uploadTarget}>
+              <GySelect name="kind" value={uploadKind} onChange={(e) => setUploadKind(e.target.value)} disabled={!!uploadTarget}>
                 {Object.entries(kindLabel).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
                   </option>
                 ))}
-              </select>
+              </GySelect>
             </Field>
             {uploadKind === 'PRODUCT' && <Field label="商品名称"><input name="productName" required defaultValue={uploadTarget?.productName ?? ''} maxLength={100} placeholder="例如：夏季轻薄防晒衣" /></Field>}
             <div className="form-grid">
@@ -512,7 +513,7 @@ export default function Assets({ kind }: { kind?: string }) {
             </div>
             {selected.kind === 'GARMENT' && (
               <Field label="服装部位">
-                <select
+                <GySelect
                   value={String(selected.metadata.slot ?? '')}
                   onChange={(e) =>
                     setSelected({
@@ -525,7 +526,7 @@ export default function Assets({ kind }: { kind?: string }) {
                   {['外套', '上衣', '下装', '整身', '鞋履', '配饰'].map((x) => (
                     <option key={x}>{x}</option>
                   ))}
-                </select>
+                </GySelect>
               </Field>
             )}
             <Field label="来源与授权说明">

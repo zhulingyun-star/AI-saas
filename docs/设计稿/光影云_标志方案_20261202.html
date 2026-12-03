@@ -1,0 +1,80 @@
+<title>光影云标志方案</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 布局：每个方案一整行。左边深底大图 + 构造线图，下面一排：三种 App 图标、和文字的组合、三个小尺寸。单一浅色稿。 */
+:root{--page:#eef1f4;--ink:#14171b;--sub:#5a636e;--faint:#8b949e;--rule:#dfe4e9;--card:#fff;--acc:#e2631b}
+body{background:var(--page);color:var(--ink);font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',system-ui,sans-serif;font-size:14px;line-height:1.65;padding-block:32px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:26px;font-weight:650;letter-spacing:-.01em}
+.lead{margin:0;color:var(--sub);max-width:46em}
+.rules{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.rules li{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--sub)}
+.rules b{display:block;color:var(--ink);font-size:14px;margin-bottom:2px}
+article{background:var(--card);border:1px solid var(--rule);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:16px;min-width:0}
+article header{display:flex;align-items:baseline;gap:12px}
+h2{margin:0;font-size:19px;font-weight:650}
+header span{color:var(--faint);font-size:13px}
+article p{margin:0;color:var(--sub);max-width:48em}
+.hero{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
+.big,.cons{border-radius:14px;display:grid;place-items:center;aspect-ratio:auto;min-height:230px;position:relative}
+.big{background:radial-gradient(120% 120% at 20% 0%,#2a3038,#14171b 60%);color:#fff}
+.big svg{width:132px;height:132px}
+.cons{background:#f6f8fa;color:#14171b;border:1px dashed #cfd6de}
+.cons svg{width:150px;height:150px}
+.cons small{position:absolute;left:12px;bottom:9px;font-size:11px;color:var(--faint);letter-spacing:.08em}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.app{width:60px;height:60px;border-radius:15px;display:grid;place-items:center;box-shadow:0 10px 22px -12px rgba(20,23,27,.55),inset 0 1px 0 rgba(255,255,255,.18)}
+.app svg{width:38px;height:38px}
+.app.ink{background:linear-gradient(160deg,#2b313a,#14171b);color:#fff}
+.app.paper{background:linear-gradient(160deg,#fff,#eef1f4);color:#14171b;box-shadow:0 10px 22px -12px rgba(20,23,27,.4),inset 0 0 0 1px #e3e7ec}
+.app.acc{background:linear-gradient(160deg,#f07a2e,#cf4f10);color:#fff}
+.lock{display:inline-flex;align-items:center;gap:12px;margin-left:8px;color:#14171b}
+.lock svg{width:36px;height:36px}
+.wm{display:flex;flex-direction:column;line-height:1.1}
+.wm b{font-size:22px;font-weight:600;letter-spacing:.14em}
+.wm i{font-style:normal;font-size:9.5px;letter-spacing:.34em;color:var(--faint);margin-top:4px}
+.sizes{display:inline-flex;align-items:flex-end;gap:12px;margin-left:auto;color:#14171b}
+.sizes svg:nth-child(1){width:32px}.sizes svg:nth-child(2){width:20px}.sizes svg:nth-child(3){width:14px}
+@media (max-width:760px){.rules{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{grid-template-columns:1fr}.sizes{margin-left:0}}
+</style>
+<div class="wrap">
+<h1>光影云标志：第二轮</h1>
+<p class="lead">上一轮的问题是像图标素材：两块平涂色拼一个具体的东西（云、太阳、播放键）。这一轮按成熟品牌的做法重画，每个标志只讲一件事，用圆和直线在网格上搭出来。</p>
+<ul class="rules">
+<li><b>只讲一件事</b>一眼能说出它是什么，不拼两三个意思。</li>
+<li><b>一种线宽</b>所有笔画同样粗，圆角同心，看着才整齐。</li>
+<li><b>单色也成立</b>去掉橙色、缩到 14 像素还认得出来。</li>
+<li><b>标志配字一起定</b>中文字距拉开，下面压一行小号拼音。</li>
+</ul>
+<article>
+<header><h2>G 环</h2><span>字母 G 和一束光</span></header>
+<div class="hero"><div class="big"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg></div><div class="cons"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/><g fill="none" stroke="#5b8def" stroke-width=".35" opacity=".9"><circle cx="32" cy="32" r="20"/><circle cx="32" cy="32" r="24.5"/><circle cx="32" cy="32" r="15.5"/><path d="M0 32H64M32 0V64M32 32L64 0"/></g></svg><small>构造线</small></div></div>
+<p>一个不闭合的圆环就是 Guangying 的 G；横进来的那一笔是橙色的光。全图只有一种线宽、一个圆、一条直线。</p>
+<div class="row">
+ <span class="app ink"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg></span><span class="app paper"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg></span><span class="app acc"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg></span>
+ <span class="lock"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg><span class="wm"><b>光影云</b><i>GUANGYING</i></span></span>
+ <span class="sizes"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><path d="M46.14 17.86A20 20 0 1 0 52 32" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round"/><path d="M52 32H34" fill="none" stroke="#e2631b" stroke-width="9" stroke-linecap="round"/></svg></span>
+</div>
+</article>
+<article>
+<header><h2>光隙</h2><span>一道光穿过去</span></header>
+<div class="hero"><div class="big"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms1"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms1)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg></div><div class="cons"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms2"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms2)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g><g fill="none" stroke="#5b8def" stroke-width=".35" opacity=".9"><circle cx="32" cy="32" r="24"/><path d="M0 64L64 0M0 32H64M32 0V64"/><rect x="8" y="8" width="48" height="48"/></g></svg><small>构造线</small></div></div>
+<p>一个实心圆被一道斜缝切开，缝就是光，两半一明一暗。标志本身是留白做出来的，单色印刷也成立。</p>
+<div class="row">
+ <span class="app ink"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms3"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms3)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg></span><span class="app paper"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms4"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms4)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg></span><span class="app acc"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms5"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms5)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#fff"/></g></svg></span>
+ <span class="lock"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms6"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms6)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg><span class="wm"><b>光影云</b><i>GUANGYING</i></span></span>
+ <span class="sizes"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms7"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms7)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms8"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms8)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><mask id="ms9"><rect width="64" height="64" fill="#000"/><circle cx="32" cy="32" r="24" fill="#fff"/><path d="M10 54L54 10" stroke="#000" stroke-width="5"/></mask><g mask="url(#ms9)"><rect width="64" height="64" fill="currentColor"/><path d="M64 0V64H0Z" fill="#e2631b"/></g></svg></span>
+</div>
+</article>
+<article>
+<header><h2>影格</h2><span>一格画面里的光</span></header>
+<div class="hero"><div class="big"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf1"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf1)"/></svg></div><div class="cons"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf2"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf2)"/><g fill="none" stroke="#5b8def" stroke-width=".35" opacity=".9"><rect x="6" y="6" width="52" height="52" rx="15"/><rect x="14" y="14" width="36" height="36" rx="7"/><circle cx="50" cy="14" r="21"/><path d="M0 32H64M32 0V64"/></g></svg><small>构造线</small></div></div>
+<p>圆角方框是一格视频画面，右上角照进来四分之一个太阳。框和光共用同一组同心圆角，所以看着整齐。</p>
+<div class="row">
+ <span class="app ink"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf3"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf3)"/></svg></span><span class="app paper"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf4"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf4)"/></svg></span><span class="app acc"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf5"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#fff" clip-path="url(#cf5)"/></svg></span>
+ <span class="lock"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf6"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf6)"/></svg><span class="wm"><b>光影云</b><i>GUANGYING</i></span></span>
+ <span class="sizes"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf7"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf7)"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf8"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf8)"/></svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" aria-hidden="true"><clipPath id="cf9"><rect x="14" y="14" width="36" height="36" rx="7"/></clipPath><rect x="10" y="10" width="44" height="44" rx="11" fill="none" stroke="currentColor" stroke-width="8"/><circle cx="50" cy="14" r="21" fill="#e2631b" clip-path="url(#cf9)"/></svg></span>
+</div>
+</article>
+<p class="lead">SVG 源文件在 docs/设计稿/logo/，文件名带 v2，每个方案有浅底用和深底用两份。</p>
+</div>

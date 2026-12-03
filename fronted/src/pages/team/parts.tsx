@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { X } from 'lucide-react';
 import {
   initial,
@@ -137,7 +138,7 @@ export function ClientPicker({
       ))}
       {!value.length && <span className="gy-muted">还没分客户，这个人登录后什么客户都进不去</span>}
       {!disabled && left.length > 0 && (
-        <select
+        <GySelect
           aria-label="添加负责的客户"
           value=""
           onChange={(e) => e.target.value && onChange([...value, e.target.value])}
@@ -148,7 +149,7 @@ export function ClientPicker({
               {c.name}
             </option>
           ))}
-        </select>
+        </GySelect>
       )}
     </div>
   );

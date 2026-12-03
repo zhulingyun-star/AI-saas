@@ -211,7 +211,7 @@ function hash(t: string) {
   for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
-/** 「没问题，忽略」的记录：哪一句（scope）、哪个词、在哪、这句话本身。句子改了以后忽略自动失效。 */
+/** 「无需修改，忽略」的记录：哪一句（scope）、哪个词、在哪、这句话本身。句子改了以后忽略自动失效。 */
 export function ignoreKey(scope: string, text: string, hit: AdHit) {
   return `${scope}|${hit.word}|${hit.at}|${hash(text)}`.slice(0, 300);
 }

@@ -38,7 +38,7 @@ export default function Roles() {
     <div className="gy-page gy-new">
       <PageHead
         title="角色与权限"
-        description="五个角色分别能做什么。新增成员时选一个角色即可。点角色卡片，下面表格会标出这一列。"
+        description="五种角色的权限范围。新增成员时选择其一；点击角色卡片可在下方表格中高亮对应列。"
       />
       <div className="gy-tm-rcards">
         {ROLES.map((r, i) => {

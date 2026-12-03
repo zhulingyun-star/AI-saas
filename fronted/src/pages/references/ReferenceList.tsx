@@ -67,7 +67,7 @@ export default function ReferenceList() {
     <div className="gy-page gy-new">
       <PageHead
         title={title}
-        description="只学结构和节奏，不放进成片。"
+        description="仅用于学习结构与节奏，不会出现在成片中。"
       >
         <Btn variant="primary" onClick={openUpload}>
           <Plus size={14} aria-hidden="true" />
@@ -87,7 +87,7 @@ export default function ReferenceList() {
         />
       </div>
       {error ? (
-        <Notice tone="error" title="参考视频库没加载出来">
+        <Notice tone="error" title="参考视频库加载失败">
           {(error as Error).message}
         </Notice>
       ) : isPending ? (

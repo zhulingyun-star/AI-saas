@@ -4,6 +4,8 @@ export const CATEGORIES = [
   { id: 'brand', name: '品牌知识', count: 6, children: ['品牌手册', '视觉规范'] },
   { id: 'product', name: '商品资料', count: 9, children: ['面料参数', '卖点话术'] },
   { id: 'platform', name: '平台规则', count: 4, children: ['千川广告规范', 'AI 生成标识'] },
+  /** 热点：人工维护，以后可以接数据源；做短剧时可以挑 1 到多条融进剧情 */
+  { id: 'hot', name: '热点', count: 4, children: ['当前热点'] },
 ];
 
 export interface Doc {
@@ -68,6 +70,38 @@ export const DOCS: Doc[] = [
 ];
 
 export const WIKI = [
+  {
+    id: 'h1',
+    title: '初雪 / 第一场雪',
+    cat: '当前热点',
+    body: '北方多地下了今年第一场雪，「初雪要和谁一起看」是常见的梗。适合保暖、氛围类剧情。',
+    source: '人工维护',
+    updated: '2026-12-02',
+  },
+  {
+    id: 'h2',
+    title: '打工人通勤穿搭',
+    cat: '当前热点',
+    body: '早高峰、地铁、工位冷气，围绕通勤场景的吐槽和穿搭分享。适合轻便、易打理的卖点。',
+    source: '人工维护',
+    updated: '2026-12-02',
+  },
+  {
+    id: 'h3',
+    title: '反向消费：只买对的',
+    cat: '当前热点',
+    body: '不为牌子多花钱，只看参数和实际好不好用。适合用实测、对比来讲的商品。',
+    source: '人工维护',
+    updated: '2026-12-02',
+  },
+  {
+    id: 'h4',
+    title: '年终奖还没发',
+    cat: '当前热点',
+    body: '年底等年终奖的自嘲话题。适合「先对自己好一点」这类剧情收尾。',
+    source: '人工维护',
+    updated: '2026-12-02',
+  },
   {
     id: 'w1',
     title: '轻羽 · 品牌语气',

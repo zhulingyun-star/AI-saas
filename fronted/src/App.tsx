@@ -1,3 +1,4 @@
+import GySelect from './gy/Select';
 import { useEffect, useState } from 'react';
 import { Route, Routes, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -5,7 +6,7 @@ import { request, post, resetCsrf } from './api';
 import { Workspace, Loading, ErrorState, Modal, Field } from './components/UI';
 import type { Client } from './types';
 import { categories } from './types';
-import Campaigns, { CampaignDetail, Tasks } from './pages/Campaigns';
+import Campaigns, { CampaignDetail } from './pages/Campaigns';
 import { ContentHome, Gallery, Team } from './pages/Content';
 import Studio from './pages/Studio';
 import Assets from './pages/Assets';
@@ -24,15 +25,9 @@ import ReferenceList from './pages/references/ReferenceList';
 import ReferenceDetail from './pages/references/ReferenceDetail';
 import ProjectList from './pages/projects/ProjectList';
 import Home from './pages/home/Home';
-import Experts from './pages/home/Experts';
-import ProjectFolder from './pages/home/Workspace';
-import Workbench from './pages/home/Workbench';
-import ProductSet from './pages/home/ProductSet';
-import DetailPage from './pages/home/DetailPage';
+import Dialogue from './pages/create/Dialogue';
 import AssetLibrary from './pages/assetlib/AssetLibrary';
-import Launch from './pages/launch/Launch';
 import Knowledge from './pages/knowledge/Knowledge';
-import Canvas from './pages/canvas/Canvas';
 import Billing from './pages/billing/Billing';
 import Login from './pages/login/Login';
 import ProjectNew from './pages/projects/ProjectNew';
@@ -111,11 +106,11 @@ export default function App() {
           <input name="name" required maxLength={100} placeholder="例如：新品牌 · 内容组" />
         </Field>
         <Field label="主营品类">
-          <select name="category">
+          <GySelect name="category">
             {categories.map((x) => (
               <option key={x}>{x}</option>
             ))}
-          </select>
+          </GySelect>
         </Field>
         {createError && <ErrorState error={new Error(createError)} />}
         <button className="primary" type="submit">
@@ -128,8 +123,8 @@ export default function App() {
     return (
       <div className="login">
         <section className="login-form">
-          <h2>还没有分给你的客户</h2>
-          <p>请联系团队管理员，在「团队管理 · 成员与权限」里给你分配负责的客户。</p>
+          <h2>暂无可访问的客户</h2>
+          <p>请联系团队管理员，在「团队管理 · 成员与权限」中为你分配客户。</p>
           <button
             onClick={async () => {
               await request('/auth/logout', { method: 'POST' });
@@ -186,16 +181,10 @@ export default function App() {
       >
         <Routes>
           <Route path="/home" element={<Home />} />
-          <Route path="/experts" element={<Experts />} />
-          <Route path="/workspace/:id" element={<ProjectFolder />} />
-          <Route path="/workbench/:id" element={<Workbench />} />
-          <Route path="/product-set" element={<ProductSet />} />
-          <Route path="/detail-page" element={<DetailPage />} />
           <Route path="/asset-library" element={<AssetLibrary />} />
-          <Route path="/launch" element={<Navigate to="/launch/dashboard" replace />} />
-          <Route path="/launch/*" element={<Launch />} />
+          <Route path="/create" element={<Dialogue />} />
+          <Route path="/launch/*" element={<Navigate to="/library/data/materials" replace />} />
           <Route path="/knowledge" element={<Knowledge />} />
-          <Route path="/canvas" element={<Canvas />} />
           <Route path="/billing" element={<Billing />} />
           <Route path="/" element={<ProjectList />} />
           <Route path="/p/new" element={<ProjectNew />} />
@@ -208,7 +197,6 @@ export default function App() {
             path="/projects/:id/ecommerce"
             element={<Legacy page={<ProjectEcommerceStart />} />}
           />
-          <Route path="/tasks" element={<Legacy page={<Tasks />} />} />
           <Route path="/content" element={<Legacy page={<ContentHome />} />} />
           <Route path="/gallery" element={<Legacy page={<Gallery />} />} />
           {/* 团队管理：成员与权限、新增成员、角色与权限、工作负荷；以前的分工联系人挪到 /team/contacts */}
@@ -226,7 +214,7 @@ export default function App() {
           <Route path="/products/new" element={<ProductNew />} />
           <Route path="/products/:id" element={<ProductDetail />} />
           <Route path="/products/:id/review" element={<ProductReview />} />
-          {/* 资产库：项目出好的成片；数据组 = 投流看板（素材 / 商品 / 账户 / 哪种赢了）、数据导入、投放建议（含该换新了） */}
+          {/* 资产库：项目出好的成片；数据组 = 投流看板（素材 / 商品 / 账户 / 效果对比）、数据导入、投放建议（含素材衰退） */}
           <Route path="/library" element={<VideoList />} />
           <Route path="/library/data" element={<Navigate to="/library/data/materials" replace />} />
           <Route path="/library/data/materials" element={<DataBoard tab="materials" />} />

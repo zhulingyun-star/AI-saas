@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -57,19 +58,19 @@ interface Result {
   errors: { row: number; name: string; messages: string[] }[];
 }
 const BY: Record<string, string> = {
-  MATERIAL_ID: '按素材 ID 对上（导过）',
-  STANDARD: '按命名对上',
-  STANDARD_PREFIX: '按命名对上（带后缀）',
-  STANDARD_REVERSE: '按命名开头对上',
-  NAME: '按投放用名对上',
-  CODE: '按视频编号对上',
-  NAME_CODE: '按名字里的视频编号对上',
+  MATERIAL_ID: '按素材 ID 匹配（已导入过）',
+  STANDARD: '按命名匹配',
+  STANDARD_PREFIX: '按命名匹配（带后缀）',
+  STANDARD_REVERSE: '按命名前缀匹配',
+  NAME: '按投放用名匹配',
+  CODE: '按视频编号匹配',
+  NAME_CODE: '按名称中的视频编号匹配',
   MANUAL: '手动指认',
 };
 const STATUS: Record<PreviewRow['status'], [string, string]> = {
   OK: ['能导入', 'ok'],
   ERROR: ['有问题，不导入', 'bad'],
-  UNMATCHED: ['没对上', 'warn'],
+  UNMATCHED: ['未匹配', 'warn'],
   SKIPPED: ['跳过', 'idle'],
 };
 const TEMPLATE_HEAD = [
@@ -104,7 +105,7 @@ async function readText(file: File) {
   }
 }
 
-/** 导入投放表格（CSV）：选文件 → 认列、对上成片、逐行检查（预览）→ 确认导入 → 说明哪些行没导、为什么 */
+/** 导入投放表格（CSV）：选文件 → 认列、匹配成片、逐行检查（预览）→ 确认导入 → 说明哪些行没导、为什么 */
 export default function ImportPage() {
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
@@ -280,7 +281,7 @@ export default function ImportPage() {
       </button>
       <PageHead
         title="导入投放表格"
-        description="导入千川素材报表（CSV），按成片命名对上。同一素材同一天再导会更新。"
+        description="导入千川素材报表（CSV），按成片命名自动匹配；同一素材同一天重复导入将覆盖更新。"
       >
         {!p && (
           <Btn onClick={template} disabled={!videos.length}>
@@ -312,9 +313,9 @@ export default function ImportPage() {
           {p.counts.error ? ` · ${p.counts.error} 行有问题（不导入，下面写了原因）` : ''}
           {p.counts.skipped ? ` · 跳过 ${p.counts.skipped} 行` : ''}
           {p.missing.length ? (
-            <b className="gy-warn-t"> · 先把缺的列对上</b>
+            <b className="gy-warn-t"> · 请先完成缺失列的匹配</b>
           ) : left ? (
-            <b className="gy-warn-t"> · {left} 行没对上，手动指认或跳过以后才能导入</b>
+            <b className="gy-warn-t"> · {left} 行未匹配，需手动指定或跳过后才能导入</b>
           ) : null}
         </TopBar>
       )}
@@ -322,7 +323,7 @@ export default function ImportPage() {
         <div className="gy-impsetrow">
           <label>
             <span>千川账户</span>
-            <select
+            <GySelect
               className="gy-select"
               aria-label="千川账户"
               value={accountId}
@@ -338,7 +339,7 @@ export default function ImportPage() {
                   {a.name}（{a.advertiserId}）
                 </option>
               ))}
-            </select>
+            </GySelect>
           </label>
           <label>
             <span>数据日期</span>
@@ -447,7 +448,7 @@ export default function ImportPage() {
               列名不一样也能认（比如「展示数」「素材名称」「消耗回报率」），认不出来的可以在下一步手动对。百分比写
               38% 或 38 都行。
             </span>
-            <h3>怎么对上是哪条成片</h3>
+            <h3>成片匹配规则</h3>
             <ol className="gy-implist">
               <li>
                 先按成片命名对：卡片上点「复制命名」，上传千川时用它命名，例如{' '}
@@ -455,7 +456,7 @@ export default function ImportPage() {
                   {videos.find((v) => v.standardName)?.standardName ??
                     '251126-儿童家居服-短视频-欣怡-V1'}
                 </code>
-                ；千川加了后缀、或名字只剩前一截也能对上
+                ；千川加了后缀、或名称被截断时仍可匹配
               </li>
               <li>导过的素材 ID 会记住是哪条成片</li>
               <li>再按旧的投放用名、视频编号对</li>
@@ -529,7 +530,7 @@ export default function ImportPage() {
               认出来的列<small>认错了就在这里改，改完会重新检查</small>
             </h3>
             {p.missing.length > 0 && (
-              <Notice tone="warn" title="还缺这些列">
+              <Notice tone="warn" title="缺少以下列">
                 {p.missing.join('、')}
               </Notice>
             )}
@@ -537,7 +538,7 @@ export default function ImportPage() {
               {p.fields.map((f) => (
                 <label key={f.key}>
                   <span>{f.label}</span>
-                  <select
+                  <GySelect
                     className="gy-select"
                     aria-label={`「${f.label}」用表格里的哪一列`}
                     value={mapping?.[f.key] ?? -1}
@@ -557,7 +558,7 @@ export default function ImportPage() {
                         {c.name || `第 ${c.index + 1} 列`}
                       </option>
                     ))}
-                  </select>
+                  </GySelect>
                 </label>
               ))}
             </div>
@@ -580,8 +581,8 @@ export default function ImportPage() {
               {p.counts.unmatched + p.counts.error > 0 && (
                 <input
                   className="gy-input gy-impfind"
-                  aria-label="搜成片"
-                  placeholder="搜成片：命名、项目或视频编号（手动指认时用）"
+                  aria-label="搜索成片"
+                  placeholder="搜索成片：命名、项目或视频编号（用于手动指定）"
                   value={find}
                   onChange={(e) => setFind(e.target.value)}
                 />
@@ -595,7 +596,7 @@ export default function ImportPage() {
                   count={p.counts.error + p.counts.unmatched + p.counts.skipped}
                   onClick={() => setShow('problem')}
                 >
-                  有问题、没对上、跳过的
+                  异常、未匹配与已跳过
                 </Chip>
                 <Chip pressed={show === 'ok'} count={p.counts.ok} onClick={() => setShow('ok')}>
                   能导入的
@@ -609,7 +610,7 @@ export default function ImportPage() {
                       <th>表格里的名字 / 编号</th>
                       <th>日期</th>
                       <th>{money ? '消耗 / 成交' : '曝光 / 点击'}</th>
-                      <th>对上的成片</th>
+                      <th>匹配的成片</th>
                       <th>结果</th>
                     </tr>
                   </thead>
@@ -650,7 +651,7 @@ export default function ImportPage() {
                               </span>
                             )}
                             {canAssign && (
-                              <select
+                              <GySelect
                                 className="gy-select"
                                 aria-label={`第 ${r.row} 行是哪条成片`}
                                 value={assign[String(r.row)] ?? ''}
@@ -670,7 +671,7 @@ export default function ImportPage() {
                                   </option>
                                 ))}
                                 <option value="skip">跳过这一行</option>
-                              </select>
+                              </GySelect>
                             )}
                           </td>
                           <td>

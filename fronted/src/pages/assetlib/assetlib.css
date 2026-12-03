@@ -1627,3 +1627,222 @@
     flex-wrap: wrap;
   }
 }
+
+/* 分库：套版模板 / 模特库 / 穿搭库 / 场景库 */
+.sl {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sl-head > div {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.sl-head h1 {
+  margin: 0;
+  font-size: var(--gy-fs-h1);
+  font-weight: 600;
+  color: var(--gy-text);
+}
+.sl-head p {
+  margin: 4px 0 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--gy-fs-base);
+  color: var(--gy-sec);
+}
+.sl-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 240px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--gy-r-md);
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid var(--gy-hair2);
+  color: var(--gy-meta);
+}
+.gy-new .sl-search input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.sl-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gy-new .sl-filter button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid var(--gy-hair2);
+  font-size: var(--gy-fs-sm);
+  color: var(--gy-sec);
+}
+.gy-new .sl-filter button.on {
+  background: var(--gy-ink);
+  border-color: var(--gy-ink);
+  color: #fff;
+}
+.gy-new .sl-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 300px;
+  border-radius: 18px;
+  border: 1.5px dashed rgba(27, 32, 38, 0.2);
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--gy-meta);
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.gy-new .sl-drop:hover,
+.gy-new .sl-drop.over {
+  border-color: var(--gy-action);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--gy-action);
+}
+.sl-drop strong {
+  font-size: var(--gy-fs-xl);
+  font-weight: 600;
+  color: var(--gy-text);
+}
+.sl-drop span {
+  font-size: var(--gy-fs-base);
+  color: var(--gy-sec);
+}
+.sl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+.sl-card {
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.75);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 0 0 1px var(--gy-hair),
+    0 12px 28px -22px rgba(27, 32, 38, 0.45);
+}
+.sl-img {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: var(--gy-sunken);
+}
+.sl-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gy-new .sl-del {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  width: 28px;
+  height: 28px;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--gy-sec);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.sl-card:hover .sl-del,
+.sl-del:focus-visible {
+  opacity: 1;
+}
+.gy-new .sl-del:hover {
+  color: var(--gy-danger);
+}
+.sl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+.gy-new .sl-name {
+  height: 26px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  font-size: var(--gy-fs-base);
+  font-weight: 600;
+  color: var(--gy-text);
+}
+.gy-new .sl-name:hover,
+.gy-new .sl-name:focus {
+  border-color: var(--gy-hair2);
+  background: #fff;
+}
+.sl-body small {
+  font-size: var(--gy-fs-xs);
+  color: var(--gy-meta);
+}
+.sl-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.sl-tags > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  background: var(--gy-selected);
+  color: var(--gy-action-hover);
+  font-size: var(--gy-fs-xs);
+}
+.gy-new .sl-tags > span button {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  justify-content: center;
+  color: inherit;
+  border-radius: 4px;
+}
+.gy-new .sl-addtag {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px dashed var(--gy-hair2);
+  font-size: var(--gy-fs-xs);
+  color: var(--gy-meta);
+}
+.gy-new .sl-addtag:hover {
+  color: var(--gy-action);
+  border-color: var(--gy-action);
+}
+.gy-new .sl-taginput {
+  width: 90px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: var(--gy-fs-xs);
+}

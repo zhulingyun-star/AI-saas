@@ -64,7 +64,7 @@ export default function VideoDetail() {
     return (
       <div className="gy-page gy-new">
         {back}
-        <Notice tone="error" title="打不开这条成片">
+        <Notice tone="error" title="成片加载失败">
           {(q.error as Error | null)?.message ?? '它可能已经不在了。'}
         </Notice>
       </div>
@@ -255,7 +255,7 @@ export default function VideoDetail() {
                 )}{' '}
                 <CopyName name={v.standardName} />
                 <small className="gy-fine" style={{ display: 'block' }}>
-                  上传千川时用它命名，导入数据时自动对上。
+                  上传千川时用它命名，导入数据时自动匹配。
                 </small>
               </dd>
               <dt>投放用名</dt>

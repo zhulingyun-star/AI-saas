@@ -1,3 +1,4 @@
+import GySelect from '../gy/Select';
 import { useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -39,11 +40,11 @@ export default function Campaigns() {
       </Header>
       <ProductionNav />
       <div className="toolbar">
-        <select aria-label="项目范围" value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <GySelect aria-label="项目范围" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="active">进行中</option>
           <option value="archived">已归档</option>
           <option value="all">全部项目</option>
-        </select>
+        </GySelect>
         <input
           aria-label="搜索交付项目"
           className="project-search"
@@ -228,15 +229,6 @@ export function CampaignDetail() {
     </>
   );
 }
-export function Tasks() {
-  return (
-    <>
-      <Header title="我的待办" description="" />
-      <ProductionNav />
-      <WorkList tasks />
-    </>
-  );
-}
 export function WorkList({ campaignId, tasks = false }: { campaignId?: string; tasks?: boolean }) {
   const data = useData<Work[]>('works', true);
   const { client, username, notify } = useWorkspace();
@@ -296,7 +288,7 @@ export function WorkList({ campaignId, tasks = false }: { campaignId?: string; t
         </div>
       )}
       <div className="toolbar">
-        <select
+        <GySelect
           aria-label="作品阶段"
           value={phase}
           onChange={(e) => {
@@ -310,7 +302,7 @@ export function WorkList({ campaignId, tasks = false }: { campaignId?: string; t
               {v}
             </option>
           ))}
-        </select>
+        </GySelect>
         <input
           className="project-search"
           aria-label="搜索作品"
@@ -474,14 +466,14 @@ function FlowForm({ works, onClose }: { works: Work[]; onClose: () => void }) {
         }}
       >
         <Field label="所属交付项目">
-          <select name="campaignId" defaultValue={first.campaignId ?? ''}>
+          <GySelect name="campaignId" defaultValue={first.campaignId ?? ''}>
             <option value="">未归入交付项目</option>
             {campaigns.data?.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </GySelect>
         </Field>
         <div className="form-grid">
           <Field label="下一步责任人">
@@ -500,7 +492,7 @@ function FlowForm({ works, onClose }: { works: Work[]; onClose: () => void }) {
             </datalist>
           </Field>
           <Field label="接力阶段">
-            <select
+            <GySelect
               name="phase"
               defaultValue={
                 ['WAITING_SYSTEM', 'DELIVERED'].includes(first.phase) ? 'PRODUCTION' : first.phase
@@ -513,7 +505,7 @@ function FlowForm({ works, onClose }: { works: Work[]; onClose: () => void }) {
                     {v}
                   </option>
                 ))}
-            </select>
+            </GySelect>
           </Field>
           <Field label="截止时间">
             <input name="dueDate" type="date" defaultValue={first.dueDate ?? ''} />

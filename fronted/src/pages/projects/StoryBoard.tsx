@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useMemo, useState } from 'react';
 import { ImagePlus, Plus, RotateCcw, Trash2, Wand2, X } from 'lucide-react';
 import { post, put } from '../../api';
@@ -310,7 +311,7 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
       {b.stale && (
         <Notice
           tone="warn"
-          title="剧本改过了，分镜还是按旧剧本拆的"
+          title="剧本已变更，当前分镜基于旧版剧本"
           actions={
             <Btn size="xs" onClick={() => setRedo(f.aiEnabled ? 'ai' : 'manual')}>
               {f.aiEnabled ? '按新剧本重拆' : '按新分场重排'}
@@ -368,7 +369,7 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
                     <div className="row3">
                       <label>
                         属于
-                        <select
+                        <GySelect
                           className="gy-select"
                           aria-label={`镜头 ${i + 1} 属于哪一场`}
                           value={s.sceneId}
@@ -379,7 +380,7 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
                               第 {k + 1} 场 · {x.place}
                             </option>
                           ))}
-                        </select>
+                        </GySelect>
                       </label>
                       <label>
                         时长（秒）
@@ -615,8 +616,8 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
                           className="gy-input"
                           maxLength={300}
                           autoFocus
-                          aria-label={`镜头 ${i + 1} 怎么改`}
-                          placeholder="说一句怎么改，比如：改成雨夜、镜头推近（可以不写）"
+                          aria-label={`镜头 ${i + 1} 修改要求`}
+                          placeholder="修改要求，例如：改成雨夜、镜头推近（选填）"
                           value={ask.text}
                           onChange={(e) => setAsk({ id: s.id, text: e.target.value })}
                         />
