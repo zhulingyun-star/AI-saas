@@ -114,7 +114,7 @@ export default function MaterialView({ mode }: { mode: Mode }) {
           >
             <FolderOpen size={15} aria-hidden="true" />
             <span>未分类</span>
-            <small>{Math.round(base.length * 0.6)}</small>
+            <small>0</small>
           </button>
           <div className="al-cats-g">系列 / 商品</div>
           {CATEGORY_TREE.map((s) => {
