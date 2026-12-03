@@ -14,6 +14,7 @@ const silvamux = require('./silvamux.cjs');
 const { createAuth } = require('./auth.cjs');
 const { readWorkspaceImport } = require('./workspace-import.cjs');
 const { createH2Store } = require('./storage/h2.cjs');
+const { createOssStorage } = require('./storage/oss.cjs');
 
 const hash = value => crypto.createHash('sha256').update(typeof value === 'string' || Buffer.isBuffer(value) ? value : JSON.stringify(value)).digest('hex');
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -63,11 +64,27 @@ function createBackend(options = {}) {
   const stateFile = path.join(dataRoot, 'state.json');
   const state = { assets: [], tasks: [], quotes: [], reservations: [], events: [] };
   const storage = createH2Store(dataRoot);
+  const oss = options.oss || createOssStorage();
   const sessions = new Map();
   const admin = createAuth({ password: options.adminPassword, secureCookies: publicOrigin?.protocol === 'https:' });
   const authRequired = !!publicOrigin || options.authRequired === true;
   let providerOverride = options.providers;
   let origin;
+  async function writeStoredFile(filename, bytes, contentType) {
+    const absolute = path.resolve(dataRoot, 'files', filename);
+    if (!absolute.startsWith(path.join(dataRoot, 'files') + path.sep)) fail(500, 'FILE_PATH_INVALID', '文件路径无效');
+    fs.writeFileSync(absolute, bytes);
+    if (oss.enabled) await oss.put(filename, bytes, contentType);
+  }
+  async function readStoredFile(filename) {
+    const absolute = path.resolve(dataRoot, 'files', filename);
+    if (!absolute.startsWith(path.join(dataRoot, 'files') + path.sep)) fail(404, 'FILE_MISSING', '文件不在服务器存储中');
+    if (fs.existsSync(absolute)) return fs.readFileSync(absolute);
+    if (oss.enabled) {
+      try { return await oss.get(filename); } catch { /* fall through to the same public 404 */ }
+    }
+    fail(404, 'FILE_MISSING', '文件不在服务器存储中');
+  }
   function persist() { return storage.save(state); }
   async function initializeStorage() {
     // Import only into an uninitialized H2 row; keep the original JSON as a read-only backup.
@@ -135,7 +152,7 @@ function createBackend(options = {}) {
     }
     if (asset.url) { await safeRemote(asset.url, options.allowFixture); return { role: item.role, url: asset.url }; }
     if (!asset.type.startsWith('image/') || provider.supportsImageDataUri !== true) fail(422, 'PUBLIC_ASSET_URL_REQUIRED', '供应商无法读取本机视频/图片，需为参考素材填写可访问的授权公网HTTPS URL，或开启供应商支持的图片data URI');
-    return { role: item.role, url: `data:${asset.type};base64,${fs.readFileSync(path.join(dataRoot, 'files', asset.id)).toString('base64')}` };
+    return { role: item.role, url: `data:${asset.type};base64,${(await readStoredFile(asset.id)).toString('base64')}` };
   }
   async function payloadFor(task, provider) {
     const assets = [];
@@ -240,7 +257,7 @@ function createBackend(options = {}) {
     const webm = bytes.subarray(0, 4).equals(Buffer.from('1a45dfa3', 'hex'));
     if (!mp4 && !webm) fail(502, 'RESULT_FORMAT', '结果不是可识别的MP4/WebM，不将网页或错误响应当视频');
     const filename = `result-${task.id}`;
-    fs.writeFileSync(path.join(dataRoot, 'files', filename), bytes);
+    await writeStoredFile(filename, bytes, mp4 ? 'video/mp4' : 'video/webm');
     task.resultFile = filename;
     task.resultType = mp4 ? 'video/mp4' : 'video/webm';
     task.output = { bytes: bytes.length, sha256: hash(bytes), format: mp4 ? 'mp4' : 'webm', validated: '文件标识；内容与时长仍需人工审片' };
@@ -288,9 +305,24 @@ function createBackend(options = {}) {
     if (mutating && request.headers['x-xinliu-csrf'] !== entry.csrf) fail(403, 'CSRF', '请求缺少本地会话确认标识');
     return entry;
   }
-  function streamFile(request, response, filename, type) {
+  async function streamFile(request, response, filename, type) {
     const absolute = path.resolve(dataRoot, 'files', filename);
-    if (!absolute.startsWith(path.join(dataRoot, 'files') + path.sep) || !fs.existsSync(absolute)) fail(404, 'FILE_MISSING', '文件不在服务器存储中');
+    if (!absolute.startsWith(path.join(dataRoot, 'files') + path.sep)) fail(404, 'FILE_MISSING', '文件不在服务器存储中');
+    const local = fs.existsSync(absolute);
+    const remote = !local && oss.enabled ? await oss.get(filename).catch(() => null) : null;
+    if (!local && !remote) fail(404, 'FILE_MISSING', '文件不在服务器存储中');
+    if (remote) {
+      const size = remote.length;
+      const range = request.headers.range;
+      const headers = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes' };
+      if (range) {
+        const match = /^bytes=(\d+)-(\d*)$/.exec(range);
+        const start = match ? Number(match[1]) : size; const end = match && match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+        if (start > end || start >= size) { response.writeHead(416, { 'Content-Range': `bytes */${size}` }); response.end(); return; }
+        response.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${size}` }); response.end(remote.subarray(start, end + 1)); return;
+      }
+      response.writeHead(200, { ...headers, 'Content-Length': size }); response.end(remote); return;
+    }
     const size = fs.statSync(absolute).size;
     const range = request.headers.range;
     const headers = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes' };
@@ -309,7 +341,7 @@ function createBackend(options = {}) {
       if (![`${host}:${port}`, `127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`, publicOrigin?.host].filter(Boolean).includes(request.headers.host)) fail(403, 'HOST_NOT_ALLOWED', '本地测试服务拒绝该Host');
       if (request.headers.origin && ![`http://${host}:${port}`, `http://127.0.0.1:${port}`, `http://localhost:${port}`, publicOrigin?.origin].filter(Boolean).includes(request.headers.origin)) fail(403, 'ORIGIN_NOT_ALLOWED', '拒绝跨站访问本地接口');
       const url = new URL(request.url, origin); const route = url.pathname;
-      if (route === '/api/health' && request.method === 'GET') return send(response, 200, { name: '光影云', mode: 'local-single-operator-test', apiVersion: 1, database: 'H2', liveGeneration: Object.values(providers()).some(providerReady), limits: '不提供生产账号、多租户与团队权限' });
+      if (route === '/api/health' && request.method === 'GET') return send(response, 200, { name: '光影云', mode: 'local-single-operator-test', apiVersion: 1, database: 'H2', fileStorage: oss.enabled ? 'aliyun-oss+local-cache' : 'local', liveGeneration: Object.values(providers()).some(providerReady), limits: '不提供生产账号、多租户与团队权限' });
       if (route === '/api/openapi' && request.method === 'GET') return send(response, 200, JSON.parse(fs.readFileSync(path.join(__dirname, 'openapi.json'), 'utf8')));
       if (route === '/api/session' && request.method === 'GET') {
         if (!authRequired) return send(response, 200, { required: false, authenticated: false });
@@ -363,7 +395,7 @@ function createBackend(options = {}) {
           const found = state.assets.find(item => item.clientId === body.clientId && item.sha256 === digest && (item.url || '') === (body.url || ''));
           if (found) return send(response, 200, { asset: { id: found.id, name: found.name, type: found.type, sha256: found.sha256 } });
           const asset = { id: crypto.randomUUID(), clientId: body.clientId, name: body.name, type: body.type, sha256: digest, bytes: bytes?.length || null, url: body.url || null, createdAt: new Date().toISOString() };
-          if (bytes) fs.writeFileSync(path.join(dataRoot, 'files', asset.id), bytes);
+          if (bytes) await writeStoredFile(asset.id, bytes, asset.type);
           state.assets.push(asset); await persist();
           return send(response, 201, { asset: { id: asset.id, name: asset.name, type: asset.type, sha256: asset.sha256 } });
         }
@@ -398,7 +430,7 @@ function createBackend(options = {}) {
           if (!operation && request.method === 'GET') return send(response, 200, { task: publicTask(task) });
           if (operation === 'result' && request.method === 'GET') {
             if (!task.resultFile) fail(409, 'RESULT_NOT_READY', '任务尚无可播放的服务器视频');
-            return streamFile(request, response, task.resultFile, task.resultType);
+            return await streamFile(request, response, task.resultFile, task.resultType);
           }
           const provider = providerFor(task.kind);
           if (operation === 'quote' && request.method === 'POST') {
@@ -499,7 +531,7 @@ function createBackend(options = {}) {
 }
 
 function loadLocalEnvironment() {
-  for (const name of ['.env.local', 'auth.env']) {
+  for (const name of ['.env.local', '.env.yunxin.local', 'storage.env', 'auth.env']) {
     const filename = path.join(__dirname, name);
     if (fs.existsSync(filename)) process.loadEnvFile(filename);
   }
