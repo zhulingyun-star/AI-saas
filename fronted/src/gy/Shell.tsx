@@ -21,7 +21,7 @@ import ReferenceSidebar from '../pages/references/Sidebar';
 import ProjectSidebar from '../pages/projects/Sidebar';
 import LibrarySidebar from '../pages/library/Sidebar';
 import TeamSidebar from '../pages/team/Sidebar';
-import { HomeSidebar } from '../pages/home/Home';
+import HomeSidebar from '../pages/home/HomeSidebar';
 
 type Icon = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }>;
 type NavItem = { to: string; label: string; icon: Icon; also?: string[] };
@@ -35,7 +35,12 @@ type Section = {
 
 /** 顶部五个主栏目。旧页面先挂在对应栏目下，原有路由都还能直接打开。 */
 export const SECTIONS: Section[] = [
-  { key: 'home', label: '首页', home: '/home', paths: ['/home'] },
+  {
+    key: 'home',
+    label: '首页',
+    home: '/home',
+    paths: ['/home', '/experts', '/workspace', '/workbench'],
+  },
   {
     key: 'proj',
     label: '项目',
@@ -162,7 +167,9 @@ export default function Shell({
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const section = sectionOf(pathname);
   /** 这些页面自带左侧分类，不显示框架左栏 */
-  const bare = ['/asset-library', '/launch', '/knowledge'].some((p) => pathname.startsWith(p));
+  const bare = ['/asset-library', '/launch', '/knowledge', '/workbench'].some((p) =>
+    pathname.startsWith(p),
+  );
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
@@ -289,7 +296,10 @@ export default function Shell({
             )}
           </aside>
         )}
-        <main className={`gy-main${section.key === 'home' ? ' gy-main-home' : ''}`} key={client.id}>
+        <main
+          className={`gy-main${pathname === '/home' || pathname === '/experts' ? ' gy-main-home' : ''}`}
+          key={client.id}
+        >
           {children}
         </main>
       </div>

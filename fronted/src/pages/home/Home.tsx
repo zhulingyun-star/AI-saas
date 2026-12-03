@@ -10,7 +10,6 @@ import {
   Package,
   Plus,
   WandSparkles,
-  BookOpen,
 } from 'lucide-react';
 
 /** 创作方式：对应新建项目里的 mode 参数 */
@@ -121,35 +120,5 @@ export default function Home() {
         ))}
       </nav>
     </div>
-  );
-}
-
-/** 首页左栏：收起时是一列图标，展开后是新建、快捷入口和最近项目 */
-export function HomeSidebar() {
-  return (
-    <>
-      <Link className="gy-side-new" to="/p/new" title="新建项目">
-        <Plus size={16} aria-hidden="true" />
-        <span className="lbl">新建项目</span>
-      </Link>
-      <nav className="gy-snav" aria-label="首页快捷入口">
-        <Link to="/" title="全部项目">
-          <Clapperboard size={16} aria-hidden="true" />
-          <span className="lbl">全部项目</span>
-        </Link>
-        <Link to="/products" title="商品库">
-          <Package size={16} aria-hidden="true" />
-          <span className="lbl">商品库</span>
-        </Link>
-        <Link to="/references" title="参考视频">
-          <Film size={16} aria-hidden="true" />
-          <span className="lbl">参考视频</span>
-        </Link>
-        <Link to="/presets" title="客户知识">
-          <BookOpen size={16} aria-hidden="true" />
-          <span className="lbl">客户知识</span>
-        </Link>
-      </nav>
-    </>
   );
 }
