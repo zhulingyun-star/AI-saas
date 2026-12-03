@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Route, Routes, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Film } from 'lucide-react';
 import { request, post, resetCsrf } from './api';
 import { Workspace, Loading, ErrorState, Modal, Field } from './components/UI';
 import type { Client } from './types';
@@ -31,6 +30,9 @@ import Workbench from './pages/home/Workbench';
 import AssetLibrary from './pages/assetlib/AssetLibrary';
 import Launch from './pages/launch/Launch';
 import Knowledge from './pages/knowledge/Knowledge';
+import Canvas from './pages/canvas/Canvas';
+import Billing from './pages/billing/Billing';
+import Login from './pages/login/Login';
 import ProjectNew from './pages/projects/ProjectNew';
 import ProjectDetail from './pages/projects/ProjectDetail';
 import VideoList from './pages/library/VideoList';
@@ -189,6 +191,8 @@ export default function App() {
           <Route path="/launch" element={<Navigate to="/launch/dashboard" replace />} />
           <Route path="/launch/*" element={<Launch />} />
           <Route path="/knowledge" element={<Knowledge />} />
+          <Route path="/canvas" element={<Canvas />} />
+          <Route path="/billing" element={<Billing />} />
           <Route path="/" element={<ProjectList />} />
           <Route path="/p/new" element={<ProjectNew />} />
           <Route path="/p/:id" element={<ProjectDetail />} />
@@ -265,59 +269,4 @@ function Moved({ to, extra }: { to: string; extra?: string }) {
   const { search } = useLocation();
   const q = [search.replace(/^\?/, ''), extra].filter(Boolean).join('&');
   return <Navigate to={q ? `${to}?${q}` : to} replace />;
-}
-function Login({ onLogin }: { onLogin: () => void }) {
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  return (
-    <div className="login">
-      <section className="login-story">
-        <div className="brand">
-          <Film size={28} />
-          <span>
-            光影云<small>电商内容生产工作台</small>
-          </span>
-        </div>
-        <div className="login-film">
-          <img src="/demo/fashion.jpg" alt="服饰拍法示例" />
-          <div>
-            <span>商品与素材</span>
-            <span>方案与分镜</span>
-            <span>审片与交付</span>
-          </div>
-        </div>
-        <small>示例图片 · 不代表模型生成效果</small>
-      </section>
-      <section className="login-form">
-        <h2>登录</h2>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setError('');
-            setBusy(true);
-            const fd = new FormData(e.currentTarget);
-            try {
-              await post('/auth/login', Object.fromEntries(fd));
-              onLogin();
-            } catch (err) {
-              setError((err as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Field label="账号">
-            <input name="username" autoComplete="username" required />
-          </Field>
-          <Field label="密码">
-            <input name="password" type="password" autoComplete="current-password" required />
-          </Field>
-          {error && <ErrorState error={new Error(error)} />}
-          <button className="primary" disabled={busy}>
-            {busy ? '登录中' : '登录'}
-          </button>
-        </form>
-      </section>
-    </div>
-  );
 }

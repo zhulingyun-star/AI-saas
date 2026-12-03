@@ -1021,6 +1021,71 @@
   color: var(--gy-text);
   flex: none;
 }
+.gy-user {
+  position: relative;
+}
+.gy-new button.gy-avatar {
+  padding: 0;
+  justify-content: center;
+  cursor: pointer;
+}
+.gy-user-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  width: 196px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(28px) saturate(1.4);
+  box-shadow:
+    0 1px 2px rgba(60, 40, 20, 0.08),
+    0 12px 32px -12px rgba(60, 40, 20, 0.3),
+    0 24px 50px -20px rgba(60, 40, 20, 0.35);
+  display: flex;
+  flex-direction: column;
+}
+.gy-user-h {
+  padding: 10px 10px 12px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--gy-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.gy-user-h b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--gy-text);
+}
+.gy-user-h span {
+  font-size: 11px;
+  color: var(--gy-meta);
+}
+.gy-user-h small {
+  width: 100%;
+  font-size: 11px;
+  color: var(--gy-sec);
+}
+.gy-new .gy-user-pop a,
+.gy-new .gy-user-pop button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: var(--gy-fs-sm);
+  color: var(--gy-sec);
+  width: 100%;
+}
+.gy-new .gy-user-pop a:hover,
+.gy-new .gy-user-pop button:hover {
+  background: rgba(31, 26, 20, 0.05);
+  color: var(--gy-text);
+}
 .gy-body {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);

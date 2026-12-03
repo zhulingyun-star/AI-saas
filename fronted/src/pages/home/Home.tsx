@@ -4,7 +4,7 @@ import {
   ArrowUp,
   AtSign,
   Clapperboard,
-  Film,
+  Layers,
   Lightbulb,
   LayoutTemplate,
   Package,
@@ -21,6 +21,7 @@ const MODES = [
 const RATIOS = ['竖屏 9:16', '横屏 16:9'] as const;
 
 const ENTRIES = [
+  { to: '/canvas', icon: Layers, title: '无限画布', desc: '在画布上摆素材、连思路' },
   {
     to: '/p/new?mode=remake',
     icon: Clapperboard,
@@ -28,19 +29,18 @@ const ENTRIES = [
     desc: '照着爆款参考片改成自家商品',
   },
   {
-    to: '/p/new?mode=story',
-    icon: LayoutTemplate,
-    title: '故事模式',
-    desc: '先聊剧情，再拆成分镜出片',
-  },
-  {
     to: '/p/new?mode=oneclick',
     icon: WandSparkles,
     title: '一键成片',
     desc: '给商品和一句话，AI 出整条',
   },
+  {
+    to: '/p/new?mode=story',
+    icon: LayoutTemplate,
+    title: '故事模式',
+    desc: '先聊剧情，再拆成分镜出片',
+  },
   { to: '/products', icon: Package, title: '商品库', desc: '上传商品图，整理卖点与人群' },
-  { to: '/references', icon: Film, title: '参考视频', desc: '收集爆款，自动拆镜头和台词' },
 ] as const;
 
 /** 首页：居中的大输入框 + 下方入口卡片。布局参考 Wellflow 首页，文案和入口按光影云的业务重写。 */

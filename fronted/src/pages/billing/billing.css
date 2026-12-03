@@ -1,0 +1,170 @@
+/* 费用明细（布局参考 Wellflow 账单管理） */
+.bl {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-size: var(--gy-fs-base);
+  color: var(--gy-text);
+}
+.bl-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.bl-head h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 650;
+}
+.bl-head p {
+  margin: 6px 0 0;
+  font-size: var(--gy-fs-sm);
+  color: var(--gy-sec);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.bl-range {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bl-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+.bl-card {
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid var(--gy-hair);
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.bl-card span {
+  font-size: var(--gy-fs-sm);
+  color: var(--gy-sec);
+}
+.bl-card strong {
+  font-size: 28px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.bl-card small {
+  font-size: 13px;
+  font-weight: 400;
+  margin-left: 4px;
+}
+.bl-tabs {
+  justify-content: center;
+}
+.bl-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.bl-filters .al-select {
+  min-width: 160px;
+  flex: 1;
+}
+.bl-q {
+  flex: 1.6 !important;
+}
+.bl-q .al-search.sq {
+  max-width: none;
+}
+.bl-two {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 14px;
+}
+.bl-c {
+  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+.bl-bars {
+  margin-top: 18px;
+  height: 200px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--gy-line);
+}
+.bl-bar {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+.bl-bar i {
+  width: 70%;
+  max-width: 44px;
+  min-height: 2px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #e9a46a, #b45309);
+}
+.bl-bar small {
+  position: absolute;
+  bottom: -22px;
+  font-size: 11px;
+  color: var(--gy-meta);
+}
+.bl-bar-v {
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--gy-ink);
+  color: #fff;
+}
+.bl-top {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.bl-top li {
+  display: grid;
+  grid-template-columns: 18px 130px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--gy-fs-sm);
+}
+.bl-top li > span {
+  color: var(--gy-meta);
+}
+.bl-top b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bl-top em {
+  font-style: normal;
+  text-align: right;
+}
+@media (max-width: 1100px) {
+  .bl-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bl-two {
+    grid-template-columns: 1fr;
+  }
+}

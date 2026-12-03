@@ -17,6 +17,11 @@ export default function uiMock(): Plugin {
       server.middlewares.use('/api', (req, res) => {
         const url = (req.url ?? '').split('?')[0];
         let body: unknown = [];
+        if (url === '/auth/me' && (req.headers.referer ?? '').includes('loggedout')) {
+          res.statusCode = 401;
+          res.end('{}');
+          return;
+        }
         if (url === '/auth/me') body = me;
         else if (url === '/auth/csrf') body = { token: 'mock', headerName: 'X-CSRF-TOKEN' };
         else if (url === '/clients') body = clients;

@@ -1,9 +1,10 @@
-import { useState, type ReactNode, type ComponentType } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   ChartNoAxesCombined,
   ChevronDown,
+  Receipt,
   Film,
   Images,
   LayoutDashboard,
@@ -166,8 +167,10 @@ export default function Shell({
   const { pathname } = useLocation();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const section = sectionOf(pathname);
+  /** 费用明细等不属于任何栏目的页面，顶部不高亮 */
+  const activeKey = SECTIONS.find((s) => s.paths.some((p) => within(pathname, p)))?.key;
   /** 这些页面自带左侧分类，不显示框架左栏 */
-  const bare = ['/asset-library', '/launch', '/knowledge', '/workbench'].some((p) =>
+  const bare = ['/asset-library', '/launch', '/knowledge', '/workbench', '/billing'].some((p) =>
     pathname.startsWith(p),
   );
   const toggle = () => {
@@ -179,6 +182,7 @@ export default function Shell({
       /* 浏览器不让存也没关系 */
     }
   };
+  if (pathname.startsWith('/canvas')) return <div className="gy">{children}</div>;
   return (
     <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}>
       <header className="gy-top gy-new">
@@ -190,7 +194,7 @@ export default function Shell({
         </Link>
         <nav className="gy-tnav" aria-label="主栏目">
           {SECTIONS.map((s) => (
-            <Link key={s.key} to={s.home} aria-current={s.key === section.key ? 'page' : undefined}>
+            <Link key={s.key} to={s.home} aria-current={s.key === activeKey ? 'page' : undefined}>
               {s.label}
             </Link>
           ))}
@@ -222,22 +226,13 @@ export default function Shell({
               </button>
             )}
           </span>
-          <span className="gy-username" title={`登录账号 ${username}`}>
-            {displayName ?? username}
-            {roleLabel ? ` · ${roleLabel}` : ''}
-          </span>
-          <span className="gy-avatar" aria-hidden="true">
-            {(displayName ?? username).slice(0, 1).toUpperCase()}
-          </span>
-          <button
-            type="button"
-            className="gy-icon-btn"
-            title="退出登录"
-            aria-label="退出登录"
-            onClick={onLogout}
-          >
-            <LogOut size={16} />
-          </button>
+          <UserMenu
+            name={displayName ?? username}
+            username={username}
+            roleLabel={roleLabel}
+            team={client.name}
+            onLogout={onLogout}
+          />
         </div>
       </header>
       <div className="gy-body">
@@ -310,4 +305,67 @@ export default function Shell({
 /** 旧页面在新框架里的容器：沿用旧样式，只去掉与左栏重复的页内导航。 */
 export function Legacy({ page }: { page: ReactNode }) {
   return <div className="gy-legacy">{page}</div>;
+}
+
+/** 头像菜单（参考 Wellflow）：姓名 · 角色、所属客户、费用明细、退出登录 */
+function UserMenu({
+  name,
+  username,
+  roleLabel,
+  team,
+  onLogout,
+}: {
+  name: string;
+  username: string;
+  roleLabel?: string;
+  team: string;
+  onLogout: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <div className="gy-user" ref={ref}>
+      <button
+        type="button"
+        className="gy-avatar"
+        aria-label={`账号菜单：${name}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={`登录账号 ${username}`}
+        onClick={() => setOpen(!open)}
+      >
+        {name.slice(0, 1).toUpperCase()}
+      </button>
+      {open && (
+        <div className="gy-user-pop" role="menu">
+          <div className="gy-user-h">
+            <b>{name}</b>
+            {roleLabel && <span>{roleLabel}</span>}
+            <small>{team}</small>
+          </div>
+          <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
+            <Receipt size={15} aria-hidden="true" />
+            费用明细
+          </Link>
+          <button type="button" role="menuitem" onClick={onLogout}>
+            <LogOut size={15} aria-hidden="true" />
+            退出登录
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
