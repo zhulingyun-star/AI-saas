@@ -40,7 +40,7 @@ export const SECTIONS: Section[] = [
     key: 'home',
     label: '首页',
     home: '/home',
-    paths: ['/home', '/experts', '/workspace', '/workbench'],
+    paths: ['/home', '/experts', '/workspace', '/workbench', '/product-set', '/detail-page'],
   },
   {
     key: 'proj',

@@ -5,6 +5,7 @@ import {
   AtSign,
   Clapperboard,
   Layers,
+  FileText,
   Lightbulb,
   LayoutTemplate,
   Package,
@@ -44,7 +45,8 @@ const ENTRIES = [
     title: '故事模式',
     desc: '先聊剧情，再拆成分镜出片',
   },
-  { to: '/products', icon: Package, title: '商品库', desc: '上传商品图，整理卖点与人群' },
+  { to: '/product-set', icon: Package, title: '商品套图', desc: '统一一种风格，一次出一整套' },
+  { to: '/detail-page', icon: FileText, title: 'AI 详情页', desc: '从卖点排出一屏屏详情页' },
 ] as const;
 
 /** 首页：居中的大输入框 + 下方入口卡片。布局参考 Wellflow 首页，文案和入口按光影云的业务重写。 */

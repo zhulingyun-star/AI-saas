@@ -704,6 +704,10 @@
   border-radius: 50%;
   background: currentColor;
 }
+.al-status.run {
+  background: #e7eefd;
+  color: #2f5fd0;
+}
 .al-status.wait {
   background: #fdf0dc;
   color: #92400e;

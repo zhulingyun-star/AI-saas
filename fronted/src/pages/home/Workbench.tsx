@@ -269,6 +269,47 @@ export default function Workbench() {
               从素材库挑
             </button>
           </div>
+          <section
+            id={`round-${ROUNDS[0].n}`}
+            className="wb-card wb-run"
+            aria-label={`第 ${ROUNDS[0].n} 次出片`}
+          >
+            <div className="wb-card-h">
+              <h3>
+                第 {ROUNDS[0].n} 次出片
+                <span className="al-status run">
+                  <i aria-hidden="true" />
+                  出片中 · 已等 1 分 12 秒
+                </span>
+              </h3>
+              <button type="button" className="al-btn ghost sq">
+                取消这次
+              </button>
+            </div>
+            <div className="wb-stages">
+              <span className="wb-stage done">
+                <Check size={12} aria-hidden="true" /> 排队
+              </span>
+              <span className="wb-stage now">生成中（2 条里第 1 条）</span>
+              <span className="wb-stage">转码</span>
+            </div>
+            <p className="wb-desc">不显示假的百分比；完成后这里会换成结果，右栏同步更新。</p>
+          </section>
+          <section className="wb-card wb-fail" aria-label="出片失败">
+            <div className="wb-card-h">
+              <h3>
+                第 4 次出片
+                <span className="al-status mute">
+                  <i aria-hidden="true" />
+                  部分失败 · 1 条没出来
+                </span>
+              </h3>
+              <button type="button" className="al-btn dark sq">
+                只重出失败的
+              </button>
+            </div>
+            <p>失败原因：视频模型返回「参考图分辨率过低」。换一张更清楚的商品图再出。</p>
+          </section>
           {ROUNDS.filter((r) => r.state !== '出片中')
             .slice(0, 3)
             .map((r) => (

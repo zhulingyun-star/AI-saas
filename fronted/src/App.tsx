@@ -27,6 +27,8 @@ import Home from './pages/home/Home';
 import Experts from './pages/home/Experts';
 import ProjectFolder from './pages/home/Workspace';
 import Workbench from './pages/home/Workbench';
+import ProductSet from './pages/home/ProductSet';
+import DetailPage from './pages/home/DetailPage';
 import AssetLibrary from './pages/assetlib/AssetLibrary';
 import Launch from './pages/launch/Launch';
 import Knowledge from './pages/knowledge/Knowledge';
@@ -187,6 +189,8 @@ export default function App() {
           <Route path="/experts" element={<Experts />} />
           <Route path="/workspace/:id" element={<ProjectFolder />} />
           <Route path="/workbench/:id" element={<Workbench />} />
+          <Route path="/product-set" element={<ProductSet />} />
+          <Route path="/detail-page" element={<DetailPage />} />
           <Route path="/asset-library" element={<AssetLibrary />} />
           <Route path="/launch" element={<Navigate to="/launch/dashboard" replace />} />
           <Route path="/launch/*" element={<Launch />} />

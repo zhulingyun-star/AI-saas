@@ -1199,3 +1199,242 @@
   font-size: 11px;
   color: var(--gy-meta);
 }
+
+/* 商品套图 / AI 详情页 */
+.ps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ps-title {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 650;
+}
+.ps-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+  margin-top: 8px;
+}
+.ps-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+}
+.gy-new .ps-picks a.wb-tile.add {
+  display: flex;
+}
+.ps-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.ps-shot {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--gy-hair2);
+  cursor: pointer;
+}
+.ps-shot.on {
+  border-color: var(--gy-ink);
+  background: var(--gy-ground);
+}
+.ps-shot input {
+  margin: 2px 0 0;
+  accent-color: var(--gy-ink);
+}
+.ps-shot span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ps-shot b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.ps-shot small {
+  font-size: 11px;
+  color: var(--gy-meta);
+}
+.ps-preview {
+  position: sticky;
+  top: 84px;
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--gy-hair);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ps-preview h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ps-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ps-cell {
+  margin: 0;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  border: 1px dashed var(--gy-hair2);
+  background: var(--gy-ground);
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  font-size: 11px;
+  color: var(--gy-meta);
+}
+.ps-cell.done {
+  border-style: solid;
+}
+.ps-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ps-cell figcaption {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.88);
+  font-size: 10px;
+  color: var(--gy-sec);
+}
+.dp-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+  margin-top: 8px;
+}
+.dp-sec {
+  cursor: pointer;
+}
+.dp-sec.on {
+  border-color: var(--gy-action);
+}
+.dp-sec h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gy-new .dp-text {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 1px solid var(--gy-hair2);
+  padding: 8px 12px;
+  font: inherit;
+  resize: vertical;
+}
+.dp-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dp-add .al-chip {
+  gap: 4px;
+}
+.dp-phone {
+  position: sticky;
+  top: 84px;
+  padding: 12px;
+  border-radius: 32px;
+  background: var(--gy-ink);
+  box-shadow: var(--gy-shadow-pop);
+}
+.dp-screen {
+  height: calc(100vh - 150px);
+  max-height: 680px;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: #fff;
+}
+.dp-block {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+.dp-block.on {
+  outline-color: var(--gy-action);
+}
+.dp-block img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+}
+.dp-block div {
+  padding: 14px 16px 18px;
+}
+.dp-block b {
+  font-size: 16px;
+}
+.dp-block p {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--gy-sec);
+  line-height: 1.6;
+}
+
+/* 制作台：出片中 / 失败 */
+.wb-run {
+  border-color: #c9d7f8;
+  background: #f7f9ff;
+}
+.wb-stages {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--gy-fs-sm);
+}
+.wb-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--gy-r-pill);
+  background: #fff;
+  border: 1px solid var(--gy-hair2);
+  color: var(--gy-meta);
+}
+.wb-stage.done {
+  color: #17704c;
+  border-color: #bfe3cf;
+}
+.wb-stage.now {
+  color: #2f5fd0;
+  border-color: #b8cbf6;
+  font-weight: 500;
+}
+.wb-fail {
+  border-color: #f1c9bf;
+  background: #fff8f6;
+}
+.wb-fail p {
+  margin: 0;
+  font-size: var(--gy-fs-sm);
+  color: #b4351f;
+}
+@media (max-width: 1100px) {
+  .ps-cols,
+  .dp-cols {
+    grid-template-columns: 1fr;
+  }
+  .ps-preview,
+  .dp-phone {
+    position: static;
+  }
+}
