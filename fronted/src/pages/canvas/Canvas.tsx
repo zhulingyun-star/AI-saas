@@ -1,5 +1,5 @@
 import { useRef, useState, type PointerEvent as RPointerEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronLeft,
@@ -12,6 +12,9 @@ import {
   Upload,
   Video,
   Wand2,
+  ArrowUp,
+  ChevronsLeft,
+  MessageSquare,
 } from 'lucide-react';
 import './canvas.css';
 
@@ -34,7 +37,21 @@ const TOOLS: [string, string, typeof Type][] = [
 ];
 
 /** 无限画布（参考 Wellflow 自由创作）：自带顶栏、点阵背景、右侧竖工具条、右下缩略图和缩放。 */
+const WELCOME =
+  '你好，我是光影云的创作助手。\n我可以帮你：\n· 写台词：开头钩子、口播稿、字幕花字\n· 出画面：商品图、场景图、分镜关键帧\n· 出视频：商品图生视频、参考片二创\n直接说想做什么，比如「给轻羽羽绒服写一条 15 秒的开头」。';
+
 export default function Canvas() {
+  const { state } = useLocation() as { state?: { q?: string } };
+  const [chat, setChat] = useState(!!state?.q);
+  const [msgs, setMsgs] = useState<{ me: boolean; text: string }[]>(() =>
+    state?.q
+      ? [
+          { me: true, text: state.q },
+          { me: false, text: WELCOME },
+        ]
+      : [{ me: false, text: WELCOME }],
+  );
+  const [draft, setDraft] = useState('');
   const [nodes, setNodes] = useState<Node[]>([]);
   const [tool, setTool] = useState('select');
   const [zoom, setZoom] = useState(100);
@@ -86,10 +103,19 @@ export default function Canvas() {
             <ChevronLeft size={14} aria-hidden="true" />
             返回
           </Link>
-          <span className="cv-pill on">
-            <Layers size={13} aria-hidden="true" />
-            画布
-          </span>
+          <button
+            type="button"
+            className="cv-pill on"
+            aria-pressed={chat}
+            onClick={() => setChat(!chat)}
+          >
+            {chat ? (
+              <MessageSquare size={13} aria-hidden="true" />
+            ) : (
+              <Layers size={13} aria-hidden="true" />
+            )}
+            {chat ? '对话 · 画布' : '画布'}
+          </button>
         </div>
       </header>
       <div
@@ -168,6 +194,56 @@ export default function Canvas() {
           </div>
         )}
       </div>
+      {chat && (
+        <section className="cv-chat" aria-label="创作助手对话">
+          <header>
+            <b>创作助手</b>
+            <button type="button" aria-label="收起对话" onClick={() => setChat(false)}>
+              <ChevronsLeft size={15} aria-hidden="true" />
+            </button>
+          </header>
+          <div className="cv-msgs">
+            {msgs.map((m, i) => (
+              <p key={i} className={m.me ? 'me' : ''}>
+                {m.text}
+              </p>
+            ))}
+          </div>
+          <form
+            className="cv-chat-box"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!draft.trim()) return;
+              setMsgs((m) => [
+                ...m,
+                { me: true, text: draft.trim() },
+                { me: false, text: '（示例）收到，我会把结果放到右边画布上。' },
+              ]);
+              setDraft('');
+            }}
+          >
+            <textarea
+              placeholder="和创作助手说说想法，开始创作…"
+              aria-label="对话输入"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              rows={4}
+            />
+            <div className="cv-chat-row">
+              <select aria-label="对话方式" defaultValue="助手">
+                <option>助手</option>
+                <option>只聊天</option>
+              </select>
+              <select aria-label="文字模型" defaultValue="gemini-4-hydrogen">
+                <option>gemini-4-hydrogen</option>
+              </select>
+              <button type="submit" className="cv-send" aria-label="发送" disabled={!draft.trim()}>
+                <ArrowUp size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
       <nav className="cv-tools" aria-label="画布工具">
         {TOOLS.map(([k, label, Icon]) => (
           <button

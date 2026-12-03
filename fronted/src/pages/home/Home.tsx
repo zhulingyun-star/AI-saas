@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowUp,
@@ -9,8 +9,12 @@ import {
   LayoutTemplate,
   Package,
   Plus,
+  Search,
   WandSparkles,
+  X,
 } from 'lucide-react';
+import { SKILLS, type Skill } from './data';
+import './home.css';
 
 /** 创作方式：对应新建项目里的 mode 参数 */
 const MODES = [
@@ -49,7 +53,12 @@ export default function Home() {
   const [text, setText] = useState('');
   const [mode, setMode] = useState<(typeof MODES)[number]['v']>('remake');
   const [ratio, setRatio] = useState<(typeof RATIOS)[number]>(RATIOS[0]);
-  const start = () => navigate(`/p/new?mode=${mode}`);
+  const [skill, setSkill] = useState<Skill | null>(null);
+  /** 有文字就进「对话 + 画布」，没写字就去新建项目 */
+  const start = () =>
+    text.trim() || skill
+      ? navigate('/canvas', { state: { q: text.trim() || skill?.title, skill: skill?.title } })
+      : navigate(`/p/new?mode=${mode}`);
   return (
     <div className="gy-home gy-new">
       <h1 className="gy-home-title">今天想测哪个商品？</h1>
@@ -78,6 +87,18 @@ export default function Home() {
             <AtSign size={11} aria-hidden="true" />
             引用
           </button>
+          {skill && (
+            <span className="gy-composer-chip on">
+              {skill.title}
+              <button
+                type="button"
+                aria-label={`取消做法 ${skill.title}`}
+                onClick={() => setSkill(null)}
+              >
+                <X size={11} aria-hidden="true" />
+              </button>
+            </span>
+          )}
         </div>
         <div className="gy-composer-bar">
           <label className="gy-composer-select">
@@ -101,10 +122,7 @@ export default function Home() {
           <Link to="/products" className="gy-composer-select gy-composer-link">
             选商品
           </Link>
-          <Link to="/presets" className="gy-composer-ghost">
-            <Lightbulb size={13} aria-hidden="true" />
-            灵感
-          </Link>
+          <SkillPicker onPick={setSkill} />
           <button type="submit" className="gy-composer-send" aria-label="开始创作">
             <ArrowUp size={16} aria-hidden="true" />
           </button>
@@ -119,6 +137,95 @@ export default function Home() {
           </Link>
         ))}
       </nav>
+    </div>
+  );
+}
+
+/** 「做法」菜单（参考 Wellflow 技能菜单）：视频 / 图片 两组，可搜索；示例里的做法先灰着 */
+function SkillPicker({ onPick }: { onPick: (s: Skill) => void }) {
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'video' | 'image'>('video');
+  const [q, setQ] = useState('');
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  const list = SKILLS.filter((s) => s.kind === tab && (!q || (s.title + s.desc).includes(q)));
+  return (
+    <div className="sk" ref={ref}>
+      <button
+        type="button"
+        className="gy-composer-ghost"
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(!open)}
+      >
+        <Lightbulb size={13} aria-hidden="true" />
+        做法
+      </button>
+      {open && (
+        <div className="sk-pop" role="dialog" aria-label="选择做法">
+          <div className="sk-tabs" role="group" aria-label="做法类型">
+            {(
+              [
+                ['image', '图片'],
+                ['video', '视频'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className={tab === k ? 'on' : ''}
+                aria-pressed={tab === k}
+                onClick={() => setTab(k)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="sk-search">
+            <Search size={13} aria-hidden="true" />
+            <input
+              placeholder="搜索做法"
+              aria-label="搜索做法"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          <div className="sk-list">
+            {list.map((s) => (
+              <button
+                key={s.title}
+                type="button"
+                className="sk-item"
+                disabled={s.soon}
+                onClick={() => {
+                  onPick(s);
+                  setOpen(false);
+                }}
+              >
+                <span>
+                  <strong>{s.title}</strong>
+                  {s.need && <small className="sk-need">{s.need}</small>}
+                  {s.soon && <small>即将开放</small>}
+                </span>
+                <span className="sk-desc">{s.desc}</span>
+              </button>
+            ))}
+            {list.length === 0 && <p className="sk-empty">没有找到这个做法</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

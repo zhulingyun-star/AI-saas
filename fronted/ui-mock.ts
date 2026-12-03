@@ -26,6 +26,7 @@ export default function uiMock(): Plugin {
         else if (url === '/auth/csrf') body = { token: 'mock', headerName: 'X-CSRF-TOKEN' };
         else if (url === '/clients') body = clients;
         else if (url.endsWith('/project-library')) body = { folders: [], projects: [] };
+        else if (url.endsWith('/metrics')) body = { rows: [] };
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(body));
       });

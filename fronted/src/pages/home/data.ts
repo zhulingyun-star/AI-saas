@@ -198,3 +198,39 @@ export const STAGES = [
     ],
   },
 ] as const;
+
+/** 首页「做法」菜单 */
+export interface Skill {
+  kind: 'video' | 'image';
+  title: string;
+  desc: string;
+  need?: string;
+  soon?: boolean;
+}
+export const SKILLS: Skill[] = [
+  {
+    kind: 'video',
+    title: '商品图生视频',
+    desc: '从商品图、参考片或一句话开始，先确认完整出片词再出片。',
+  },
+  { kind: 'video', title: '视频二创', desc: '上传爆款参考片，和 AI 一起拆镜头、改台词、换商品。' },
+  { kind: 'video', title: '原片换商品', desc: '上传原片和商品图，核对替换方案后再出片。' },
+  { kind: 'video', title: '卖点口播', desc: '按卖点写台词和字幕，配成口播视频。', soon: true },
+  { kind: 'video', title: '模特走动展示', desc: '用模特图做走动、转身的动态展示。', soon: true },
+  { kind: 'video', title: '图集成片', desc: '多张图配上文案和转场，合成一条视频。', soon: true },
+  {
+    kind: 'image',
+    title: '卖点出图',
+    desc: '读懂商品卖点、参考爆款，先定方案再出图。',
+    need: '需选商品',
+  },
+  { kind: 'image', title: '五张主图', desc: '白底、场景、细节、模特、卖点一次出齐。', soon: true },
+  { kind: 'image', title: '模特试穿', desc: '选模特和搭配，把商品穿到模特身上。', soon: true },
+  { kind: 'image', title: '批量换场景', desc: '同一张商品图换成多个场景。', soon: true },
+  {
+    kind: 'image',
+    title: '多平台尺寸',
+    desc: '一张图出抖音、小红书、淘宝等平台需要的尺寸。',
+    soon: true,
+  },
+];
