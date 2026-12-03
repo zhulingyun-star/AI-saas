@@ -297,20 +297,32 @@ select.gy-dd-native {
   color: var(--gy-sec);
 }
 
-/* 新建项目页和首页用同一种卡片：磨砂玻璃、大圆角，点进去不显得换了一套界面 */
-.gy-project-new .gy-card {
-  border-radius: 18px;
-  /* 不加 backdrop-filter：它会让卡片里固定在屏幕底部的操作条跟着卡片走 */
-  background: rgba(255, 255, 255, 0.8);
-  border: 0;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    0 0 0 1px rgba(27, 32, 38, 0.04),
-    0 18px 40px -28px rgba(27, 32, 38, 0.45);
+/* 全站卡片和首页用同一种：大圆角、半透明白底、一圈亮边加柔和投影。
+   这样从首页点进项目、商品、参考视频、资产库、团队，不会像换了一套界面。
+   不加 backdrop-filter：它会让卡片里固定在屏幕边上的操作条跟着卡片走。 */
+.gy {
+  --gy-r-xl: 18px;
+  --gy-card: rgba(255, 255, 255, 0.82);
+  --gy-shadow-card:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(27, 32, 38, 0.04),
+    0 18px 40px -28px rgba(27, 32, 38, 0.4);
 }
-.gy-project-new .gy-pagehead h1,
-.gy-project-new h1 {
+.gy .gy-card {
+  border-color: transparent;
+}
+/* 页面标题和首页的标题同一个分量 */
+.gy-new .gy-ph h1 {
   font-size: 26px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+/* 项目详情顶上跟着滚动的操作条：换成和顶栏一样的磨砂玻璃 */
+.gy-pdtop {
+  background: rgba(250, 251, 252, 0.82);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
+    0 0 0 1px rgba(27, 32, 38, 0.05),
+    0 14px 30px -22px rgba(27, 32, 38, 0.45);
 }
