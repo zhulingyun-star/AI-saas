@@ -1,11 +1,12 @@
 import GySelect from '../../gy/Select';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { fileUrl, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Chip, Dialog, Notice } from '../../gy/ui';
+import { useListBack } from '../../gy/listNavigation';
 import { folderPath, InlineName, orderedFolders } from '../../gy/folders';
 import { ReferencePicker } from '../references';
 import { coverAt, HOOK_TYPES, thumbUrl } from '../references/data';
@@ -40,6 +41,8 @@ export default function ProjectDetail() {
   const { id = '' } = useParams();
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const backToProjects = useListBack('/', true);
   const cache = useQueryClient();
   const [params, setParams] = useSearchParams();
   const refresh = useRefreshProjects();
@@ -62,7 +65,7 @@ export default function ProjectDetail() {
   const go = (s: Step) => {
     const next = new URLSearchParams(params);
     next.set('step', String(s));
-    setParams(next, { replace: false });
+    setParams(next, { state });
     window.scrollTo?.({ top: 0 });
   };
   const apply = (next: Flow | ModeFlow | StoryFlow) => {
@@ -95,7 +98,7 @@ export default function ProjectDetail() {
   if (!f || !step)
     return (
       <div className="gy-page gy-new">
-        <button type="button" className="gy-backlink" onClick={() => navigate('/')}>
+        <button type="button" className="gy-backlink" onClick={backToProjects}>
           <ChevronLeft size={14} aria-hidden="true" />
           返回项目列表
         </button>
@@ -443,7 +446,7 @@ export default function ProjectDetail() {
 
   return (
     <div className="gy-page gy-new gy-pd">
-      <button type="button" className="gy-backlink" onClick={() => navigate('/')}>
+      <button type="button" className="gy-backlink" onClick={backToProjects}>
         <ChevronLeft size={14} aria-hidden="true" />
         返回项目列表
       </button>

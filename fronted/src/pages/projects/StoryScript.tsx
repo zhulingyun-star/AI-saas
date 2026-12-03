@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, RotateCcw, Send, Trash2 } from 'lucide-react'
 import { ApiError, post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Notice, Spinner } from '../../gy/ui';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import { adCheck, AD_CAT_LABEL, type AdContext } from '../../adcheck';
 import { AdText } from './StepStoryboard';
 import { TopBar } from './parts';
@@ -50,7 +51,9 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
   const [text, setText] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
   const [hl, setHl] = useState<{ keys: Set<string>; n: number; removed: number } | null>(null);
-  const [draft, setDraft] = useState<StoryScript | null>(null);
+  const [draft, setDraft] = useSessionDraft<StoryScript>(
+    `story-script:${client.id}:${pid}:${sc.revision}`,
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const ctx: AdContext = useMemo(() => storyAd(f), [f]);

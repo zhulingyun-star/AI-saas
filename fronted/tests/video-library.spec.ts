@@ -189,6 +189,36 @@ async function mock(page: Page, videos: Any[]) {
 }
 
 test.describe('资产库（拦截的假接口）', () => {
+  test('按筛选分页，成片详情返回第 2 页', async ({ page }) => {
+    await mock(
+      page,
+      Array.from({ length: 27 }, (_, i) => ({
+        ...VIDEOS[0],
+        id: `page-${i}`,
+        code: `QA-${i}`,
+        standardName: `分页成片-${i}`,
+      })),
+    );
+    await page.goto('/library');
+    await page.getByRole('textbox', { name: '搜索成片' }).fill('分页成片');
+    await expect(page.locator('.gy-vcard')).toHaveCount(10);
+    await page.getByRole('button', { name: '第 2 页' }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.locator('.gy-vcard a.lk').last().click();
+    await page.getByRole('button', { name: '返回资产库' }).click();
+    await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByRole('textbox', { name: '搜索成片' })).toHaveValue('分页成片');
+    await page.getByRole('textbox', { name: '搜索成片' }).fill('分页成片-26');
+    await expect(page.locator('.gy-vcard')).toHaveCount(1);
+    await expect(page.getByRole('navigation', { name: '分页' })).toHaveCount(0);
+  });
   test('列表：筛选、按分类分组、排序，没数据的显示「还没填投放数据」', async ({ page }) => {
     await mock(page, VIDEOS);
     await page.goto('/library');
@@ -255,7 +285,7 @@ test.describe('资产库（拦截的假接口）', () => {
       .click();
     await page.getByLabel('按开头类型筛选').selectOption('对比型');
     await shot(page, '02-list-filtered-mock.png');
-    await page.getByRole('link', { name: /方向 A · 第 1 版/ }).click();
+    await page.getByRole('link', { name: /新百伦鞋子 · 框架模式 · 方向 A · 第 1 版/ }).click();
     await expect(page).toHaveURL(/\/library\/v1$/);
   });
 
@@ -263,7 +293,7 @@ test.describe('资产库（拦截的假接口）', () => {
     await mock(page, []);
     await page.goto('/library');
     await expect(page.getByText('还没有出好的成片')).toBeVisible();
-    await expect(page.getByText('现在有 3 版还没出好或没出成功')).toBeVisible();
+    await expect(page.getByText('3 版暂无成片')).toBeVisible();
     await shot(page, '03-empty-list-mock.png');
     await page.goto('/library/win');
     await expect(page.getByText('还没有成片填了投放数据，比不出来')).toBeVisible();

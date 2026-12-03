@@ -150,8 +150,12 @@ function seg(shots: Any[], ratio: string) {
   ];
 }
 
-async function mockProjects(page: Page, opts: { versions?: Any[]; confirmed?: boolean } = {}) {
+async function mockProjects(
+  page: Page,
+  opts: { versions?: Any[]; confirmed?: boolean; reviewed?: boolean } = {},
+) {
   const state: Any = {
+    reviewed: opts.reviewed ?? true,
     folders: [{ id: 'f1', parentId: null, name: '11 月上新', sortOrder: 0, revision: 0 }],
     projects: [] as Any[],
     created: [] as Any[],
@@ -314,7 +318,7 @@ async function mockProjects(page: Page, opts: { versions?: Any[]; confirmed?: bo
             anchorId: 'a',
             folderId: 'pf',
             analysis: { status: 'COMPLETED', revision: 5, hasReport: true },
-            reviewed: true,
+            reviewed: state.reviewed,
             confirmed: [],
             understandingSaved: false,
             personaCount: 2,
@@ -332,6 +336,12 @@ async function mockProjects(page: Page, opts: { versions?: Any[]; confirmed?: bo
       });
     if (p.endsWith('/analysis') && m === 'POST')
       return json({ status: 'QUEUED', revision: 1 }, 200);
+    if (p.endsWith('/review') && m === 'PUT') {
+      state.reviewed = body().reviewed;
+      return json({});
+    }
+    if (p.endsWith('/understanding'))
+      return json({ understanding: {}, personas: [], revision: 0, saved: false });
     if (p.endsWith('/reference-library'))
       return json({
         folders: [],
@@ -690,6 +700,11 @@ test('视频二创四步：方向选人群、分镜编辑保存、广告用语�
   await expect(bar).toContainText('还有 2 镜没写改成什么画面');
   await bar.getByRole('button', { name: '编辑分镜' }).click();
   await page.getByLabel('镜头 1 改成的画面').fill('双手托鞋，拇指抚过鞋头翻毛');
+  const steps = page.getByRole('navigation', { name: '制作步骤' });
+  await steps.getByRole('button', { name: /^第 2 步/ }).click();
+  await page.goBack();
+  await expect(page.getByLabel('镜头 1 改成的画面')).toHaveValue('双手托鞋，拇指抚过鞋头翻毛');
+  expect(state.storyboardPuts).toHaveLength(0);
   await page.locator('#shot-1').getByRole('button', { name: '加一句台词' }).click();
   await page.getByLabel('镜头 1 第 1 句台词', { exact: true }).fill('全网最低价，只要399元');
   await expect(page.locator('#shot-1 .gy-adlive')).toContainText('2 处可能违规');
@@ -806,6 +821,16 @@ test('多版本：单独审片（差必填原因）、改这一版再出、AI �
     .first()
     .getByLabel('第 2 版出片词 · 镜头 1')
     .fill('第 1 镜：双手托鞋，拇指抚过鞋头「出门不想穿搭」');
+  await page
+    .getByRole('navigation', { name: '制作步骤' })
+    .getByRole('button', { name: /^第 3 步/ })
+    .click();
+  await page.goBack();
+  const edited = cards.first().getByLabel('第 2 版出片词 · 镜头 1');
+  if (!(await edited.isVisible())) {
+    await cards.first().locator('summary', { hasText: '镜头 1' }).click();
+  }
+  await expect(edited).toHaveValue('第 1 镜：双手托鞋，拇指抚过鞋头「出门不想穿搭」');
   await cards.first().getByRole('button', { name: '照改好的词出片' }).click();
   const bar = page.getByRole('toolbar', { name: '这一步的操作' });
   await expect(bar).toContainText('照改好的出片词（改了 镜头 1）出第 3 版（竖屏 9:16 · 720p）');
@@ -822,10 +847,7 @@ test('参考视频详情「用它新建项目」带着这条参考视频进新�
   await page.getByRole('button', { name: '用它新建项目' }).click();
   await expect(page).toHaveURL(/\/p\/new\?mode=remake&reference=ref$/);
   await expect(page.locator('.gy-refv')).toContainText('防晒隔离霜带货');
-  await expect(page.getByRole('radio', { name: /复刻/ })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(page.getByRole('radio', { name: /复刻/ })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('390 宽：新建项目和分镜不横向溢出', async ({ page }) => {
@@ -839,4 +861,36 @@ test('390 宽：新建项目和分镜不横向溢出', async ({ page }) => {
       url,
     ).toBeTruthy();
   }
+  await page.goto('/p/new?mode=remake&reference=ref');
+  const create = page.getByRole('button', { name: '创建项目', exact: true });
+  await expect(create).toBeInViewport();
+});
+
+test('从商品分析返回后保留项目草稿，方向键跳过专业', async ({ page }) => {
+  const state = await mockProjects(page, { reviewed: false });
+  await page.goto('/p/new?mode=remake&reference=ref');
+  const mode = (label: string) => page.getByRole('radio', { name: new RegExp(label) });
+  await mode('复刻').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(mode('简易')).toBeFocused();
+  await expect(mode('简易')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(mode('故事')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.getByLabel('项目名称').fill('临时项目名');
+  await page.getByRole('link', { name: '查看商品分析' }).click();
+  await expect(page).toHaveURL(/\/products\//);
+  await page.getByRole('button', { name: '去核对' }).click();
+  await page.getByRole('button', { name: '确认用于视频' }).click();
+  await expect(page.getByRole('heading', { name: '商品信息', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '返回新建项目' }).click();
+  await expect(page.getByLabel('项目名称')).toHaveValue('临时项目名');
+  await expect(mode('简易')).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('button', { name: '创建项目', exact: true }).click();
+  expect(state.created[0]).toMatchObject({
+    name: '临时项目名',
+    mode: 'ONE_CLICK',
+    factsConfirmed: true,
+    facts: expect.stringContaining('灰白拼色低帮系带'),
+  });
 });

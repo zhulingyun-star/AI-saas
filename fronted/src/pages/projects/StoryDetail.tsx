@@ -1,10 +1,11 @@
 import GySelect from '../../gy/Select';
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { fileUrl, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Notice } from '../../gy/ui';
+import { useListBack } from '../../gy/listNavigation';
 import { folderPath, InlineName, orderedFolders, type Folder } from '../../gy/folders';
 import ProductPicker from './ProductPicker';
 import { ProductButton, RatioPicker, TopBar, type Step } from './parts';
@@ -51,7 +52,8 @@ export default function StoryDetail({
   folders: Folder[];
 }) {
   const { client, notify } = useWorkspace();
-  const navigate = useNavigate();
+  const { state } = useLocation();
+  const backToProjects = useListBack('/', true);
   const refresh = useRefreshProjects();
   const [params, setParams] = useSearchParams();
   const p = f.project;
@@ -61,7 +63,7 @@ export default function StoryDetail({
   const go = (s: Step) => {
     const next = new URLSearchParams(params);
     next.set('step', String(s));
-    setParams(next, { replace: false });
+    setParams(next, { state });
     window.scrollTo?.({ top: 0 });
   };
   const [renaming, setRenaming] = useState(false);
@@ -327,7 +329,7 @@ export default function StoryDetail({
 
   return (
     <div className="gy-page gy-new gy-pd">
-      <button type="button" className="gy-backlink" onClick={() => navigate('/')}>
+      <button type="button" className="gy-backlink" onClick={backToProjects}>
         <ChevronLeft size={14} aria-hidden="true" />
         返回项目列表
       </button>

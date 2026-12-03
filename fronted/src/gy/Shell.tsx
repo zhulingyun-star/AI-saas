@@ -124,7 +124,10 @@ export default function Shell({
     }
   };
   return (
-    <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}>
+    <div
+      className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}
+      data-section={section.key}
+    >
       <header className="gy-top gy-new">
         <Link to="/home" className="gy-wordmark" aria-label="光影云首页">
           <span className="gy-mark" aria-hidden="true" />

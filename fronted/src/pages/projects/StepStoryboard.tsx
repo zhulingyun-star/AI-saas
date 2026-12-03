@@ -1,5 +1,6 @@
 import GySelect from '../../gy/Select';
 import { useMemo, useState } from 'react';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import { Plus, Sparkles, Trash2 } from 'lucide-react';
 import { post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
@@ -136,11 +137,7 @@ export function AdSummary({
           {all.length ? '!' : '✓'}
         </span>
         <b>{all.length ? `台词里有 ${all.length} 处可能违规的说法` : '台词检查通过'}</b>
-        <small>
-          {all.length
-            ? '只是提醒'
-            : '没发现可能违规的说法'}
-        </small>
+        <small>{all.length ? '只是提醒' : '没发现可能违规的说法'}</small>
         {all.length > 0 && (
           <Btn size="xs" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? '收起' : '逐条看'}
@@ -266,11 +263,7 @@ export function ConvBar({
         ) : (
           <span className="ok">{short ? '15 秒该有的几段都有镜头了' : '7 个任务都有镜头了'}</span>
         )}
-        {short && (
-          <small className="gy-muted">
-            15 秒视频的收尾三段满足其一即可。
-          </small>
-        )}
+        {short && <small className="gy-muted">15 秒视频的收尾三段满足其一即可。</small>}
       </div>
     </Card>
   );
@@ -281,7 +274,9 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
   const { client, notify } = useWorkspace();
   const sb = flow.storyboard;
   const shots = sb.shots;
-  const [draft, setDraft] = useState<Edit[] | null>(null);
+  const [draft, setDraft] = useSessionDraft<Edit[]>(
+    `remake-board:${client.id}:${flow.project.id}:${sb.revision}`,
+  );
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set(flow.ignores));

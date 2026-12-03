@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Check, ChevronLeft } from 'lucide-react';
 import { fileUrl, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
@@ -23,6 +23,8 @@ export default function ProductReview() {
   const navigate = useNavigate();
   const refresh = useRefreshLibrary();
   const { product, analysis, setAnalysis, endpoint, anchor, isPending } = useProduct(id);
+  const fromProjectDraft = useLocation().state?.fromProjectDraft === true;
+  const returnToProduct = () => (fromProjectDraft ? navigate(-1) : navigate(`/products/${anchor}`));
   const [report, setReport] = useState<Report | null>(null);
   const [brief, setBrief] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -55,7 +57,7 @@ export default function ProductReview() {
   }, [product, confirmed, report]);
 
   const back = (
-    <button type="button" className="gy-backlink" onClick={() => navigate(`/products/${anchor}`)}>
+    <button type="button" className="gy-backlink" onClick={returnToProduct}>
       <ChevronLeft size={14} aria-hidden="true" />
       返回商品详情
     </button>
@@ -79,7 +81,7 @@ export default function ProductReview() {
                 : '还没有可以核对的分析结果'
             }
           >
-            <Btn variant="primary" onClick={() => navigate(`/products/${anchor}`)}>
+            <Btn variant="primary" onClick={returnToProduct}>
               去商品详情
             </Btn>
           </EmptyState>
@@ -168,7 +170,7 @@ export default function ProductReview() {
       await put(`${endpoint}/review`, { confirmed: all.filter((k) => done.has(k)), reviewed });
       await refresh();
       notify(reviewed ? `${product.group.productName}已核对保存` : '已保存为草稿，可稍后继续核对');
-      navigate(`/products/${anchor}`);
+      returnToProduct();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -262,9 +264,7 @@ export default function ProductReview() {
                 <b>图片{img + 1}</b> {view?.view ?? '没有这张图的说明'}
               </div>
               <div className="uses">
-                {uses
-                  ? `这张图是 ${uses} 条卖点的依据`
-                  : '没有卖点用这张图做依据'}
+                {uses ? `这张图是 ${uses} 条卖点的依据` : '没有卖点用这张图做依据'}
               </div>
             </>
           ) : (
@@ -358,11 +358,7 @@ export default function ProductReview() {
             )}
           </Card>
           <Card className="gy-rsec">
-            {head(
-              'rv-d',
-              '不能夸大的说法',
-              `${(report.exaggeration_risks ?? []).length} 条`,
-            )}
+            {head('rv-d', '不能夸大的说法', `${(report.exaggeration_risks ?? []).length} 条`)}
             {(report.exaggeration_risks ?? []).map((x, i) => (
               <div className="gy-warnbox" key={i}>
                 <b>{x.point}</b>

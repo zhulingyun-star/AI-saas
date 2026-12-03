@@ -1,6 +1,6 @@
 import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, CircleAlert, Film, MessagesSquare, Sparkles, Users } from 'lucide-react';
 import { post, request } from '../../api';
@@ -44,6 +44,29 @@ const MODE_PARAM: Record<string, NewMode> = {
   'one-click': 'ONE_CLICK',
   story: 'STORY',
 };
+const SELECTABLE_MODES = MODES.flatMap(([key, , , , , disabled]) =>
+  disabled ? [] : [key as NewMode],
+);
+type NewDraft = {
+  mode: NewMode;
+  productKey: string | null;
+  refId: string | null;
+  storyRefs: string[];
+  rr: { ratio: string; resolution: string };
+  folderId: string;
+  name: string;
+  facts: string;
+  factsFor: string;
+  factsOk: boolean;
+};
+
+function readDraft(key: string): NewDraft | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) ?? 'null') as NewDraft | null;
+  } catch {
+    return null;
+  }
+}
 const factsOf = (a?: Analysis) =>
   a?.report
     ? [
@@ -58,6 +81,14 @@ const factsOf = (a?: Analysis) =>
 /** 新建项目：选商品、创作方式、（复刻）参考视频、画幅分辨率、文件夹、名称、商品事实。右侧固定摘要。
  *  商品已核对时商品事实直接用商品分析里的，只显示一行；没核对才显示文本框和勾选。 */
 export default function ProjectNew() {
+  const { client } = useWorkspace();
+  const { key } = useLocation();
+  return (
+    <ProjectNewForm key={client.id + ':' + key} draftKey={`project-new:${client.id}:${key}`} />
+  );
+}
+
+function ProjectNewForm({ draftKey }: { draftKey: string }) {
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
   const cache = useQueryClient();
@@ -66,21 +97,44 @@ export default function ProjectNew() {
   const { refs, folders: refFolders } = useReferenceLibrary();
   const { folders } = useProjectLibrary();
   const refresh = useRefreshProjects();
-  const [mode, setMode] = useState<NewMode>(MODE_PARAM[params.get('mode') ?? ''] ?? 'REMAKE');
-  const [productKey, setProductKey] = useState<string | null>(null);
+  const [draft] = useState(() => readDraft(draftKey));
+  const [mode, setMode] = useState<NewMode>(
+    draft?.mode ?? MODE_PARAM[params.get('mode') ?? ''] ?? 'REMAKE',
+  );
+  const [productKey, setProductKey] = useState<string | null>(draft?.productKey ?? null);
   const [picked, setPicked] = useState<ProductItem | null>(null);
-  const [refId, setRefId] = useState<string | null>(params.get('reference'));
+  const [refId, setRefId] = useState<string | null>(draft?.refId ?? params.get('reference'));
   /** 故事：可选的参考视频（0 到 2 条） */
-  const [storyRefs, setStoryRefs] = useState<string[]>([]);
-  const [rr, setRR] = useState({ ratio: '9:16', resolution: '720p' });
-  const [folderId, setFolderId] = useState(params.get('folder') ?? '');
-  const [name, setName] = useState('');
-  const [facts, setFacts] = useState('');
-  const [factsFor, setFactsFor] = useState('');
-  const [factsOk, setFactsOk] = useState(false);
+  const [storyRefs, setStoryRefs] = useState<string[]>(draft?.storyRefs ?? []);
+  const [rr, setRR] = useState(draft?.rr ?? { ratio: '9:16', resolution: '720p' });
+  const [folderId, setFolderId] = useState(draft?.folderId ?? params.get('folder') ?? '');
+  const [name, setName] = useState(draft?.name ?? '');
+  const [facts, setFacts] = useState(draft?.facts ?? '');
+  const [factsFor, setFactsFor] = useState(draft?.factsFor ?? '');
+  const [factsOk, setFactsOk] = useState(draft?.factsOk ?? false);
   const [picker, setPicker] = useState<'product' | 'reference' | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved: NewDraft = {
+        mode,
+        productKey,
+        refId,
+        storyRefs,
+        rr,
+        folderId,
+        name,
+        facts,
+        factsFor,
+        factsOk,
+      };
+      sessionStorage.setItem(draftKey, JSON.stringify(saved));
+    } catch {
+      // The form still works if the browser disables session storage.
+    }
+  }, [draftKey, mode, productKey, refId, storyRefs, rr, folderId, name, facts, factsFor, factsOk]);
 
   // 只有一个商品时直接选上；带着 ?product= 来的选那个
   useEffect(() => {
@@ -107,12 +161,14 @@ export default function ProjectNew() {
   });
   const autoFacts = factsOf(analysis.data);
   const ready = !!product && !needsReview(product) && !!autoFacts.trim();
+  const projectFacts = (ready ? autoFacts : factsFor === anchor ? facts : '').trim();
+  const projectFactsOk = ready || (factsFor === anchor && factsOk);
   useEffect(() => {
     if (!anchor || factsFor === anchor || analysis.isPending) return;
     setFacts(autoFacts);
     setFactsFor(anchor);
-    setFactsOk(ready);
-  }, [anchor, analysis.isPending, autoFacts, factsFor, ready]);
+    setFactsOk(false);
+  }, [anchor, analysis.isPending, autoFacts, factsFor]);
 
   const ref = refs.find((r) => r.assetId === refId);
   const board = useQuery<StoryboardState>({
@@ -147,11 +203,11 @@ export default function ProjectNew() {
           ? '选一条参考视频'
           : mode === 'REMAKE' && !ref?.storyboard.hasReport
             ? '等参考视频拆解完成'
-            : !facts.trim()
+            : !projectFacts
               ? analysis.isPending
                 ? '正在读取商品分析…'
                 : '商品事实不能为空'
-              : !factsOk
+              : !projectFactsOk
                 ? '勾选“已核对商品事实”'
                 : '';
   const create = async () => {
@@ -168,14 +224,19 @@ export default function ProjectNew() {
         resolution: rr.resolution,
         folderId: folderId || null,
         name: finalName,
-        facts: facts.trim(),
-        factsConfirmed: factsOk,
+        facts: projectFacts,
+        factsConfirmed: projectFactsOk,
       });
       await Promise.all([
         refresh(),
         cache.invalidateQueries({ queryKey: [client.id, 'projects'] }),
       ]);
       notify(`项目「${item.name}」已创建`);
+      try {
+        sessionStorage.removeItem(draftKey);
+      } catch {
+        /* Storage is optional. */
+      }
       navigate(item.flow ? `/p/${item.id}` : item.legacyPath);
     } catch (e) {
       setErr((e as Error).message);
@@ -193,7 +254,7 @@ export default function ProjectNew() {
       ]
     : ['从商品库里选，也可以在弹窗里新建'];
   return (
-    <div className="gy-page gy-new">
+    <div className="gy-page gy-new gy-project-new">
       <button type="button" className="gy-backlink" onClick={() => navigate('/')}>
         <ChevronLeft size={14} aria-hidden="true" />
         返回项目列表
@@ -219,7 +280,29 @@ export default function ProjectNew() {
             <h3>
               <span className="no ok">✓</span>创作方式
             </h3>
-            <div className="gy-modes" role="radiogroup" aria-label="创作方式">
+            <div
+              className="gy-modes"
+              role="radiogroup"
+              aria-label="创作方式"
+              onKeyDown={(event) => {
+                const delta = ['ArrowRight', 'ArrowDown'].includes(event.key)
+                  ? 1
+                  : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                    ? -1
+                    : 0;
+                if (!delta) return;
+                event.preventDefault();
+                const index = SELECTABLE_MODES.indexOf(mode);
+                const next =
+                  SELECTABLE_MODES[
+                    (index + delta + SELECTABLE_MODES.length) % SELECTABLE_MODES.length
+                  ];
+                setMode(next);
+                event.currentTarget
+                  .querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)
+                  ?.focus();
+              }}
+            >
               {MODES.map(([k, t, d, tag, Icon, soon]) => (
                 <button
                   key={k}
@@ -227,6 +310,8 @@ export default function ProjectNew() {
                   role="radio"
                   className="gy-mode"
                   aria-checked={mode === k}
+                  tabIndex={mode === k ? 0 : -1}
+                  data-mode={k}
                   disabled={soon}
                   onClick={() => !soon && setMode(k as NewMode)}
                 >
@@ -246,7 +331,7 @@ export default function ProjectNew() {
                 <span className={`no${ref?.storyboard.hasReport ? ' ok' : ''}`}>
                   {ref?.storyboard.hasReport ? '✓' : 3}
                 </span>
-                参考视频<small>仅参考结构与节奏，不进入成片</small>
+                参考视频
               </h3>
               {ref ? (
                 <ReferenceRow
@@ -342,17 +427,18 @@ export default function ProjectNew() {
           </Card>
           <Card className="gy-pjs">
             <h3>
-              <span className={`no${factsOk ? ' ok' : ''}`}>
-                {factsOk ? '✓' : mode !== 'ONE_CLICK' ? 5 : 4}
+              <span className={`no${projectFactsOk ? ' ok' : ''}`}>
+                {projectFactsOk ? '✓' : mode !== 'ONE_CLICK' ? 5 : 4}
               </span>
               商品事实
-              {!ready && <small>视频只用这里的事实</small>}
             </h3>
             {ready && product ? (
               <div className="gy-factwrap">
                 <span className="src gy-factok">
                   已就绪（修订 {analysis.data?.revision ?? 0}）
-                  <Link to={`/products/${product.anchorId}`}>查看商品分析</Link>
+                  <Link state={{ fromProjectDraft: true }} to={`/products/${product.anchorId}`}>
+                    查看商品分析
+                  </Link>
                 </span>
               </div>
             ) : (
@@ -365,7 +451,11 @@ export default function ProjectNew() {
                       : analysis.data?.report
                         ? `商品分析待核对（修订 ${analysis.data.revision}）`
                         : '暂无商品分析，手动填写'}
-                  {product && <Link to={`/products/${product.anchorId}`}>查看商品分析</Link>}
+                  {product && (
+                    <Link state={{ fromProjectDraft: true }} to={`/products/${product.anchorId}`}>
+                      查看商品分析
+                    </Link>
+                  )}
                 </span>
                 <textarea
                   className="gy-textarea"
@@ -438,18 +528,26 @@ export default function ProjectNew() {
             <dt>文件夹</dt>
             <dd>{folderPath(folders, folderId || null)}</dd>
             <dt>事实</dt>
-            <dd className={factsOk ? '' : 'no'}>{factsOk ? '已就绪' : '待核对'}</dd>
+            <dd className={projectFactsOk ? '' : 'no'}>{projectFactsOk ? '已就绪' : '待核对'}</dd>
           </dl>
-          {block && (
-            <span className="block" role="status">
-              <CircleAlert size={13} aria-hidden="true" />
-              {block}
-            </span>
-          )}
-          <Btn variant="primary" wide busy={busy} disabled={!!block} onClick={() => void create()}>
-            创建项目
-          </Btn>
-          {err && <Notice tone="error">{err}</Notice>}
+          <div className="gy-pj-submit">
+            {block && (
+              <span className="block" role="status">
+                <CircleAlert size={13} aria-hidden="true" />
+                {block}
+              </span>
+            )}
+            <Btn
+              variant="primary"
+              wide
+              busy={busy}
+              disabled={!!block}
+              onClick={() => void create()}
+            >
+              创建项目
+            </Btn>
+            {err && <Notice tone="error">{err}</Notice>}
+          </div>
         </aside>
       </div>
       {picker === 'product' && (

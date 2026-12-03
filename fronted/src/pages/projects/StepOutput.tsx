@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { jobUrl, post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Notice } from '../../gy/ui';
+import { useSessionDraft } from '../../gy/useSessionDraft';
 import { adCheck, type AdContext } from '../../adcheck';
 import { AdText } from './StepStoryboard';
 import { TopBar, type Step } from './parts';
@@ -20,6 +21,7 @@ import {
   type Segment,
   type Verdict,
   type Version,
+  versionSummary,
 } from './data';
 
 /** 接力的四个入口：换开头 / 换场景 / 换人群 / 换价格说法 */
@@ -116,7 +118,9 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   const { client, notify } = useWorkspace();
   const versions = lane.versions;
   const [pending, setPending] = useState<Pending | null>(null);
-  const [edit, setEdit] = useState<Editing | null>(null);
+  const [edit, setEdit] = useSessionDraft<Editing>(
+    `output-edit:${client.id}:${flow.project.id}:${lane.directionId ?? 'all'}`,
+  );
   const [cmp, setCmp] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -135,7 +139,8 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   const rr = formatRR(flow.settings);
   // 「改这一版再出」「原样再出」记了基于哪一版，就和那一版比；没记就和上一版比
   const prevOf = (v: Version) =>
-    (v.basedOn ? versions.find((x) => x.id === v.basedOn) : undefined) ?? versions.find((x) => x.no < v.no);
+    (v.basedOn ? versions.find((x) => x.id === v.basedOn) : undefined) ??
+    versions.find((x) => x.no < v.no);
   const latestDone = versions.find((v) => v.hasOutput) ?? versions.find((v) => !versionRunning(v));
 
   const runIt = async (fn: () => Promise<unknown>) => {
@@ -152,9 +157,13 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
     }
   };
   // 确认条在页面顶部：从页面下方点了出片时滚上去，免得看起来没反应
+  const beforeConfirm = useRef(0);
+  const confirming = !!pending;
   useEffect(() => {
-    if (pending) window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [pending]);
+    if (!confirming) return;
+    beforeConfirm.current = window.scrollY;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [confirming]);
   const submit = () =>
     pending &&
     void runIt(async () => {
@@ -172,9 +181,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
       setCmp([]);
       await reload();
       notify(
-        v.status === 'BLOCKED'
-          ? `第 ${v.no} 版已记下，但视频接口没启用，没有发出生成请求`
-          : `第 ${v.no} 版已提交出片`,
+        v.status === 'BLOCKED' ? `第 ${v.no} 版已保存，未提交生成` : `第 ${v.no} 版已提交出片`,
       );
     });
   const openEdit = (v: Version, relay?: RelayKind) => {
@@ -190,6 +197,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   };
   // 从资产库「基于这条再做一条」跳过来：?relay=hook&from=<这一版> → 直接打开这一版的“说一句话让 AI 改”，带上改法
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
   const relayParam = params.get('relay');
   const relayFrom = params.get('from');
   useEffect(() => {
@@ -200,7 +208,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
     const next = new URLSearchParams(params);
     next.delete('relay');
     next.delete('from');
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state });
     if (!kind || !v.hasOutput) return;
     if (kind[0] === 'price' && !ctx.hasPrice) {
       notify(PRICE_NO);
@@ -275,7 +283,14 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
       <TopBar
         actions={
           <>
-            <Btn variant="ghost" disabled={busy} onClick={() => setPending(null)}>
+            <Btn
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setPending(null);
+                window.scrollTo({ top: beforeConfirm.current });
+              }}
+            >
               取消
             </Btn>
             <Btn variant="primary" busy={busy} onClick={submit}>
@@ -337,9 +352,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
           )
         }
       >
-        已出 {versions.length} 版 · 可投放{' '}
-        {versions.filter((v) => v.verdict?.use === 'USABLE').length}{' '}
-        版。
+        {versionSummary(versions)}
       </TopBar>
     );
 
@@ -352,7 +365,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
       {err && <Notice tone="error">{err}</Notice>}
       {!flow.videoEnabled && (
         <Notice tone="warn" title="视频接口没启用">
-          出片只记下出片词和设置，不发出生成请求。
+          当前只保存出片词和设置。
         </Notice>
       )}
       {lane.before}
@@ -420,9 +433,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                       </span>
                     ))}
                   </span>
-                  <small>
-                    已等待 {elapsed(v.createdAt, now)}
-                  </small>
+                  <small>已等待 {elapsed(v.createdAt, now)}</small>
                 </div>
               ) : (
                 <div className="gy-vgen off">
@@ -525,18 +536,14 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                       </Btn>
                     </span>
                     {!flow.aiEnabled && (
-                      <small className="gy-muted">
-                        文字模型没配置，AI 改不了。
-                      </small>
+                      <small className="gy-muted">文字模型没配置，AI 改不了。</small>
                     )}
                     {edit.error && <Notice tone="error">{edit.error}</Notice>}
                     {edit.aiNote && (
                       <small className="gy-muted">AI 改好了，下面标橙的是改过的段落。</small>
                     )}
                   </div>
-                  <span className="gy-fine">
-                    或者直接改某一段。
-                  </span>
+                  <span className="gy-fine">或者直接改某一段。</span>
                   <div className="gy-ocsecs">
                     {edit.segments.map((s, j) => {
                       const was = v.segments.find((x) => x.key === s.key)?.text;
@@ -584,12 +591,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                     <summary>
                       这一版的出片词 · {v.segments.length} 段
                       {changed.length ? ' · 和上一版不同的段落标橙' : ''}
-                      {hits > 0 && (
-                        <span className="gy-adcnt">
-                          {' '}
-                          · {hits} 处可能违规的说法
-                        </span>
-                      )}
+                      {hits > 0 && <span className="gy-adcnt"> · {hits} 处可能违规的说法</span>}
                     </summary>
                     <SegmentList segments={v.segments} prev={prev?.segments} ctx={ctx} />
                   </details>
@@ -640,9 +642,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                           </Btn>
                         );
                       })}
-                      {!ctx.hasPrice && (
-                        <small>换价格说法要先在商品库补真实价格</small>
-                      )}
+                      {!ctx.hasPrice && <small>换价格说法要先在商品库补真实价格</small>}
                     </div>
                   )}
                 </>

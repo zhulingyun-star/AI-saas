@@ -470,6 +470,45 @@ test('detail: analysis fields, rename, image viewer and cover', async ({ page })
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('商品翻页后返回同一筛选和滚动位置，且保留未保存的商品分析', async ({ page }) => {
+  const data = await mockLibrary(page);
+  for (let i = 0; i < 45; i++) data.assets.push(asset(`qa-${i}`, `分页样本 ${i}`, `qa-${i}`));
+  await page.setViewportSize({ width: 1440, height: 650 });
+  await page.goto('/products?q=分页样本');
+  const rows = page.getByRole('row', { name: /查看商品 分页样本/ });
+  await expect(rows).toHaveCount(20);
+  await page.getByRole('button', { name: '第 2 页' }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(rows).toHaveCount(20);
+  await rows.last().scrollIntoViewIfNeeded();
+  const scroll = await page.evaluate(() => scrollY);
+  expect(scroll).toBeGreaterThan(0);
+  await rows.last().click();
+  await expect(page.getByRole('button', { name: '返回商品列表' })).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.getByRole('button', { name: '返回商品列表' }).click();
+  await expect(
+    page
+      .getByRole('searchbox', { name: '搜索商品' })
+      .or(page.getByRole('textbox', { name: '搜索商品' })),
+  ).toHaveValue('分页样本');
+  await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
+  await page.goto('/products/a1');
+  await page.getByRole('button', { name: '编辑', exact: true }).click();
+  await page.getByRole('textbox', { name: '外观', exact: true }).fill('尚未提交的外观');
+  await page.getByRole('button', { name: '返回商品列表' }).click();
+  await page.getByRole('row', { name: '查看商品 灰色运动鞋' }).click();
+  await expect(page.getByRole('textbox', { name: '外观', exact: true })).toHaveValue(
+    '尚未提交的外观',
+  );
+  await page.getByRole('button', { name: '取消', exact: true }).click();
+  await expect(page.getByText('低帮系带，鞋面多材质拼接')).toBeVisible();
+});
+
 test('商品理解 tags and 目标人群 can be added, edited and removed', async ({ page }) => {
   const state = await mockLibrary(page);
   await page.goto('/products/a1');
