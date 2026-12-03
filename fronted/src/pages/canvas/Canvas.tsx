@@ -15,6 +15,7 @@ import {
   ArrowUp,
   ChevronsLeft,
   MessageSquare,
+  X,
 } from 'lucide-react';
 import './canvas.css';
 
@@ -54,6 +55,7 @@ export default function Canvas() {
   const { state } = useLocation() as { state?: { q?: string } };
   const [chat, setChat] = useState(!!state?.q);
   const [mode, setMode] = useState<Mode>('chat');
+  const [preview, setPreview] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>(() =>
     state?.q
       ? [
@@ -236,10 +238,21 @@ export default function Canvas() {
                         {m.gen.kind === 'video' ? '排队 → 生成中…' : '等待出图…'}
                       </span>
                     ) : (
-                      <img
-                        src={m.gen.kind === 'video' ? '/demo/fashion.jpg' : '/demo/shirt.jpg'}
-                        alt="生成结果（示例）"
-                      />
+                      <button
+                        type="button"
+                        className="cv-gen-open"
+                        aria-label="看大图"
+                        onClick={() =>
+                          setPreview(
+                            m.gen?.kind === 'video' ? '/demo/fashion.jpg' : '/demo/shirt.jpg',
+                          )
+                        }
+                      >
+                        <img
+                          src={m.gen.kind === 'video' ? '/demo/fashion.jpg' : '/demo/shirt.jpg'}
+                          alt="生成结果（示例）"
+                        />
+                      </button>
                     )}
                   </div>
                   {m.gen.state === 'done' && (
@@ -353,6 +366,32 @@ export default function Canvas() {
             </div>
           </form>
         </section>
+      )}
+      {preview && (
+        <div
+          className="al-overlay"
+          onClick={() => setPreview(null)}
+          onKeyDown={(e) => e.key === 'Escape' && setPreview(null)}
+        >
+          <div
+            className="cv-lightbox"
+            role="dialog"
+            aria-modal="true"
+            aria-label="生成结果大图"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="cv-lb-close"
+              aria-label="关闭大图"
+              autoFocus
+              onClick={() => setPreview(null)}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+            <img src={preview} alt="生成结果（示例）" />
+          </div>
+        </div>
       )}
       <nav className="cv-tools" aria-label="画布工具">
         {TOOLS.map(([k, label, Icon]) => (
