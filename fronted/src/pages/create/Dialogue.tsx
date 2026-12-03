@@ -41,7 +41,7 @@ const OPEN: Record<Preset, string> = {
  * 现在是界面预览，回答和产出都是示例数据，还没接后端。
  */
 export default function Dialogue() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const { state } = useLocation() as { state: { q?: string; ratio?: string; res?: string } | null };
   const preset = (PRESETS.includes(params.get('preset') as Preset)
     ? params.get('preset')
@@ -196,20 +196,7 @@ export default function Dialogue() {
             </div>
           )}
         </div>
-        <div className="dg-presets" role="radiogroup" aria-label="做法">
-          {PRESETS.map((p) => (
-            <button
-              key={p}
-              type="button"
-              role="radio"
-              aria-checked={p === preset}
-              className={p === preset ? 'on' : ''}
-              onClick={() => setParams({ preset: p }, { replace: true })}
-            >
-              {PRESET_LABEL[p]}
-            </button>
-          ))}
-        </div>
+        <span className="dg-mode">{PRESET_LABEL[preset]}模式</span>
         <ol className="dg-steps" aria-label="进度">
           {LAYERS.map((l, i) => (
             <li

@@ -652,3 +652,12 @@
     max-height: 70vh;
   }
 }
+.dg-mode {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--gy-ink);
+  color: #fff;
+  font-size: var(--gy-fs-sm);
+  font-weight: 500;
+}

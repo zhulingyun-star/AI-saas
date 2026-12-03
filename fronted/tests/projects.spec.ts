@@ -658,7 +658,9 @@ test('新建项目：四种方式（专业灰显、短剧可选，没有框架�
   await sum.getByRole('button', { name: '创建项目' }).click();
   await expect(page).toHaveURL(/\/p\/new1$/);
   await page.goto('/p/new?mode=oneclick');
-  await expect(page.getByRole('radio', { name: /简易/ })).toHaveAttribute('aria-checked', 'true');
+  // 带着创作方式进来：只显示选好的那一种，不再让人选第二次
+  await expect(page.getByText('创作方式：简易')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /简易/ })).toHaveCount(0);
   await expect(page.getByText('已就绪（修订 5）')).toBeVisible();
   await page.getByRole('button', { name: '创建项目' }).click();
   await expect(page).toHaveURL(/\/p\/new2$/);
@@ -847,7 +849,7 @@ test('参考视频详情「用它新建项目」带着这条参考视频进新�
   await page.getByRole('button', { name: '用它新建项目' }).click();
   await expect(page).toHaveURL(/\/p\/new\?mode=remake&reference=ref$/);
   await expect(page.locator('.gy-refv')).toContainText('防晒隔离霜带货');
-  await expect(page.getByRole('radio', { name: /复刻/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('创作方式：复刻')).toBeVisible();
 });
 
 test('390 宽：新建项目和分镜不横向溢出', async ({ page }) => {
@@ -870,6 +872,7 @@ test('从商品分析返回后保留项目草稿，方向键跳过专业', async
   const state = await mockProjects(page, { reviewed: false });
   await page.goto('/p/new?mode=remake&reference=ref');
   const mode = (label: string) => page.getByRole('radio', { name: new RegExp(label) });
+  await page.getByRole('button', { name: '更换方式' }).click();
   await mode('复刻').focus();
   await page.keyboard.press('ArrowRight');
   await expect(mode('简易')).toBeFocused();

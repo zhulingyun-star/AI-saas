@@ -98,9 +98,13 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
   const { folders } = useProjectLibrary();
   const refresh = useRefreshProjects();
   const [draft] = useState(() => readDraft(draftKey));
-  const [mode, setMode] = useState<NewMode>(
-    draft?.mode ?? MODE_PARAM[params.get('mode') ?? ''] ?? 'REMAKE',
-  );
+  /** 从首页或左栏带着创作方式进来的：页面里不再让人选第二次，只显示选好的那一种。
+   *  草稿只属于同一次访问（按浏览记录的条目存），所以回到这一页时以草稿为准；在页面里换过方式的，回来仍然展开选择。 */
+  const entryMode = MODE_PARAM[params.get('mode') ?? ''];
+  const [mode, setMode] = useState<NewMode>(draft?.mode ?? entryMode ?? 'REMAKE');
+  const [choosing, setChoosing] = useState(!entryMode || (!!draft && draft.mode !== entryMode));
+  const modeInfo = MODES.find(([k]) => k === mode)!;
+  const ModeIcon = modeInfo[4];
   const [productKey, setProductKey] = useState<string | null>(draft?.productKey ?? null);
   const [picked, setPicked] = useState<ProductItem | null>(null);
   const [refId, setRefId] = useState<string | null>(draft?.refId ?? params.get('reference'));
@@ -259,7 +263,10 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
         <ChevronLeft size={14} aria-hidden="true" />
         返回项目列表
       </button>
-      <PageHead title="新建项目" />
+      <PageHead
+        title={choosing ? '新建项目' : `新建${modeInfo[1]}项目`}
+        description={choosing ? undefined : modeInfo[2]}
+      />
       <div className="gy-pjnew">
         <div className="gy-pjcol">
           <Card className="gy-pjs">
@@ -276,55 +283,68 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
               onClick={() => setPicker('product')}
             />
           </Card>
-          <Card className="gy-pjs">
-            <h3>
-              <span className="no ok">✓</span>创作方式
-            </h3>
-            <div
-              className="gy-modes"
-              role="radiogroup"
-              aria-label="创作方式"
-              onKeyDown={(event) => {
-                const delta = ['ArrowRight', 'ArrowDown'].includes(event.key)
-                  ? 1
-                  : ['ArrowLeft', 'ArrowUp'].includes(event.key)
-                    ? -1
-                    : 0;
-                if (!delta) return;
-                event.preventDefault();
-                const index = SELECTABLE_MODES.indexOf(mode);
-                const next =
-                  SELECTABLE_MODES[
-                    (index + delta + SELECTABLE_MODES.length) % SELECTABLE_MODES.length
-                  ];
-                setMode(next);
-                event.currentTarget
-                  .querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)
-                  ?.focus();
-              }}
-            >
-              {MODES.map(([k, t, d, tag, Icon, soon]) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="radio"
-                  className="gy-mode"
-                  aria-checked={mode === k}
-                  tabIndex={mode === k ? 0 : -1}
-                  data-mode={k}
-                  disabled={soon}
-                  onClick={() => !soon && setMode(k as NewMode)}
-                >
-                  {tag && <span className={`tag${soon ? '' : ' hot'}`}>{tag}</span>}
-                  <span className="ic">
-                    <Icon size={17} aria-hidden="true" />
-                  </span>
-                  <b>{t}</b>
-                  <p>{d}</p>
-                </button>
-              ))}
-            </div>
-          </Card>
+          {choosing ? (
+            <Card className="gy-pjs">
+              <h3>
+                <span className="no ok">✓</span>创作方式
+              </h3>
+              <div
+                className="gy-modes"
+                role="radiogroup"
+                aria-label="创作方式"
+                onKeyDown={(event) => {
+                  const delta = ['ArrowRight', 'ArrowDown'].includes(event.key)
+                    ? 1
+                    : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                      ? -1
+                      : 0;
+                  if (!delta) return;
+                  event.preventDefault();
+                  const index = SELECTABLE_MODES.indexOf(mode);
+                  const next =
+                    SELECTABLE_MODES[
+                      (index + delta + SELECTABLE_MODES.length) % SELECTABLE_MODES.length
+                    ];
+                  setMode(next);
+                  event.currentTarget
+                    .querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)
+                    ?.focus();
+                }}
+              >
+                {MODES.map(([k, t, d, tag, Icon, soon]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="radio"
+                    className="gy-mode"
+                    aria-checked={mode === k}
+                    tabIndex={mode === k ? 0 : -1}
+                    data-mode={k}
+                    disabled={soon}
+                    onClick={() => !soon && setMode(k as NewMode)}
+                  >
+                    {tag && <span className={`tag${soon ? '' : ' hot'}`}>{tag}</span>}
+                    <span className="ic">
+                      <Icon size={17} aria-hidden="true" />
+                    </span>
+                    <b>{t}</b>
+                    <p>{d}</p>
+                  </button>
+                ))}
+              </div>
+            </Card>
+          ) : (
+            <Card className="gy-pjs gy-pjmode">
+              <span className="ic">
+                <ModeIcon size={18} aria-hidden="true" />
+              </span>
+              <span className="t">
+                <b>创作方式：{modeInfo[1]}</b>
+                <small>{modeInfo[2]}</small>
+              </span>
+              <Btn onClick={() => setChoosing(true)}>更换方式</Btn>
+            </Card>
+          )}
           {mode === 'REMAKE' ? (
             <Card className="gy-pjs">
               <h3>
