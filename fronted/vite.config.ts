@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-export default defineConfig({
-  plugins: [react()],
+import uiMock from './ui-mock';
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), ...(mode === 'uimock' || process.env.UI_MOCK === '1' ? [uiMock()] : [])],
   server: {
     port: 5173,
     proxy: {
@@ -10,4 +11,4 @@ export default defineConfig({
     },
   },
   build: { sourcemap: false },
-});
+}));

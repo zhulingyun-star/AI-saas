@@ -21,6 +21,7 @@ import ReferenceSidebar from '../pages/references/Sidebar';
 import ProjectSidebar from '../pages/projects/Sidebar';
 import LibrarySidebar from '../pages/library/Sidebar';
 import TeamSidebar from '../pages/team/Sidebar';
+import { HomeSidebar } from '../pages/home/Home';
 
 type Icon = ComponentType<{ size?: number; 'aria-hidden'?: boolean | 'true' }>;
 type NavItem = { to: string; label: string; icon: Icon; also?: string[] };
@@ -34,6 +35,7 @@ type Section = {
 
 /** 顶部五个主栏目。旧页面先挂在对应栏目下，原有路由都还能直接打开。 */
 export const SECTIONS: Section[] = [
+  { key: 'home', label: '首页', home: '/home', paths: ['/home'] },
   {
     key: 'proj',
     label: '项目',
@@ -119,7 +121,7 @@ export const SECTIONS: Section[] = [
 const within = (pathname: string, base: string) =>
   base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(base + '/');
 export const sectionOf = (pathname: string) =>
-  SECTIONS.find((s) => s.paths.some((p) => within(pathname, p))) ?? SECTIONS[0];
+  SECTIONS.find((s) => s.paths.some((p) => within(pathname, p))) ?? SECTIONS[1];
 
 function readCollapsed() {
   try {
@@ -168,17 +170,11 @@ export default function Shell({
   return (
     <div className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}`}>
       <header className="gy-top gy-new">
-        <button
-          type="button"
-          className="gy-toggle"
-          aria-label={collapsed ? '展开左栏' : '收起左栏'}
-          aria-expanded={!collapsed}
-          onClick={toggle}
-        >
-          <PanelLeft size={18} />
-        </button>
-        <Link to="/" className="gy-wordmark" aria-label="光影云首页">
-          光影<em>云</em>
+        <Link to="/home" className="gy-wordmark" aria-label="光影云首页">
+          <span className="gy-mark" aria-hidden="true" />
+          <span>
+            光影<em>云</em>
+          </span>
         </Link>
         <nav className="gy-tnav" aria-label="主栏目">
           {SECTIONS.map((s) => (
@@ -234,7 +230,19 @@ export default function Shell({
       </header>
       <div className="gy-body">
         <aside className="gy-side gy-new" aria-label={`${section.label}导航`}>
-          {section.key === 'proj' ? (
+          <div className="gy-side-toggle">
+            <button
+              type="button"
+              aria-label={collapsed ? '展开左栏' : '收起左栏'}
+              aria-expanded={!collapsed}
+              onClick={toggle}
+            >
+              <PanelLeft size={16} />
+            </button>
+          </div>
+          {section.key === 'home' ? (
+            <HomeSidebar />
+          ) : section.key === 'proj' ? (
             <ProjectSidebar />
           ) : section.key === 'goods' ? (
             <ProductSidebar />
@@ -274,7 +282,7 @@ export default function Shell({
             </>
           )}
         </aside>
-        <main className="gy-main" key={client.id}>
+        <main className={`gy-main${section.key === 'home' ? ' gy-main-home' : ''}`} key={client.id}>
           {children}
         </main>
       </div>
