@@ -44,7 +44,7 @@
   border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow:
     inset 0 1px 0 #fff,
-    0 32px 80px -28px rgba(60, 40, 20, 0.4);
+    0 32px 80px -28px rgba(15, 15, 36, 0.4);
   backdrop-filter: blur(32px) saturate(1.4);
 }
 .lg-eyebrow {

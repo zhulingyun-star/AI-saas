@@ -112,10 +112,10 @@
   font-size: var(--gy-fs-sm);
 }
 .gy-new .kb-cat:hover {
-  background: rgba(31, 26, 20, 0.04);
+  background: rgba(15, 15, 36, 0.04);
 }
 .gy-new .kb-cat.on {
-  background: rgba(31, 26, 20, 0.07);
+  background: rgba(15, 15, 36, 0.07);
   color: var(--gy-text);
   font-weight: 500;
 }
@@ -149,11 +149,11 @@
   font-weight: 400;
 }
 .gy-new .kb-services button.on {
-  background: rgba(31, 26, 20, 0.07);
+  background: rgba(15, 15, 36, 0.07);
   color: var(--gy-text);
 }
 .gy-new .kb-services button:hover {
-  background: rgba(31, 26, 20, 0.04);
+  background: rgba(15, 15, 36, 0.04);
 }
 .kb-main {
   min-width: 0;
@@ -219,7 +219,7 @@
   color: var(--gy-meta);
 }
 .kb-search:focus-within {
-  border-color: rgba(180, 83, 9, 0.45);
+  border-color: rgba(15, 15, 36, 0.45);
 }
 .gy-new .kb-search input {
   flex: 1;
@@ -250,8 +250,8 @@
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(28px) saturate(1.4);
   box-shadow:
-    0 1px 2px rgba(60, 40, 20, 0.08),
-    0 12px 32px -12px rgba(60, 40, 20, 0.3);
+    0 1px 2px rgba(15, 15, 36, 0.08),
+    0 12px 32px -12px rgba(15, 15, 36, 0.3);
   display: flex;
   flex-direction: column;
 }
@@ -263,7 +263,7 @@
   width: 100%;
 }
 .gy-new .kb-menu button:hover {
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
 }
 .gy-new .kb-vswitch {
   display: inline-flex;
@@ -293,7 +293,7 @@
   height: 12px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(31, 26, 20, 0.2);
+  box-shadow: 0 1px 2px rgba(15, 15, 36, 0.2);
   transition: left 0.15s;
 }
 .kb-track.on {
@@ -507,7 +507,7 @@
   text-align: center;
   padding: 4px;
   line-height: 1.3;
-  box-shadow: 0 6px 16px -10px rgba(60, 40, 20, 0.3);
+  box-shadow: 0 6px 16px -10px rgba(15, 15, 36, 0.3);
 }
 .gy-new .kb-node.main {
   background: var(--gy-ink);
@@ -530,7 +530,7 @@
   backdrop-filter: blur(32px) saturate(1.4);
   box-shadow:
     inset 0 1px 0 #fff,
-    0 32px 80px -28px rgba(60, 40, 20, 0.4);
+    0 32px 80px -28px rgba(15, 15, 36, 0.4);
   display: flex;
   flex-direction: column;
   overflow: hidden;

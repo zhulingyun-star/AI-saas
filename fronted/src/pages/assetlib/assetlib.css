@@ -37,14 +37,14 @@
   font-size: 13px;
 }
 .gy-new .al-tabs button:hover {
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
   color: var(--gy-text);
 }
 .gy-new .al-tabs button.on {
   background: #fff;
   color: var(--gy-text);
   font-weight: 500;
-  box-shadow: 0 1px 3px rgba(31, 26, 20, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 15, 36, 0.08);
 }
 .al-tab-n {
   font-size: 10px;
@@ -60,7 +60,7 @@
   color: var(--gy-meta);
 }
 .gy-new .al-refresh:hover {
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
   color: var(--gy-text);
 }
 
@@ -117,7 +117,7 @@
   justify-content: center;
 }
 .gy-new .al-btn:hover {
-  border-color: rgba(31, 26, 20, 0.18);
+  border-color: rgba(15, 15, 36, 0.18);
 }
 .gy-new .al-btn.dark {
   background: var(--gy-ink);
@@ -138,7 +138,7 @@
   color: var(--gy-sec);
 }
 .gy-new .al-btn.ghost:hover {
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
   color: var(--gy-text);
 }
 .gy-new .al-btn.sq {
@@ -277,10 +277,10 @@
   background: none;
 }
 .gy-new .al-cat:hover {
-  background: rgba(31, 26, 20, 0.04);
+  background: rgba(15, 15, 36, 0.04);
 }
 .gy-new .al-cat.on {
-  background: rgba(31, 26, 20, 0.07);
+  background: rgba(15, 15, 36, 0.07);
   color: var(--gy-text);
   font-weight: 600;
 }
@@ -297,7 +297,7 @@
   padding: 0 5px;
   line-height: 18px;
   border-radius: 5px;
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
   color: var(--gy-sec);
 }
 .al-cat.on small {
@@ -362,7 +362,7 @@
   min-width: 0;
 }
 .al-search:focus-within {
-  border-color: rgba(180, 83, 9, 0.45);
+  border-color: rgba(15, 15, 36, 0.45);
 }
 .gy-new .al-more {
   height: 36px;
@@ -375,8 +375,8 @@
   color: var(--gy-text);
 }
 .gy-new .al-more.on {
-  background: rgba(31, 26, 20, 0.07);
-  border-color: rgba(31, 26, 20, 0.16);
+  background: rgba(15, 15, 36, 0.07);
+  border-color: rgba(15, 15, 36, 0.16);
 }
 .al-more .up {
   transform: rotate(180deg);
@@ -464,7 +464,7 @@
 }
 .gy-new .al-chip:hover {
   color: var(--gy-text);
-  border-color: rgba(31, 26, 20, 0.18);
+  border-color: rgba(15, 15, 36, 0.18);
 }
 .gy-new .al-chip.on {
   background: var(--gy-ink);
@@ -573,7 +573,7 @@
 .gy-new .al-switch button.on {
   background: #fff;
   color: var(--gy-text);
-  box-shadow: 0 1px 3px rgba(31, 26, 20, 0.1);
+  box-shadow: 0 1px 3px rgba(15, 15, 36, 0.1);
 }
 
 /* 素材卡片 */
@@ -626,7 +626,7 @@
   bottom: 8px;
   padding: 2px 6px;
   border-radius: 6px;
-  background: rgba(31, 26, 20, 0.6);
+  background: rgba(15, 15, 36, 0.6);
   color: #fff;
   font-size: 10px;
 }
@@ -728,7 +728,7 @@
   padding: 0 6px;
   border-radius: 6px;
   border: 1px solid var(--gy-line);
-  background: rgba(31, 26, 20, 0.04);
+  background: rgba(15, 15, 36, 0.04);
   font-size: 10px;
   color: var(--gy-sec);
 }
@@ -760,7 +760,7 @@
   color: var(--gy-sec);
 }
 .al-table tr:hover td {
-  background: rgba(31, 26, 20, 0.025);
+  background: rgba(15, 15, 36, 0.025);
 }
 .gy-new .al-rowlink {
   display: inline-flex;
@@ -925,7 +925,7 @@
   backdrop-filter: blur(32px) saturate(1.4);
   box-shadow:
     inset 0 1px 0 #fff,
-    0 32px 80px -28px rgba(60, 40, 20, 0.4);
+    0 32px 80px -28px rgba(15, 15, 36, 0.4);
   padding: 72px 52px 32px;
 }
 .gy-new .al-close {
@@ -1124,11 +1124,11 @@
 }
 .gy-new .al-dir-all.on,
 .gy-new .al-dir-item.on {
-  background: rgba(31, 26, 20, 0.07);
+  background: rgba(15, 15, 36, 0.07);
 }
 .gy-new .al-dir-item:hover,
 .gy-new .al-dir-all:hover {
-  background: rgba(31, 26, 20, 0.04);
+  background: rgba(15, 15, 36, 0.04);
 }
 .al-dir-item {
   align-items: flex-start;
@@ -1214,7 +1214,7 @@
 .gy-new .al-segbox button.on {
   background: #fff;
   color: var(--gy-text);
-  box-shadow: 0 1px 3px rgba(31, 26, 20, 0.1);
+  box-shadow: 0 1px 3px rgba(15, 15, 36, 0.1);
 }
 .al-taskblock {
   padding-bottom: 28px;
@@ -1329,11 +1329,11 @@
   object-fit: cover;
 }
 .gy-new .al-gnav button.on {
-  background: rgba(31, 26, 20, 0.07);
+  background: rgba(15, 15, 36, 0.07);
   color: var(--gy-text);
 }
 .gy-new .al-gnav button:hover {
-  background: rgba(31, 26, 20, 0.04);
+  background: rgba(15, 15, 36, 0.04);
 }
 .al-goods-main {
   min-width: 0;

@@ -1,62 +1,95 @@
-/* 方案 A「晨雾」：只改颜色、光感和栏目选中样式，布局不动。
-   冷灰蓝底 + 右上一处暖光；顶部栏目选中是一块白色玻璃，不用黑色胶囊。 */
+/* 全站主题：极简浅色。白底、深墨色文字和按钮、顶部一层很淡的桃/紫/薄荷极光，
+   顶部栏目选中是深色胶囊；卡片白底细边，悬停才出投影。数值来自 design-tokens.css。 */
 .gy {
-  --gy-ground: #eef1f4;
-  --gy-sunken: #e5e9ed;
-  --gy-ink: #1b2026;
-  --gy-text: #1b2026;
-  --gy-sec: #5a636e;
-  --gy-meta: #76808b;
-  --gy-placeholder: #9aa3ad;
-  --gy-line: #dfe4e9;
-  --gy-hair: rgba(27, 32, 38, 0.06);
-  --gy-hair2: rgba(27, 32, 38, 0.1);
-  --gy-tint: rgba(27, 32, 38, 0.05);
-  --gy-brand: #d9601a;
-  --gy-action: #c2410c;
-  --gy-action-hover: #9a3412;
-  --gy-selected: #fdeee4;
-  --gy-selected-line: #f1c2a2;
-  --gy-glass-nav: rgba(238, 241, 244, 0.6);
-  --gy-glass-side: rgba(255, 255, 255, 0.62);
-  --gy-glass-1: rgba(255, 255, 255, 0.7);
-  --gy-glass-2: rgba(255, 255, 255, 0.5);
-  --gy-shadow-lift: 0 16px 40px -20px rgba(27, 32, 38, 0.3);
-  --gy-shadow-side: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 14px 34px -22px rgba(27, 32, 38, 0.45);
-  --gy-shadow-card: 0 1px 2px rgba(27, 32, 38, 0.04), 0 8px 24px -18px rgba(27, 32, 38, 0.2);
-  --gy-shadow-pop: 0 30px 60px -30px rgba(27, 32, 38, 0.4);
-  --gy-focus: 0 0 0 3px rgba(194, 65, 12, 0.16);
+  --gy-font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --gy-ground: #ffffff;
+  --gy-sunken: #f5f5f7;
+  --gy-ink: #0f0f24;
+  --gy-text: #0f0f24;
+  --gy-sec: rgba(15, 15, 36, 0.7);
+  --gy-meta: rgba(15, 15, 36, 0.5);
+  --gy-placeholder: rgba(15, 15, 36, 0.3);
+  --gy-line: rgba(15, 15, 36, 0.1);
+  --gy-hair: rgba(15, 15, 36, 0.06);
+  --gy-hair2: rgba(15, 15, 36, 0.1);
+  --gy-tint: rgba(15, 15, 36, 0.04);
+  --gy-accent: #36b285;
+  --gy-brand: #0f0f24;
+  --gy-action: #0f0f24;
+  --gy-action-hover: #2b2b40;
+  --gy-selected: rgba(15, 15, 36, 0.06);
+  --gy-selected-line: rgba(15, 15, 36, 0.2);
+  --gy-glass-nav: rgba(255, 255, 255, 0.9);
+  --gy-glass-side: #ffffff;
+  --gy-glass-1: #ffffff;
+  --gy-glass-2: rgba(15, 15, 36, 0.04);
+  --gy-shadow-lift: 0 8px 24px rgba(15, 15, 36, 0.06);
+  --gy-shadow-side: none;
+  --gy-shadow-card: 0 0 0 1px rgba(15, 15, 36, 0.1);
+  --gy-shadow-pop: 0 16px 40px -12px rgba(15, 15, 36, 0.18);
+  --gy-focus: 0 0 0 3px rgba(15, 15, 36, 0.1);
+  --gy-r-xl: 12px;
+  --gy-card: #ffffff;
+  --gy-top-h: 60px;
 }
 .gy-app::before {
-  height: 420px;
+  height: 320px;
   opacity: 1;
-  filter: blur(48px);
+  filter: none;
   background:
-    radial-gradient(42% 60% at 80% -6%, rgba(255, 196, 150, 0.8), transparent 70%),
-    radial-gradient(38% 56% at 8% 0%, rgba(186, 206, 230, 0.95), transparent 72%);
+    radial-gradient(500px 260px at 16% 0%, rgba(255, 214, 194, 0.36), transparent 72%),
+    radial-gradient(520px 280px at 50% -4%, rgba(218, 212, 255, 0.3), transparent 74%),
+    radial-gradient(520px 260px at 86% 2%, rgba(196, 240, 224, 0.34), transparent 72%);
 }
 .gy-app:has(.gy-main-home)::before {
-  height: 560px;
-  opacity: 1;
+  height: 420px;
 }
 .gy-top {
   border-bottom: 1px solid var(--gy-hair);
 }
+.gy-side {
+  border-radius: 0;
+  border-right: 1px solid var(--gy-hair);
+}
+.gy-new .gy-tnav a {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  color: var(--gy-sec);
+}
 .gy-new .gy-tnav a:hover {
-  background: rgba(255, 255, 255, 0.5);
+  background: var(--gy-tint);
+  color: var(--gy-ink);
 }
 .gy-new .gy-tnav a[aria-current='page'] {
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--gy-ink);
-  font-weight: 600;
-  box-shadow:
-    0 1px 2px rgba(27, 32, 38, 0.08),
-    0 6px 16px -8px rgba(27, 32, 38, 0.25);
+  background: var(--gy-ink);
+  color: #fff;
+  font-weight: 500;
+  box-shadow: none;
 }
 .gy-new .gy-snav [aria-current='page'],
 .gy-new .gy-snav [aria-current='true'] {
-  background: rgba(255, 255, 255, 0.8);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9);
+  background: var(--gy-tint);
+  box-shadow: none;
+  color: var(--gy-ink);
+}
+.gy .gy-card {
+  border-color: transparent;
+  transition: box-shadow 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gy-new .gy-ph h1 {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.gy-pdtop {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(20px) saturate(1.4);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px var(--gy-hair2),
+    0 8px 24px rgba(15, 15, 36, 0.06);
 }
 
 /* 自己的下拉菜单（代替浏览器原生下拉框）。真的 <select> 收成一个看不见的点，留给表单、读屏和键盘用 */
@@ -106,7 +139,7 @@ select.gy-dd-native {
 }
 .gy button.gy-dd[data-open],
 .gy .gy-dd-native:focus-visible + button.gy-dd {
-  border-color: rgba(194, 65, 12, 0.5);
+  border-color: rgba(15, 15, 36, 0.5);
   box-shadow: var(--gy-focus);
   outline: none;
 }
@@ -256,10 +289,6 @@ select.gy-dd-native {
   background: url('/logo.svg') center / contain no-repeat;
 }
 
-.gy {
-  --gy-top-h: 60px;
-}
-
 /* 表格外框做定位基准：里面给读屏用的隐藏文字不会跑到滚动区外面，把整页撑宽 1 像素 */
 .gy-table-wrap {
   position: relative;
@@ -295,34 +324,4 @@ select.gy-dd-native {
 .gy-pjmode small {
   font-size: var(--gy-fs-sm);
   color: var(--gy-sec);
-}
-
-/* 全站卡片和首页用同一种：大圆角、半透明白底、一圈亮边加柔和投影。
-   这样从首页点进项目、商品、参考视频、资产库、团队，不会像换了一套界面。
-   不加 backdrop-filter：它会让卡片里固定在屏幕边上的操作条跟着卡片走。 */
-.gy {
-  --gy-r-xl: 18px;
-  --gy-card: rgba(255, 255, 255, 0.82);
-  --gy-shadow-card:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(27, 32, 38, 0.04),
-    0 18px 40px -28px rgba(27, 32, 38, 0.4);
-}
-.gy .gy-card {
-  border-color: transparent;
-}
-/* 页面标题和首页的标题同一个分量 */
-.gy-new .gy-ph h1 {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-/* 项目详情顶上跟着滚动的操作条：换成和顶栏一样的磨砂玻璃 */
-.gy-pdtop {
-  background: rgba(250, 251, 252, 0.82);
-  backdrop-filter: blur(20px) saturate(1.4);
-  border-radius: 16px;
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    0 0 0 1px rgba(27, 32, 38, 0.05),
-    0 14px 30px -22px rgba(27, 32, 38, 0.45);
 }

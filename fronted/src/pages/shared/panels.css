@@ -49,7 +49,7 @@
   color: var(--gy-sec);
 }
 .gy-new .lc-tab:hover {
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
   color: var(--gy-text);
 }
 .gy-new .lc-tab.on {
@@ -147,7 +147,7 @@
 .gy-new .lc-btn:hover,
 .gy-new .lc-range:hover {
   color: var(--gy-text);
-  border-color: rgba(31, 26, 20, 0.16);
+  border-color: rgba(15, 15, 36, 0.16);
 }
 .lc-dates {
   display: flex;
@@ -366,7 +366,7 @@
   vertical-align: middle;
 }
 .lc-legend .a::before {
-  background: #b45309;
+  background: #36b285;
 }
 .lc-legend .b::before {
   background: #4f7cf0;
@@ -392,7 +392,7 @@
   stroke-linecap: round;
 }
 .lc-chart .la {
-  stroke: #b45309;
+  stroke: #36b285;
 }
 .lc-chart .lb {
   stroke: #4f7cf0;
@@ -446,7 +446,7 @@
 .lc-bar {
   height: 100%;
   border-radius: 0 8px 8px 0;
-  background: linear-gradient(90deg, #f3c08f, #b45309);
+  background: linear-gradient(90deg, #a8e4cd, #36b285);
 }
 .lc-audit {
   display: flex;
@@ -620,7 +620,7 @@
   color: var(--gy-sec);
 }
 .gy-new .lc-close:hover {
-  background: rgba(31, 26, 20, 0.05);
+  background: rgba(15, 15, 36, 0.05);
 }
 .lc-rec {
   display: flex;
