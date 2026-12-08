@@ -1841,17 +1841,6 @@
   --gy-product-border: #e3e6eb;
   --gy-product-surface: #f6f8fb;
 }
-.gy-app[data-section='goods'] {
-  --gy-ground: #f3f5f8;
-  --gy-text: #283142;
-  --gy-sec: #536073;
-  --gy-meta: #637087;
-  --gy-hair: #e3e6eb;
-  --gy-hair2: #d9dfe7;
-}
-.gy-app[data-section='goods']::before {
-  display: none;
-}
 .gy-app[data-section='goods'] .gy-top,
 .gy-app[data-section='goods'] .gy-side {
   background: #fff;

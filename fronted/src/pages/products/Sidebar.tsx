@@ -4,8 +4,8 @@ import { useWorkspace } from '../../components/UI';
 import { FolderGroup } from '../../gy/folders';
 import { folderScope, needsReview, useLibrary, useRefreshLibrary } from './data';
 
-/** 商品库左栏：文件夹（最多两层）、未分类、待核对。 */
-export default function ProductSidebar() {
+/** 商品库左栏：文件夹（最多两层）、未分类、待核对。embedded：放在商品列表页自己的左列里，不带新增入口和底部统计。 */
+export default function ProductSidebar({ embedded = false }: { embedded?: boolean }) {
   const { client } = useWorkspace();
   const { folders, products } = useLibrary();
   const refresh = useRefreshLibrary();
@@ -25,19 +25,22 @@ export default function ProductSidebar() {
 
   return (
     <>
-      <Link
-        className="gy-side-new"
-        to={
-          current && current !== 'all' && current !== 'pending' && current !== 'unfiled'
-            ? `/products/new?folder=${current}`
-            : '/products/new'
-        }
-        title="新增商品"
-      >
-        <Plus size={16} aria-hidden="true" />
-        <span className="lbl">新增商品</span>
-      </Link>
+      {!embedded && (
+        <Link
+          className="gy-side-new"
+          to={
+            current && current !== 'all' && current !== 'pending' && current !== 'unfiled'
+              ? `/products/new?folder=${current}`
+              : '/products/new'
+          }
+          title="新增商品"
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span className="lbl">新增商品</span>
+        </Link>
+      )}
       <nav className="gy-snav" aria-label="商品文件夹">
+        {embedded && <div className="g pl-cap">商品导航</div>}
         <FolderGroup
           folders={folders}
           current={current}
@@ -52,6 +55,7 @@ export default function ProductSidebar() {
           endpoint={`/clients/${client.id}/product-folders`}
           onChanged={refresh}
         />
+        {embedded && <div className="pl-div" aria-hidden="true" />}
         <div className="g">待处理</div>
         <button
           type="button"
@@ -69,10 +73,12 @@ export default function ProductSidebar() {
           <span className="n">{pending}</span>
         </button>
       </nav>
-      <div className="gy-side-foot">
-        <b>{client.name}</b>
-        {products.length} 个商品 · {folders.length} 个文件夹
-      </div>
+      {!embedded && (
+        <div className="gy-side-foot">
+          <b>{client.name}</b>
+          {products.length} 个商品 · {folders.length} 个文件夹
+        </div>
+      )}
     </>
   );
 }

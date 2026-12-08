@@ -111,9 +111,10 @@ export default function Shell({
   /** 费用明细等不属于任何栏目的页面，顶部不高亮 */
   const activeKey = matchOf(pathname)?.key;
   /** 这些页面自带左侧分类，不显示框架左栏 */
-  const bare = ['/asset-library', '/knowledge', '/billing', '/create'].some((p) =>
-    pathname.startsWith(p),
-  );
+  const bare =
+    ['/asset-library', '/knowledge', '/billing', '/create'].some((p) => pathname.startsWith(p)) ||
+    pathname === '/products' ||
+    pathname === '/products/';
   const toggle = () => {
     const next = !collapsed;
     setCollapsed(next);
@@ -235,10 +236,7 @@ export default function Shell({
             )}
           </aside>
         )}
-        <main
-          className={`gy-main${pathname === '/home' ? ' gy-main-home' : ''}`}
-          key={client.id}
-        >
+        <main className={`gy-main${pathname === '/home' ? ' gy-main-home' : ''}`} key={client.id}>
           {children}
         </main>
       </div>

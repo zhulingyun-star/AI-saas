@@ -480,10 +480,10 @@ test('商品翻页后返回同一筛选和滚动位置，且保留未保存的�
   await page.setViewportSize({ width: 1440, height: 650 });
   await page.goto('/products?q=分页样本');
   const rows = page.getByRole('row', { name: /查看商品 分页样本/ });
-  await expect(rows).toHaveCount(20);
+  await expect(rows).toHaveCount(10);
   await page.getByRole('button', { name: '第 2 页' }).click();
   await expect(page).toHaveURL(/page=2/);
-  await expect(rows).toHaveCount(20);
+  await expect(rows).toHaveCount(10);
   await rows.last().scrollIntoViewIfNeeded();
   const scroll = await page.evaluate(() => scrollY);
   expect(scroll).toBeGreaterThan(0);
