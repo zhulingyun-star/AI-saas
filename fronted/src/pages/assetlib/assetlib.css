@@ -1846,3 +1846,237 @@
   border-radius: 6px;
   font-size: var(--gy-fs-xs);
 }
+
+/* 页签分组之间的竖线 */
+.al-tab-sep {
+  flex: none;
+  width: 1px;
+  margin: 7px 6px;
+  background: var(--gy-hair2);
+}
+
+/* SPU 商品：左边商品导航，右边搜索 + 表格 */
+.al-spu {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.al-spu-nav {
+  position: sticky;
+  top: calc(var(--gy-top-h) + 12px);
+  max-height: calc(100vh - var(--gy-top-h) - 120px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 4px 8px 12px 0;
+  border-right: 1px solid var(--gy-hair2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.al-spu-cap {
+  padding: 4px 8px 8px;
+  font-size: var(--gy-fs-sm);
+  color: var(--gy-placeholder);
+}
+.gy-new .al-spu-nav button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 13px;
+  color: var(--gy-text);
+  text-align: left;
+  justify-content: flex-start;
+}
+.gy-new .al-spu-nav .al-spu-all {
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+.al-spu-gh {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 8px;
+}
+.gy-new .al-spu-nav .al-spu-tw {
+  width: 22px;
+  height: 22px;
+  justify-content: center;
+  color: var(--gy-meta);
+}
+.gy-new .al-spu-nav .al-spu-gn {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gy-new .al-spu-nav .al-spu-item {
+  width: 100%;
+  height: 36px;
+  padding: 0 8px 0 22px;
+  gap: 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--gy-sec);
+}
+.al-spu-item > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gy-new .al-spu-nav .al-spu-all:hover,
+.al-spu-gh:hover,
+.gy-new .al-spu-nav .al-spu-item:hover {
+  background: var(--gy-tint);
+}
+.gy-new .al-spu-nav .al-spu-all.on,
+.al-spu-gh.on {
+  background: var(--gy-selected);
+}
+.al-spu-mini,
+.al-spu-th {
+  flex: none;
+  overflow: hidden;
+  background: var(--gy-sunken);
+}
+.al-spu-mini {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+}
+.al-spu-th {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+}
+.al-spu-mini img,
+.al-spu-th img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.al-spu-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.al-spu-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.al-spu-search {
+  flex: 0 1 500px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gy-hair2);
+  background: #fff;
+  color: var(--gy-meta);
+}
+.al-spu-search:focus-within {
+  border-color: var(--gy-selected-line);
+  box-shadow: var(--gy-focus);
+}
+.gy-new .al-spu-search input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+  font-size: 13px;
+  color: var(--gy-text);
+}
+.gy-new .al-spu-btn {
+  height: 34px;
+  padding: 0 16px;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gy-ink);
+  color: #fff;
+  font-weight: 500;
+}
+.gy-new .al-spu-btn:hover {
+  background: var(--gy-action-hover);
+  color: #fff;
+}
+.al-spu-table {
+  background: #fff;
+}
+.al-spu-table th:first-child {
+  width: 48%;
+}
+.al-spu-table td {
+  padding: 14px 12px;
+}
+.al-spu-name {
+  display: grid;
+  gap: 4px;
+}
+.al-spu-name b {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--gy-text);
+}
+.al-spu-name small {
+  font-size: 12px;
+  color: var(--gy-meta);
+}
+.al-spu-series {
+  color: var(--gy-text);
+}
+.al-spu-ops {
+  display: inline-flex;
+  gap: 8px;
+}
+.gy-new .al-spu-ops button {
+  min-height: 0;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--gy-hair2);
+  background: #fff;
+  font-size: 12px;
+  color: var(--gy-text);
+}
+.gy-new .al-spu-ops button:hover:not(:disabled) {
+  background: var(--gy-tint);
+}
+.gy-new .al-spu-ops button.danger {
+  color: var(--gy-danger);
+}
+.gy-new .al-spu-ops button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.al-spu-empty {
+  padding: 48px 12px !important;
+  text-align: center;
+  color: var(--gy-meta) !important;
+}
+@media (max-width: 820px) {
+  .al-spu {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .al-spu-nav {
+    position: static;
+    max-height: 240px;
+    border-right: 0;
+  }
+}

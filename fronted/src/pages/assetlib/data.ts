@@ -1,18 +1,13 @@
 /** 资产库界面用的示例数据（界面先行，还没接后端）。 */
 
 export type LibTab =
-  | 'production'
-  | 'uploads'
-  | 'favorites'
-  | 'templates'
-  | 'models'
-  | 'outfits'
-  | 'scenes';
+  'production' | 'uploads' | 'favorites' | 'spu' | 'templates' | 'models' | 'outfits' | 'scenes';
 
 export const LIB_TABS: { key: LibTab; label: string; count?: number }[] = [
   { key: 'production', label: '成片', count: 30 },
   { key: 'uploads', label: '我的上传', count: 42 },
   { key: 'favorites', label: '我的收藏', count: 6 },
+  { key: 'spu', label: 'SPU 商品' },
   { key: 'templates', label: '套版模板' },
   { key: 'models', label: '模特库' },
   { key: 'outfits', label: '穿搭库' },
