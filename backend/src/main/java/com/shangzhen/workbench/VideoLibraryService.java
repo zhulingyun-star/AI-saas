@@ -46,9 +46,20 @@ public class VideoLibraryService {
     List<Perf> records(String client,String job){
         return s.db.query("SELECT * FROM job_performance WHERE client_id=? AND job_id=? ORDER BY date_from,date_to,created_at",perfRows,client,job);
     }
-    Map<String,List<Perf>> allRecords(String client){
+    Map<String,List<Perf>> allRecords(String client){return recordsOf(client,null);}
+    /** jobIds 不为空时只查这些成片的投放记录 */
+    Map<String,List<Perf>> recordsOf(String client,Collection<String> jobIds){
         Map<String,List<Perf>> out=new HashMap<>();
-        for(Perf p:s.db.query("SELECT * FROM job_performance WHERE client_id=? ORDER BY date_from,date_to,created_at",perfRows,client)) out.computeIfAbsent(p.jobId(),k->new ArrayList<>()).add(p);
+        if(jobIds==null){
+            for(Perf p:s.db.query("SELECT * FROM job_performance WHERE client_id=? ORDER BY date_from,date_to,created_at",perfRows,client)) out.computeIfAbsent(p.jobId(),k->new ArrayList<>()).add(p);
+            return out;
+        }
+        List<String> ids=new ArrayList<>(new LinkedHashSet<>(jobIds));
+        for(int at=0;at<ids.size();at+=500){
+            List<String> part=ids.subList(at,Math.min(ids.size(),at+500));
+            List<Object> args=new ArrayList<>();args.add(client);args.addAll(part);
+            for(Perf p:s.db.query("SELECT * FROM job_performance WHERE client_id=? AND job_id IN ("+String.join(",",Collections.nCopies(part.size(),"?"))+") ORDER BY date_from,date_to,created_at",perfRows,args.toArray())) out.computeIfAbsent(p.jobId(),k->new ArrayList<>()).add(p);
+        }
         return out;
     }
 
@@ -153,16 +164,54 @@ public class VideoLibraryService {
     }
 
     // ---------- 成片列表 ----------
-    record JobSnap(String id,String project,String status,int revision,boolean output,String message,Project snap,LocalDateTime created,LocalDateTime updated) {}
+    /** snapshot 是整份项目 JSON，很大：用到时才解析（列表只看几条时不用把几万条都解析一遍） */
+    record JobSnap(String id,String project,String status,int revision,boolean output,String message,LazySnap snapRef,LocalDateTime created,LocalDateTime updated) {
+        Project snap(){return snapRef.get();}
+    }
+    final class LazySnap {
+        private String raw;private Project value;private boolean done;private final SnapLoader loader;private final String id;
+        LazySnap(String raw){this.raw=raw;this.loader=null;this.id=null;}
+        LazySnap(SnapLoader loader,String id){this.loader=loader;this.id=id;}
+        Project get(){
+            if(!done){
+                String text=loader==null?raw:loader.get(id);
+                if(text!=null) try{value=s.snapshot(text);}catch(RuntimeException e){value=null;}
+                raw=null;done=true;
+            }
+            return value;
+        }
+    }
+    /** 只看几条成片时：snapshot 不跟着列表一起查，用到哪些再按 id 成批查 */
+    final class SnapLoader {
+        private final String client;private final Map<String,String> raw=new HashMap<>();
+        SnapLoader(String client){this.client=client;}
+        void prefetch(Collection<String> ids){
+            List<String> todo=ids.stream().filter(i->!raw.containsKey(i)).distinct().toList();
+            for(int at=0;at<todo.size();at+=500){
+                List<String> part=todo.subList(at,Math.min(todo.size(),at+500));
+                part.forEach(i->raw.put(i,null));
+                List<Object> args=new ArrayList<>();args.add(client);args.addAll(part);
+                s.db.query("SELECT id,snapshot FROM jobs WHERE client_id=? AND id IN ("+String.join(",",Collections.nCopies(part.size(),"?"))+")",rs->{raw.put(rs.getString(1),rs.getString(2));},args.toArray());
+            }
+        }
+        String get(String id){if(!raw.containsKey(id)) prefetch(List.of(id));return raw.get(id);}
+    }
+    /** 不带 snapshot 的版本列表（snapshot 交给 loader 按需查） */
+    List<JobSnap> jobsLite(String client,SnapLoader loader){
+        return s.db.query("SELECT id,project_id,status,revision,output_name,message,created_at,updated_at FROM jobs WHERE client_id=?",
+            (r,n)->new JobSnap(r.getString(1),r.getString(2),r.getString(3),r.getInt(4),r.getString(5)!=null,str(r.getString(6)),new LazySnap(loader,r.getString(1)),r.getTimestamp(7).toLocalDateTime(),r.getTimestamp(8).toLocalDateTime()),client);
+    }
     record Dir(String id,String project,DirectionFlowService.Direction data,boolean selected,int selectOrder) {}
     private final class Ctx {
         final String client;final Map<String,Project> projects=new HashMap<>();final Map<String,Asset> assets;final Map<String,Map<String,Object>> verdicts;
         final Map<String,Dir> dirs=new HashMap<>();final Map<String,String> letters=new HashMap<>();final Map<String,String[]> refProfiles=new HashMap<>();
         final Map<String,List<Perf>> perf;final Map<String,Boolean> prices=new HashMap<>();final Map<String,Integer> numbers=new HashMap<>();final Map<String,NamingService.Naming> names;
-        Ctx(String client,List<JobSnap> jobs){
+        Ctx(String client,List<JobSnap> jobs){this(client,jobs,null,null);}
+        /** want 不为空时，投放记录只查这几条成片的 */
+        Ctx(String client,List<JobSnap> jobs,SnapLoader loader,Collection<String> want){
             this.client=client;
             for(Project p:s.db.query("SELECT * FROM projects WHERE client_id=?",s.projects,client)) projects.put(p.id(),p);
-            assets=flow.assets(client);verdicts=flow.verdicts(client);perf=allRecords(client);names=naming.all(client);
+            assets=flow.assets(client);verdicts=flow.verdicts(client);perf=recordsOf(client,want);names=naming.all(client);
             s.db.query("SELECT id,project_id,data_json,selected,select_order FROM project_directions WHERE client_id=?",rs->{
                 dirs.put(rs.getString(1),new Dir(rs.getString(1),rs.getString(2),s.read(rs.getString(3),new TypeReference<DirectionFlowService.Direction>(){}),rs.getBoolean(4),rs.getInt(5)));
             },client);
@@ -172,6 +221,8 @@ public class VideoLibraryService {
             s.db.query("SELECT asset_id,hook,display_name FROM reference_profiles WHERE client_id=?",rs->{refProfiles.put(rs.getString(1),new String[]{str(rs.getString(2)),str(rs.getString(3))});},client);
             // 版本号：框架模式每个方向从 1 数；一键成片按项目顺序数；其他按出片序号（和项目详情一致）
             Map<String,Integer> count=new HashMap<>();
+            // 框架模式的版本号要看每版的方向：这些版本的 snapshot 一次查好
+            if(loader!=null) loader.prefetch(jobs.stream().filter(j->{Project p=projects.get(j.project());return p!=null&&mode(p).equals("FRAMEWORK");}).map(JobSnap::id).toList());
             for(JobSnap j:jobs.stream().sorted(Comparator.comparing(JobSnap::created).thenComparing(JobSnap::id)).toList()){
                 Project p=projects.get(j.project());String m=p==null?"OTHER":mode(p);
                 if(m.equals("FRAMEWORK")) numbers.put(j.id(),count.merge(j.project()+"|"+(j.snap()==null?"":str(j.snap().config().get("directionId"))),1,Integer::sum));
@@ -188,11 +239,7 @@ public class VideoLibraryService {
     List<JobSnap> jobs(String client,String only){
         String sql="SELECT id,project_id,status,revision,output_name,message,snapshot,created_at,updated_at FROM jobs WHERE client_id=?"+(only==null?"":" AND id=?");
         Object[] args=only==null?new Object[]{client}:new Object[]{client,only};
-        return s.db.query(sql,(r,n)->{
-            Project snap;
-            try{snap=s.snapshot(r.getString(7));}catch(RuntimeException e){snap=null;}
-            return new JobSnap(r.getString(1),r.getString(2),r.getString(3),r.getInt(4),r.getString(5)!=null,str(r.getString(6)),snap,r.getTimestamp(8).toLocalDateTime(),r.getTimestamp(9).toLocalDateTime());
-        },args).stream().map(j->j.snap()!=null?j:new JobSnap(j.id(),j.project(),j.status(),j.revision(),j.output(),j.message(),null,j.created(),j.updated())).toList();
+        return s.db.query(sql,(r,n)->new JobSnap(r.getString(1),r.getString(2),r.getString(3),r.getInt(4),r.getString(5)!=null,str(r.getString(6)),new LazySnap(r.getString(7)),r.getTimestamp(8).toLocalDateTime(),r.getTimestamp(9).toLocalDateTime()),args);
     }
     /** 视频编号：任务编号去掉横线的前 8 位，投放时写进投放用名，导入表格时据此对上 */
     static String code(String jobId){return jobId.replace("-","").substring(0,Math.min(8,jobId.replace("-","").length())).toLowerCase(Locale.ROOT);}
@@ -257,12 +304,19 @@ public class VideoLibraryService {
         return v;
     }
     /** 资产库列表：只列出好了的版本（有成片文件），新的在前；没出好的版本只给个数 */
-    public Map<String,Object> library(String client){
+    public Map<String,Object> library(String client){return library(client,null);}
+    /** only 不为空时只组装这些成片（看板、建议只要给几条成片配名字和商品，不用把整个资产库都组装一遍） */
+    Map<String,Object> library(String client,Collection<String> only){
         naming.ensure(client);
-        List<JobSnap> jobs=jobs(client,null);Ctx c=new Ctx(client,jobs);
+        Set<String> want=only==null?null:new HashSet<>(only);
+        SnapLoader loader=want==null?null:new SnapLoader(client);
+        List<JobSnap> jobs=want==null?jobs(client,null):jobsLite(client,loader);
+        Ctx c=new Ctx(client,jobs,loader,want);
+        if(loader!=null) loader.prefetch(want);
         List<Map<String,Object>> videos=new ArrayList<>();int pending=0;
         for(JobSnap j:jobs.stream().sorted(Comparator.comparing(JobSnap::created).thenComparing(JobSnap::id).reversed()).toList()){
             if(!j.output()){pending++;continue;}
+            if(want!=null&&!want.contains(j.id())) continue;
             Map<String,Object> v=item(c,j);if(v!=null) videos.add(v);
         }
         Map<String,Object> out=new LinkedHashMap<>();

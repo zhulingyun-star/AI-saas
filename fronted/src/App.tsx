@@ -1,47 +1,54 @@
 import GySelect from './gy/Select';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Route, Routes, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { request, post, resetCsrf } from './api';
 import { Workspace, Loading, ErrorState, Modal, Field } from './components/UI';
 import type { Client } from './types';
 import { categories } from './types';
-import Campaigns, { CampaignDetail } from './pages/Campaigns';
-import { ContentHome, Gallery, Team } from './pages/Content';
-import Studio from './pages/Studio';
-import Assets from './pages/Assets';
-import Queue from './pages/Queue';
-import Batch from './pages/Batch';
-import Presets from './pages/Presets';
-import Analytics from './pages/Analytics';
-import VideoRemake from './pages/VideoRemake';
-import ProjectEcommerceStart from './pages/ProjectEcommerceStart';
 import Shell, { Legacy } from './gy/Shell';
-import ProductList from './pages/products/ProductList';
-import ProductNew from './pages/products/ProductNew';
-import ProductDetail from './pages/products/ProductDetail';
-import ProductReview from './pages/products/ProductReview';
-import ReferenceList from './pages/references/ReferenceList';
-import ReferenceDetail from './pages/references/ReferenceDetail';
-import ProjectList from './pages/projects/ProjectList';
-import Home from './pages/home/Home';
-import Dialogue from './pages/create/Dialogue';
-import AssetLibrary from './pages/assetlib/AssetLibrary';
-import Knowledge from './pages/knowledge/Knowledge';
-import Billing from './pages/billing/Billing';
 import Login from './pages/login/Login';
-import ProjectNew from './pages/projects/ProjectNew';
-import ProjectDetail from './pages/projects/ProjectDetail';
-import VideoList from './pages/library/VideoList';
-import VideoDetail from './pages/library/VideoDetail';
-import ImportPage from './pages/library/ImportPage';
-import DataBoard from './pages/library/DataBoard';
-import Suggestions from './pages/library/Suggestions';
-import Members from './pages/team/Members';
-import MemberNew from './pages/team/MemberNew';
-import Roles from './pages/team/Roles';
-import Workload from './pages/team/Workload';
 import type { Me } from './pages/team/data';
+// 各页面按需加载：首屏只下载外壳和当前页面，不再一次下载全部页面
+const Campaigns = lazy(() => import('./pages/Campaigns'));
+const CampaignDetail = lazy(() =>
+  import('./pages/Campaigns').then((m) => ({ default: m.CampaignDetail })),
+);
+const ContentHome = lazy(() => import('./pages/Content').then((m) => ({ default: m.ContentHome })));
+const Gallery = lazy(() => import('./pages/Content').then((m) => ({ default: m.Gallery })));
+const Team = lazy(() => import('./pages/Content').then((m) => ({ default: m.Team })));
+const Studio = lazy(() => import('./pages/Studio'));
+const Assets = lazy(() => import('./pages/Assets'));
+const Queue = lazy(() => import('./pages/Queue'));
+const Batch = lazy(() => import('./pages/Batch'));
+const Presets = lazy(() => import('./pages/Presets'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const VideoRemake = lazy(() => import('./pages/VideoRemake'));
+const ProjectEcommerceStart = lazy(() => import('./pages/ProjectEcommerceStart'));
+const ProductList = lazy(() => import('./pages/products/ProductList'));
+const ProductNew = lazy(() => import('./pages/products/ProductNew'));
+const ProductDetail = lazy(() => import('./pages/products/ProductDetail'));
+const ProductReview = lazy(() => import('./pages/products/ProductReview'));
+const ReferenceList = lazy(() => import('./pages/references/ReferenceList'));
+const ReferenceDetail = lazy(() => import('./pages/references/ReferenceDetail'));
+const ProjectList = lazy(() => import('./pages/projects/ProjectList'));
+const Home = lazy(() => import('./pages/home/Home'));
+const Dialogue = lazy(() => import('./pages/create/Dialogue'));
+const AssetLibrary = lazy(() => import('./pages/assetlib/AssetLibrary'));
+const Knowledge = lazy(() => import('./pages/knowledge/Knowledge'));
+const Billing = lazy(() => import('./pages/billing/Billing'));
+const ProjectNew = lazy(() => import('./pages/projects/ProjectNew'));
+const ProjectDetail = lazy(() => import('./pages/projects/ProjectDetail'));
+const VideoList = lazy(() => import('./pages/library/VideoList'));
+const VideoDetail = lazy(() => import('./pages/library/VideoDetail'));
+const ImportPage = lazy(() => import('./pages/library/ImportPage'));
+const DataBoard = lazy(() => import('./pages/library/DataBoard'));
+const Suggestions = lazy(() => import('./pages/library/Suggestions'));
+const Members = lazy(() => import('./pages/team/Members'));
+const MemberNew = lazy(() => import('./pages/team/MemberNew'));
+const Roles = lazy(() => import('./pages/team/Roles'));
+const Workload = lazy(() => import('./pages/team/Workload'));
+
 export default function App() {
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -179,73 +186,84 @@ export default function App() {
           me.refetch();
         }}
       >
-        <Routes>
-          <Route path="/home" element={<Home />} />
-          <Route path="/asset-library" element={<AssetLibrary />} />
-          <Route path="/create" element={<Dialogue />} />
-          <Route path="/launch/*" element={<Navigate to="/library/data/materials" replace />} />
-          <Route path="/knowledge" element={<Knowledge />} />
-          <Route path="/billing" element={<Billing />} />
-          <Route path="/" element={<ProjectList />} />
-          <Route path="/p/new" element={<ProjectNew />} />
-          <Route path="/p/:id" element={<ProjectDetail />} />
-          {/* 旧的交付项目列表（新界面不再露出这一层，地址保留） */}
-          <Route path="/campaigns" element={<Legacy page={<Campaigns />} />} />
-          <Route path="/projects/:id" element={<Legacy page={<CampaignDetail />} />} />
-          <Route path="/projects/:id/remake" element={<Legacy page={<VideoRemake />} />} />
-          <Route
-            path="/projects/:id/ecommerce"
-            element={<Legacy page={<ProjectEcommerceStart />} />}
-          />
-          <Route path="/content" element={<Legacy page={<ContentHome />} />} />
-          <Route path="/gallery" element={<Legacy page={<Gallery />} />} />
-          {/* 团队管理：成员与权限、新增成员、角色与权限、工作负荷；以前的分工联系人挪到 /team/contacts */}
-          <Route path="/team" element={<Members />} />
-          <Route path="/team/new" element={<MemberNew />} />
-          <Route path="/team/roles" element={<Roles />} />
-          <Route path="/team/workload" element={<Workload />} />
-          <Route path="/team/contacts" element={<Legacy page={<Team />} />} />
-          <Route path="/studio" element={<Legacy page={<Studio />} />} />
-          <Route path="/studio/:id" element={<Legacy page={<Studio />} />} />
-          <Route path="/batch" element={<Legacy page={<Batch />} />} />
-          <Route path="/queue" element={<Legacy page={<Queue />} />} />
-          <Route path="/review" element={<Legacy page={<Queue reviewOnly />} />} />
-          <Route path="/products" element={<ProductList />} />
-          <Route path="/products/new" element={<ProductNew />} />
-          <Route path="/products/:id" element={<ProductDetail />} />
-          <Route path="/products/:id/review" element={<ProductReview />} />
-          {/* 资产库：项目出好的成片；数据组 = 投流看板（素材 / 商品 / 账户 / 效果对比）、数据导入、投放建议（含素材衰退） */}
-          <Route path="/library" element={<VideoList />} />
-          <Route path="/library/data" element={<Navigate to="/library/data/materials" replace />} />
-          <Route path="/library/data/materials" element={<DataBoard tab="materials" />} />
-          <Route path="/library/data/products" element={<DataBoard tab="products" />} />
-          <Route path="/library/data/accounts" element={<DataBoard tab="accounts" />} />
-          <Route path="/library/data/win" element={<DataBoard tab="win" />} />
-          <Route path="/library/data/import" element={<ImportPage />} />
-          <Route path="/library/data/suggestions" element={<Suggestions />} />
-          {/* 以前的地址：跳到新位置（带上查询参数） */}
-          <Route path="/library/import" element={<Moved to="/library/data/import" />} />
-          <Route path="/library/win" element={<Moved to="/library/data/win" />} />
-          <Route
-            path="/library/tired"
-            element={<Moved to="/library/data/suggestions" extra="tab=tired" />}
-          />
-          <Route path="/library/:id" element={<VideoDetail />} />
-          <Route path="/assets" element={<Legacy page={<Assets key="assets" />} />} />
-          <Route path="/models" element={<Legacy page={<Assets key="models" kind="MODEL" />} />} />
-          <Route
-            path="/wardrobe"
-            element={<Legacy page={<Assets key="wardrobe" kind="GARMENT" />} />}
-          />
-          <Route path="/voices" element={<Legacy page={<Assets key="voices" kind="VOICE" />} />} />
-          <Route path="/references" element={<ReferenceList />} />
-          <Route path="/references/:id" element={<ReferenceDetail />} />
-          {/* 旧的参考片拆解页地址，跳到新的参考视频库 */}
-          <Route path="/reference" element={<Navigate to="/references" replace />} />
-          <Route path="/analytics" element={<Legacy page={<Analytics />} />} />
-          <Route path="/presets" element={<Legacy page={<Presets />} />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/home" element={<Home />} />
+            <Route path="/asset-library" element={<AssetLibrary />} />
+            <Route path="/create" element={<Dialogue />} />
+            <Route path="/launch/*" element={<Navigate to="/library/data/materials" replace />} />
+            <Route path="/knowledge" element={<Knowledge />} />
+            <Route path="/billing" element={<Billing />} />
+            <Route path="/" element={<ProjectList />} />
+            <Route path="/p/new" element={<ProjectNew />} />
+            <Route path="/p/:id" element={<ProjectDetail />} />
+            {/* 旧的交付项目列表（新界面不再露出这一层，地址保留） */}
+            <Route path="/campaigns" element={<Legacy page={<Campaigns />} />} />
+            <Route path="/projects/:id" element={<Legacy page={<CampaignDetail />} />} />
+            <Route path="/projects/:id/remake" element={<Legacy page={<VideoRemake />} />} />
+            <Route
+              path="/projects/:id/ecommerce"
+              element={<Legacy page={<ProjectEcommerceStart />} />}
+            />
+            <Route path="/content" element={<Legacy page={<ContentHome />} />} />
+            <Route path="/gallery" element={<Legacy page={<Gallery />} />} />
+            {/* 团队管理：成员与权限、新增成员、角色与权限、工作负荷；以前的分工联系人挪到 /team/contacts */}
+            <Route path="/team" element={<Members />} />
+            <Route path="/team/new" element={<MemberNew />} />
+            <Route path="/team/roles" element={<Roles />} />
+            <Route path="/team/workload" element={<Workload />} />
+            <Route path="/team/contacts" element={<Legacy page={<Team />} />} />
+            <Route path="/studio" element={<Legacy page={<Studio />} />} />
+            <Route path="/studio/:id" element={<Legacy page={<Studio />} />} />
+            <Route path="/batch" element={<Legacy page={<Batch />} />} />
+            <Route path="/queue" element={<Legacy page={<Queue />} />} />
+            <Route path="/review" element={<Legacy page={<Queue reviewOnly />} />} />
+            <Route path="/products" element={<ProductList />} />
+            <Route path="/products/new" element={<ProductNew />} />
+            <Route path="/products/:id" element={<ProductDetail />} />
+            <Route path="/products/:id/review" element={<ProductReview />} />
+            {/* 资产库：项目出好的成片；数据组 = 投流看板（素材 / 商品 / 账户 / 效果对比）、数据导入、投放建议（含素材衰退） */}
+            <Route path="/library" element={<VideoList />} />
+            <Route
+              path="/library/data"
+              element={<Navigate to="/library/data/materials" replace />}
+            />
+            <Route path="/library/data/materials" element={<DataBoard tab="materials" />} />
+            <Route path="/library/data/products" element={<DataBoard tab="products" />} />
+            <Route path="/library/data/accounts" element={<DataBoard tab="accounts" />} />
+            <Route path="/library/data/win" element={<DataBoard tab="win" />} />
+            <Route path="/library/data/import" element={<ImportPage />} />
+            <Route path="/library/data/suggestions" element={<Suggestions />} />
+            {/* 以前的地址：跳到新位置（带上查询参数） */}
+            <Route path="/library/import" element={<Moved to="/library/data/import" />} />
+            <Route path="/library/win" element={<Moved to="/library/data/win" />} />
+            <Route
+              path="/library/tired"
+              element={<Moved to="/library/data/suggestions" extra="tab=tired" />}
+            />
+            <Route path="/library/:id" element={<VideoDetail />} />
+            <Route path="/assets" element={<Legacy page={<Assets key="assets" />} />} />
+            <Route
+              path="/models"
+              element={<Legacy page={<Assets key="models" kind="MODEL" />} />}
+            />
+            <Route
+              path="/wardrobe"
+              element={<Legacy page={<Assets key="wardrobe" kind="GARMENT" />} />}
+            />
+            <Route
+              path="/voices"
+              element={<Legacy page={<Assets key="voices" kind="VOICE" />} />}
+            />
+            <Route path="/references" element={<ReferenceList />} />
+            <Route path="/references/:id" element={<ReferenceDetail />} />
+            {/* 旧的参考片拆解页地址，跳到新的参考视频库 */}
+            <Route path="/reference" element={<Navigate to="/references" replace />} />
+            <Route path="/analytics" element={<Legacy page={<Analytics />} />} />
+            <Route path="/presets" element={<Legacy page={<Presets />} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </Shell>
       {toast && (
         <div className="gy-toast gy-new" role="status">

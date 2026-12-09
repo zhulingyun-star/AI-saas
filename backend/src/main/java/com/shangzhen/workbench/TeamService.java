@@ -122,7 +122,7 @@ public class TeamService {
         List<Map<String,Object>> top=per.entrySet().stream().filter(e->e.getValue()[1]>0)
             .sorted((x,y)->Long.compare(y.getValue()[1],x.getValue()[1])).limit(5)
             .map(e->Map.<String,Object>of("username",e.getKey(),"name",display.getOrDefault(e.getKey(),e.getKey()),"count",e.getValue()[1])).toList();
-        List<Map<String,Object>> recent=s.db.query("SELECT j.id,j.created_at,j.created_by,j.client_id,p.name,j.revision FROM jobs j JOIN projects p ON p.id=j.project_id WHERE j.output_name IS NOT NULL AND j.client_id IN ("+in+") ORDER BY j.created_at DESC LIMIT 8",(r,k)->{
+        List<Map<String,Object>> recent=s.db.query("SELECT j.id,j.created_at,j.created_by,j.client_id,p.name,j.revision FROM jobs j JOIN projects p ON p.id=j.project_id WHERE j.output_name IS NOT NULL AND j.client_id IN ("+in+") ORDER BY j.created_at DESC,j.id DESC LIMIT 8",(r,k)->{
             Map<String,Object> m=new LinkedHashMap<>();
             m.put("jobId",r.getString(1));m.put("at",r.getTimestamp(2).toLocalDateTime().toString());
             String by=r.getString(3);m.put("by",by==null?null:display.getOrDefault(by,by));

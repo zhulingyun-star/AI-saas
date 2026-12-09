@@ -120,20 +120,20 @@ public class ProjectFlowService {
         String display=s.db.query("SELECT display_name FROM reference_profiles WHERE client_id=? AND asset_id=?",(r,n)->r.getString(1),client,ref.id()).stream().filter(Objects::nonNull).findFirst().orElse("");
         return display.isBlank()?ref.name():display;
     }
-    private Map<String,Object> item(String client,Project p,Map<String,Asset> assets,Map<String,String> folders,List<JobRow> jobs,Map<String,Map<String,Object>> verdicts,Map<String,Boolean> boards,Map<String,int[]> plans,Map<String,boolean[]> stories){
+    private Map<String,Object> item(String client,Project p,Map<String,Asset> assets,Map<String,String> folders,Map<String,List<JobRow>> jobs,Map<String,Map<String,Object>> verdicts,Map<String,Boolean> boards,Map<String,int[]> plans,Map<String,boolean[]> stories,Map<String,String> refNames){
         Map<String,Object> m=new LinkedHashMap<>();
         boolean flow=flowable(p,assets);
         m.put("id",p.id());m.put("name",p.name());m.put("revision",p.revision());m.put("mode",mode(p));m.put("flow",flow);m.put("legacyPath",legacyPath(p));
         m.put("folderId",folders.get(p.id()));
         m.put("product",productCard(assets.get(anchorOf(p)),assets));
         Asset ref=assets.get(referenceId(p));
-        m.put("reference",ref==null||!ref.kind().equals("REFERENCE")?null:Map.of("assetId",ref.id(),"name",referenceName(client,ref)));
+        m.put("reference",ref==null||!ref.kind().equals("REFERENCE")?null:Map.of("assetId",ref.id(),"name",refNames.getOrDefault(ref.id(),"").isBlank()?ref.name():refNames.get(ref.id())));
         m.put("ratio",ratio(p));m.put("resolution",resolution(p));m.put("duration",p.duration());m.put("status",p.status());
         m.put("storyboardConfirmed",Boolean.TRUE.equals(boards.get(p.id())));m.put("storyboardSaved",boards.containsKey(p.id()));
         int[] plan=plans.getOrDefault(p.id(),new int[3]);
         m.put("plan",Map.of("directions",plan[0],"selected",plan[1],"boardsConfirmed",plan[2]));
         if(mode(p).equals("STORY")){boolean[] st=stories.getOrDefault(p.id(),new boolean[4]);m.put("story",Map.of("scriptSaved",st[0],"scriptConfirmed",st[1],"boardSaved",st[2],"boardConfirmed",st[3]));}
-        List<JobRow> mine=jobs.stream().filter(j->j.project().equals(p.id())).toList();
+        List<JobRow> mine=jobs.getOrDefault(p.id(),List.of());
         long running=mine.stream().filter(j->Set.of("QUEUED","RUNNING").contains(j.status())).count();
         long review=mine.stream().filter(j->j.output()&&!verdicts.containsKey(j.id())).count();
         long usable=mine.stream().filter(j->verdicts.containsKey(j.id())&&"USABLE".equals(verdicts.get(j.id()).get("use"))).count();
@@ -195,12 +195,15 @@ public class ProjectFlowService {
         return out;
     }
     List<Map<String,Object>> items(String client,List<Project> list){
-        Map<String,Asset> assets=assets(client);Map<String,String> folders=folderOf(client);List<JobRow> jobs=jobRows(client,null);
+        // 按项目分好组（原来每个项目都把全部版本过一遍，项目一多就是项目数 × 版本数）
+        Map<String,Asset> assets=assets(client);Map<String,String> folders=folderOf(client);Map<String,List<JobRow>> jobs=new HashMap<>();
+        for(JobRow j:jobRows(client,null)) jobs.computeIfAbsent(j.project(),k->new ArrayList<>()).add(j);
         Map<String,Map<String,Object>> verdicts=verdicts(client);Map<String,Boolean> boards=boards(client);Map<String,int[]> plans=plans(client);Map<String,boolean[]> stories=stories(client);
         List<Map<String,Object>> out=new ArrayList<>();
-        Map<String,String> creators=creators(client,list),names=displayNames();
+        Map<String,String> creators=creators(client,list),names=displayNames(),refNames=new HashMap<>();
+        s.db.query("SELECT asset_id,display_name FROM reference_profiles WHERE client_id=? AND display_name IS NOT NULL",rs->{refNames.put(rs.getString(1),rs.getString(2));},client);
         for(Project p:list){
-            Map<String,Object> m=item(client,p,assets,folders,jobs,verdicts,boards,plans,stories);
+            Map<String,Object> m=item(client,p,assets,folders,jobs,verdicts,boards,plans,stories,refNames);
             String who=creators.get(p.id());
             m.put("creator",who);m.put("creatorName",who==null?null:names.getOrDefault(who,who));
             out.add(m);

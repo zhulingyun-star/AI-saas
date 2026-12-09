@@ -77,9 +77,11 @@ public class AnalyticsService {
     private static Map<String,Object> lower(Map<String,Object> row){Map<String,Object> m=new HashMap<>();row.forEach((k,v)->m.put(k.toLowerCase(Locale.ROOT),v));return m;}
 
     /** 成片的展示信息（命名、封面、商品、创作者），来自资产库列表 */
-    private Map<String,Map<String,Object>> meta(String client){
+    private Map<String,Map<String,Object>> meta(String client,Collection<String> jobIds){
         Map<String,Map<String,Object>> out=new HashMap<>();
-        for(Map<String,Object> v:(List<Map<String,Object>>)library.library(client).get("videos")) out.put(v.get("id").toString(),v);
+        Set<String> ids=new HashSet<>();for(String id:jobIds) if(id!=null) ids.add(id);
+        if(ids.isEmpty()) return out;
+        for(Map<String,Object> v:(List<Map<String,Object>>)library.library(client,ids).get("videos")) out.put(v.get("id").toString(),v);
         return out;
     }
     private static Map<String,Object> material(String jobId,Map<String,Object> v){
@@ -106,14 +108,18 @@ public class AnalyticsService {
         Long total=s.db.queryForObject("SELECT COUNT(*) FROM ("+agg+") t",Long.class,w.args().toArray());
         List<Object> args=new ArrayList<>(w.args());args.add(pageSize);args.add((p-1)*pageSize);
         List<Map<String,Object>> rows=s.db.queryForList("SELECT a.*,"+RATIOS+" FROM ("+agg+") a ORDER BY "+col+" "+dir+" NULLS LAST,a.job_id LIMIT ? OFFSET ?",args.toArray());
-        Map<String,Map<String,Object>> meta=meta(client);
+        // 只给这一页的素材、SKU 概览和筛选下拉要用到的成片配名字和商品
+        List<Map<String,Object>> skuRows=skuRows(client,f);Map<String,String> productSamples=productSamples(client);
+        List<String> need=new ArrayList<>();
+        rows.forEach(r->need.add(str(lower(r).get("job_id"))));skuRows.forEach(r->need.add(str(lower(r).get("sample"))));need.addAll(productSamples.values());
+        Map<String,Map<String,Object>> meta=meta(client,need);
         List<Map<String,Object>> items=new ArrayList<>();
         for(Map<String,Object> raw:rows){Map<String,Object> x=lower(raw);Map<String,Object> m=material(x.get("job_id").toString(),meta.get(x.get("job_id").toString()));m.putAll(measures(x));items.add(m);}
         Map<String,Object> out=new LinkedHashMap<>();
         out.put("summary",summary(client,f));out.put("items",items);out.put("total",total==null?0:total);out.put("page",p);out.put("pageSize",pageSize);
         out.put("sort",SORTS.entrySet().stream().filter(e->e.getValue().equals(col)).map(Map.Entry::getKey).findFirst().orElse("netGmv"));out.put("order",dir.toLowerCase(Locale.ROOT));
-        out.put("filter",f.view());out.put("options",options(client,meta));
-        out.put("trend",trend(client,f));out.put("skus",skus(client,f,meta));
+        out.put("filter",f.view());out.put("options",options(client,productSamples,meta));
+        out.put("trend",trend(client,f));out.put("skus",skus(skuRows,meta));
         return out;
     }
     /**
@@ -140,10 +146,12 @@ public class AnalyticsService {
         return out;
     }
     /** SKU 投流概览：按商品合计本系统成片的消耗、净成交金额、净成交 ROI（只算本系统做的素材），按净成交金额取前 4 个 */
-    private List<Map<String,Object>> skus(String client,Filter f,Map<String,Map<String,Object>> meta){
+    private List<Map<String,Object>> skuRows(String client,Filter f){
         Where w=where(client,new Filter(f.start(),f.end(),f.accountId(),null,f.creator(),null));
-        List<Map<String,Object>> rows=s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,MAX(p.job_id) sample,"+MEASURES+FROM+w.sql()
+        return s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,MAX(p.job_id) sample,"+MEASURES+FROM+w.sql()
             +" AND n.product_anchor IS NOT NULL GROUP BY n.product_anchor) a ORDER BY net_gmv DESC NULLS LAST LIMIT 4",w.args().toArray());
+    }
+    private List<Map<String,Object>> skus(List<Map<String,Object>> rows,Map<String,Map<String,Object>> meta){
         List<Map<String,Object>> out=new ArrayList<>();
         for(Map<String,Object> raw:rows){
             Map<String,Object> x=lower(raw);Map<String,Object> v=meta.get(str(x.get("sample")));
@@ -168,14 +176,19 @@ public class AnalyticsService {
         return m;
     }
     /** 筛选下拉：账户、商品、创作者（只列出有数据的商品和创作者） */
-    private Map<String,Object> options(String client,Map<String,Map<String,Object>> meta){
+    /** 有数据的商品，每个取一条成片（用来拿商品名） */
+    private Map<String,String> productSamples(String client){
+        Map<String,String> out=new LinkedHashMap<>();
+        s.db.query("SELECT n.product_anchor,MIN(p.job_id)"+FROM+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL) AND n.product_anchor IS NOT NULL GROUP BY n.product_anchor ORDER BY n.product_anchor",rs->{out.put(rs.getString(1),rs.getString(2));},client);
+        return out;
+    }
+    private Map<String,Object> options(String client,Map<String,String> productSamples,Map<String,Map<String,Object>> meta){
         Map<String,Object> o=new LinkedHashMap<>();
         o.put("accounts",accounts.list(client).stream().map(a->Map.of("id",a.id(),"name",a.name(),"advertiserId",a.advertiserId())).toList());
         Map<String,String> products=new LinkedHashMap<>(),creators=new LinkedHashMap<>();
-        s.db.query("SELECT DISTINCT n.product_anchor,n.creator_user,n.creator_name,p.job_id"+FROM+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL)",rs->{
-            String a=rs.getString(1);Map<String,Object> v=meta.get(rs.getString(4));
-            if(a!=null&&v!=null&&v.get("product") instanceof Map<?,?> pm) products.putIfAbsent(a,str(pm.get("name")));
-            if(rs.getString(2)!=null) creators.putIfAbsent(rs.getString(2),str(rs.getString(3)));
+        productSamples.forEach((a,job)->{Map<String,Object> v=meta.get(job);if(v!=null&&v.get("product") instanceof Map<?,?> pm) products.put(a,str(pm.get("name")));});
+        s.db.query("SELECT DISTINCT n.creator_user,n.creator_name"+FROM+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL) AND n.creator_user IS NOT NULL ORDER BY n.creator_user",rs->{
+            creators.putIfAbsent(rs.getString(1),str(rs.getString(2)));
         },client);
         o.put("products",products.entrySet().stream().map(e->Map.of("id",e.getKey(),"name",e.getValue())).toList());
         o.put("creators",creators.entrySet().stream().map(e->Map.of("id",e.getKey(),"name",e.getValue().isEmpty()?e.getKey():e.getValue())).toList());
@@ -186,7 +199,7 @@ public class AnalyticsService {
     public Map<String,Object> products(String client,Filter f){
         Where w=where(client,new Filter(f.start(),f.end(),f.accountId(),null,f.creator(),null));
         List<Map<String,Object>> rows=s.db.queryForList("SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,SUM(p.net_gmv) net_gmv,MAX(p.job_id) sample"+FROM+w.sql()+" GROUP BY n.product_anchor ORDER BY net_gmv DESC NULLS LAST",w.args().toArray());
-        Map<String,Map<String,Object>> meta=meta(client);
+        Map<String,Map<String,Object>> meta=meta(client,rows.stream().map(r->str(lower(r).get("sample"))).toList());
         List<Map<String,Object>> items=new ArrayList<>();
         for(Map<String,Object> raw:rows){
             Map<String,Object> x=lower(raw);Map<String,Object> v=meta.get(str(x.get("sample")));
