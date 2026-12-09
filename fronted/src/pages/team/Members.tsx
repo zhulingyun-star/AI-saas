@@ -26,6 +26,7 @@ import {
   type Member,
   type Role,
   type TeamData,
+  type TeamOutput,
 } from './data';
 import {
   Avatar,
@@ -155,6 +156,16 @@ export default function Members() {
               </b>
               <span className="s">能开通成员、改角色和新建客户</span>
             </Card>
+            {data.output && (
+              <Card className="gy-tm-kpi">
+                <span>本周成片</span>
+                <b>
+                  {data.output.week}
+                  <small>条</small>
+                </b>
+                <span className="s">累计 {data.output.total} 条 · 最近 7 天出了片的版本</span>
+              </Card>
+            )}
           </div>
           <div className="gy-toolbar">
             <SearchBox
@@ -186,6 +197,8 @@ export default function Members() {
                   <th>成员</th>
                   <th>角色</th>
                   <th>负责的客户</th>
+                  <th className="num">本周成片</th>
+                  <th className="num">累计成片</th>
                   <th>最近登录</th>
                   <th>状态</th>
                   <th aria-label="操作" />
@@ -213,6 +226,12 @@ export default function Members() {
                     <td data-label="负责的客户">
                       <ClientChips m={m} />
                     </td>
+                    <td className="num" data-label="本周成片">
+                      {m.outputWeek ?? 0}
+                    </td>
+                    <td className="num gy-muted" data-label="累计成片">
+                      {m.outputTotal ?? 0}
+                    </td>
                     <td className="gy-muted" data-label="最近登录">
                       {when(m.lastLoginAt, '还没登录过')}
                     </td>
@@ -237,7 +256,7 @@ export default function Members() {
                 {!rows.length && (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={8}
                       className="gy-muted"
                       style={{ textAlign: 'center', padding: 40 }}
                     >
@@ -248,6 +267,7 @@ export default function Members() {
               </tbody>
             </table>
           </Card>
+          {data.output && <TeamOutputPanel output={data.output} />}
           {members.length <= 1 && (
             <Card>
               <EmptyState title="团队暂无其他成员" icon={<Users size={22} />}>
@@ -624,5 +644,65 @@ function OwnPassword({ onClose }: { onClose: () => void }) {
       </Field>
       {(cur || pw) && bad && <small className="gy-muted">{bad}</small>}
     </Dialog>
+  );
+}
+
+/** 最近出片记录 + 本周成片产出 TOP 5（设计稿团队页底部两块；没有积分体系，只数成片） */
+function TeamOutputPanel({ output }: { output: TeamOutput }) {
+  const max = Math.max(1, ...output.top.map((t) => t.count));
+  return (
+    <div className="gy-tm-output">
+      <Card className="gy-tm-recent">
+        <h3>
+          最近出片 <small>按时间倒序 · 全部客户</small>
+        </h3>
+        {output.recent.length ? (
+          <table className="gy-goods">
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>出片的人</th>
+                <th>项目</th>
+                <th>客户</th>
+              </tr>
+            </thead>
+            <tbody>
+              {output.recent.map((r) => (
+                <tr key={r.jobId}>
+                  <td className="gy-muted num">{r.at.slice(5, 16).replace('T', ' ')}</td>
+                  <td>{r.by ?? '—'}</td>
+                  <td>
+                    {r.project} · 第 {r.no} 版
+                  </td>
+                  <td className="gy-muted">{r.client}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="gy-muted">还没有出过片。</p>
+        )}
+      </Card>
+      <Card className="gy-tm-top">
+        <h3>
+          本周成片产出 <small>TOP 5 · 全队 {output.week} 条</small>
+        </h3>
+        {output.top.length ? (
+          <ol>
+            {output.top.map((t) => (
+              <li key={t.username}>
+                <span>{t.name}</span>
+                <i aria-hidden="true">
+                  <em style={{ width: `${(t.count / max) * 100}%` }} />
+                </i>
+                <b className="num">{t.count}</b>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="gy-muted">最近 7 天还没有人出片。</p>
+        )}
+      </Card>
+    </div>
   );
 }

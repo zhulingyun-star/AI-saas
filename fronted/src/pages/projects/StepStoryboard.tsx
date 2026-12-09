@@ -282,7 +282,11 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set(flow.ignores));
   const [reset, setReset] = useState(false);
   const ctx: AdContext = useMemo(
-    () => ({ hasPrice: flow.product.analysis.hasPrice, risks: flow.product.analysis.risks }),
+    () => ({
+      hasPrice: flow.product.analysis.hasPrice,
+      risks: flow.product.analysis.risks,
+      guard: flow.product.analysis.guard,
+    }),
     [flow.product.analysis],
   );
   const editing = draft !== null;

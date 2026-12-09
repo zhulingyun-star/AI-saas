@@ -406,7 +406,11 @@ export default function StepDirections({ flow, apply, go }: ModeStepProps) {
   const savedKey = saved.join(',');
   useEffect(() => setPick(savedKey ? savedKey.split(',') : []), [savedKey]);
   const ctx: AdContext = useMemo(
-    () => ({ hasPrice: flow.product.analysis.hasPrice, risks: flow.product.analysis.risks }),
+    () => ({
+      hasPrice: flow.product.analysis.hasPrice,
+      risks: flow.product.analysis.risks,
+      guard: flow.product.analysis.guard,
+    }),
     [flow.product.analysis],
   );
   const run = async (fn: () => Promise<ModeFlow | void>, done?: string) => {

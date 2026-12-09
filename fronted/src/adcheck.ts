@@ -4,7 +4,7 @@
  * 用在分镜台词（查看态高亮、可替换或忽略；编辑态实时检查）和出片词（只高亮计数）。
  */
 
-export type AdCat = 'ext' | 'med' | 'fake' | 'price' | 'prod' | 'promo';
+export type AdCat = 'ext' | 'med' | 'fake' | 'price' | 'prod' | 'promo' | 'guard';
 export interface AdHit {
   /** 命中在原文里的位置 */
   at: number;
@@ -25,6 +25,13 @@ export interface AdContext {
   risks?: AdRisk[];
   /** 故事项目填的这次的活动：填了就算有价格依据，另外查折扣、金额和活动对不对得上 */
   promo?: string;
+  /** 知识库里的防串牌黑名单（竞品名、竞品标志、非主推款等） */
+  guard?: GuardWord[];
+}
+export interface GuardWord {
+  word: string;
+  kind: string;
+  note?: string;
 }
 
 export const AD_CAT_LABEL: Record<AdCat, string> = {
@@ -34,8 +41,9 @@ export const AD_CAT_LABEL: Record<AdCat, string> = {
   price: '没依据的价格',
   prod: '商品不能这么说',
   promo: '和活动对不上',
+  guard: '防串牌',
 };
-const WHY: Record<Exclude<AdCat, 'prod'>, string> = {
+const WHY: Record<Exclude<AdCat, 'prod' | 'guard'>, string> = {
   promo: '这次的活动里没写这个价格或折扣，写错了就是价格违规',
   ext: '广告法不让用「最」「第一」「顶级」这类绝对化说法，容易拒审或被限流',
   med: '普通商品不能说能治病、有医疗作用，这类说法基本会直接拒审',
@@ -44,7 +52,7 @@ const WHY: Record<Exclude<AdCat, 'prod'>, string> = {
 };
 
 /** [说法, 类别, 建议]；长的放前面，先匹配长的 */
-const WORDS: [string, Exclude<AdCat, 'prod' | 'price' | 'promo'>, string[]][] = [
+const WORDS: [string, Exclude<AdCat, 'prod' | 'price' | 'promo' | 'guard'>, string[]][] = [
   ['全网最低', 'ext', ['活动价以页面为准']],
   ['全网第一', 'ext', ['很多人在用', '口碑不错']],
   ['全网最火', 'ext', ['最近很多人在买']],
@@ -158,6 +166,13 @@ export function adCheck(text: string, ctx: AdContext): AdHit[] {
     for (let i = at; i < at + len; i++) used[i] = true;
     out.push({ at, word: t.slice(at, at + len), cat, why, fix });
   };
+  for (const g of [...(ctx.guard ?? [])].sort((a, b) => b.word.length - a.word.length)) {
+    let at = t.indexOf(g.word);
+    while (at >= 0) {
+      take(at, g.word.length, 'guard', g.note ? `知识库防串牌黑名单：${g.note}` : '在知识库的防串牌黑名单里，不能出现', [`（删掉「${g.word}」）`]);
+      at = t.indexOf(g.word, at + g.word.length);
+    }
+  }
   for (const rule of productRules(ctx.risks))
     for (const w of rule.words) {
       let at = t.indexOf(w);

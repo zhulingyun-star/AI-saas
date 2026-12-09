@@ -1549,3 +1549,179 @@ a.hm-mode:hover .hm-go {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 首页「光影电商数据助手」输入框（设计稿 home-stage）：不调模型，只在真实数据里找或去对应页面 */
+.hm-ast {
+  width: min(760px, 100%);
+  margin: 0 auto 40px;
+}
+.hm-ast .gy-home-title {
+  margin-bottom: 20px;
+}
+.hm-ast-box {
+  position: relative;
+  padding: 14px 14px 10px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 0 0 1px rgba(15, 15, 36, 0.08),
+    0 12px 32px rgba(15, 15, 36, 0.06);
+}
+.hm-ast-box textarea {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: transparent;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--gy-ink);
+}
+.hm-ast-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.hm-ast-skills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.gy-new .hm-ast-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 99px;
+  border: 0;
+  background: rgba(15, 15, 36, 0.05);
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--gy-sec);
+  cursor: pointer;
+}
+.gy-new .hm-ast-chip:hover {
+  background: rgba(15, 15, 36, 0.09);
+  color: var(--gy-ink);
+}
+.gy-new .hm-ast-chip[aria-pressed='true'] {
+  background: var(--gy-ink);
+  color: #fff;
+}
+.hm-ast-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(15, 15, 36, 0.12);
+}
+.hm-ast-at {
+  position: relative;
+}
+.hm-ast-pop {
+  position: absolute;
+  z-index: 20;
+  top: 34px;
+  left: 0;
+  width: 240px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 6px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px rgba(15, 15, 36, 0.08),
+    0 12px 28px rgba(15, 15, 36, 0.12);
+  display: grid;
+}
+.gy-new .hm-ast-pop button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--gy-ink);
+  cursor: pointer;
+}
+.gy-new .hm-ast-pop button:hover {
+  background: rgba(15, 15, 36, 0.05);
+}
+.hm-ast-pop .gy-muted {
+  padding: 8px;
+  font-size: 12.5px;
+}
+.gy-new .hm-ast-send {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  display: grid;
+  place-items: center;
+  background: var(--gy-ink);
+  color: #fff;
+  cursor: pointer;
+}
+.gy-new .hm-ast-send:disabled {
+  background: rgba(15, 15, 36, 0.15);
+  cursor: default;
+}
+.hm-ast-hits {
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(15, 15, 36, 0.08);
+}
+.hm-ast-hits ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.gy-new .hm-ast-hits button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--gy-ink);
+  cursor: pointer;
+}
+.gy-new .hm-ast-hits button:hover {
+  background: rgba(15, 15, 36, 0.04);
+}
+.hm-ast-hits small {
+  min-width: 56px;
+  font-size: 11.5px;
+  color: var(--gy-meta);
+}
+.hm-ast-hits p {
+  margin: 6px 8px;
+  font-size: 13px;
+}
+.hm-modes-t {
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--gy-ink);
+}
+.hm-modes-t + .hm-sub {
+  margin-top: 6px;
+  font-size: 13.5px;
+}

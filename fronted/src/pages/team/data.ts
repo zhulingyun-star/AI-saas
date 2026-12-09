@@ -32,12 +32,22 @@ export interface Member {
   revision: number;
   allClients: boolean;
   clients: TeamClient[];
+  /** 出了片的版本数：最近 7 天 / 全部 */
+  outputWeek?: number;
+  outputTotal?: number;
+}
+export interface TeamOutput {
+  week: number;
+  total: number;
+  top: { username: string; name: string; count: number }[];
+  recent: { jobId: string; at: string; by: string | null; client: string; project: string; no: number }[];
 }
 export interface TeamData {
   members: Member[];
   clients: TeamClient[];
   canManage: boolean;
   you: string;
+  output?: TeamOutput;
 }
 export interface TeamEvent {
   actor: string;
@@ -127,6 +137,7 @@ export function useTeam() {
         clients: Array.isArray(d?.clients) ? d.clients : [],
         canManage: !!d?.canManage,
         you: d?.you ?? '',
+        output: d?.output && Array.isArray(d.output.top) ? d.output : undefined,
       };
     },
   });

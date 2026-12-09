@@ -5,6 +5,7 @@ import { folderScope, type Folder } from '../../gy/folders';
 import type { Persona } from '../products/data';
 import type { RefDetail } from '../references/data';
 import type { StoryboardReport } from '../../storyboard';
+import type { GuardWord } from '../../adcheck';
 
 export type { Folder };
 
@@ -70,6 +71,9 @@ export interface ProjectItem {
   };
   updatedAt: string;
   createdAt: string;
+  /** 谁建的（登录账号）；很早的老项目可能查不到 */
+  creator?: string | null;
+  creatorName?: string | null;
 }
 export interface ProjectLibrary {
   folders: Folder[];
@@ -137,6 +141,8 @@ export interface ProductInfo extends ProductCard {
     appearance?: string;
     risks: { point?: string; why?: string }[];
     hasPrice: boolean;
+    /** 知识库的防串牌黑名单 */
+    guard?: GuardWord[];
   };
   personas: Persona[];
 }
@@ -212,6 +218,24 @@ export function inFolder(projects: ProjectItem[], folders: Folder[], folder: str
 export const projectPath = (p: ProjectItem) => (p.flow ? `/p/${p.id}` : p.legacyPath);
 
 /** 列表里的「进度」，只按真实记录算 */
+/** 项目所处阶段：有可投放的版本算已交付，有待审的版本算审片中，其余都算进行中 */
+export type ProjectStage = 'doing' | 'review' | 'done';
+export const STAGE_LABEL: Record<ProjectStage, string> = {
+  doing: '进行中',
+  review: '审片中',
+  done: '已交付',
+};
+export function projectStage(p: ProjectItem): ProjectStage {
+  const v = p.versions;
+  if (v?.usable) return 'done';
+  if (v?.unreviewed) return 'review';
+  return 'doing';
+}
+/** 最近 7 天里有更新、且已经交付 */
+export function deliveredThisWeek(p: ProjectItem, now = Date.now()) {
+  return projectStage(p) === 'done' && now - new Date(p.updatedAt).getTime() < 7 * 24 * 3600 * 1000;
+}
+
 export function progressLabel(p: ProjectItem): [string, 'ok' | 'check' | 'none'] {
   const v = p.versions ?? { count: 0, running: 0, unreviewed: 0, usable: 0 };
   if (v.running) return ['出片中', 'check'];
@@ -603,5 +627,6 @@ export const isStoryFlow = (f: BaseFlow): f is StoryFlow => (f as StoryFlow).mod
 export const storyAd = (f: StoryFlow) => ({
   hasPrice: f.product.analysis.hasPrice || !!f.setup?.promo?.trim(),
   risks: f.product.analysis.risks,
+  guard: f.product.analysis.guard,
   promo: f.setup?.promo ?? '',
 });

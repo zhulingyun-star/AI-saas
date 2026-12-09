@@ -16,6 +16,7 @@ import {
   type RefItem,
 } from './data';
 import { RefCover, UploadFields, type UploadDraft } from './parts';
+import HotMemes from './HotMemes';
 
 export default function ReferenceList() {
   const { client, notify } = useWorkspace();
@@ -171,6 +172,7 @@ export default function ReferenceList() {
         </div>
       )}
       <ListPages {...page} />
+      {!folderObj && !q && <HotMemes />}
       {uploading && (
         <UploadDialog
           defaultFolder={folderObj?.id ?? ''}

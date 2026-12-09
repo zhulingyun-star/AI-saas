@@ -94,8 +94,45 @@ public class TeamService {
         out.put("members",rows);
         out.put("clients",clients.stream().map(c->Map.of("id",c.id(),"name",c.name(),"category",c.category())).toList());
         out.put("canManage",me.admin());out.put("you",me.username());
+        out.put("output",output(clients,names,rows));
         return out;
     }
+    /**
+     * 成片产出（设计稿团队页的统计）：按出片的人数 jobs 里真正出了片的版本（有成片文件）。
+     * 本周 = 最近 7 天。没有积分体系，这里只数成片，不折算任何费用。
+     */
+    private Map<String,Object> output(List<Client> clients,Map<String,String> clientNames,List<Map<String,Object>> rows){
+        Map<String,Object> out=new LinkedHashMap<>();
+        if(clients.isEmpty()){out.put("week",0);out.put("total",0);out.put("top",List.of());out.put("recent",List.of());return out;}
+        String in=String.join(",",Collections.nCopies(clients.size(),"?"));
+        List<Object> ids=new ArrayList<>(clients.stream().map(Client::id).toList());
+        java.time.LocalDateTime since=java.time.LocalDateTime.now().minusDays(7);
+        Map<String,long[]> per=new HashMap<>();
+        s.db.query("SELECT created_by,COUNT(*),SUM(CASE WHEN created_at>=? THEN 1 ELSE 0 END) FROM jobs WHERE output_name IS NOT NULL AND created_by IS NOT NULL AND client_id IN ("+in+") GROUP BY created_by",rs->{
+            per.put(rs.getString(1),new long[]{rs.getLong(2),rs.getLong(3)});
+        },concat(since,ids));
+        long week=0,total=0;
+        for(long[] v:per.values()){total+=v[0];week+=v[1];}
+        Map<String,String> display=new HashMap<>();
+        for(Map<String,Object> r:rows){
+            display.put(r.get("username").toString(),Objects.toString(r.get("displayName"),"").isBlank()?r.get("username").toString():r.get("displayName").toString());
+            long[] v=per.getOrDefault(r.get("username").toString(),new long[2]);
+            r.put("outputTotal",v[0]);r.put("outputWeek",v[1]);
+        }
+        List<Map<String,Object>> top=per.entrySet().stream().filter(e->e.getValue()[1]>0)
+            .sorted((x,y)->Long.compare(y.getValue()[1],x.getValue()[1])).limit(5)
+            .map(e->Map.<String,Object>of("username",e.getKey(),"name",display.getOrDefault(e.getKey(),e.getKey()),"count",e.getValue()[1])).toList();
+        List<Map<String,Object>> recent=s.db.query("SELECT j.id,j.created_at,j.created_by,j.client_id,p.name,j.revision FROM jobs j JOIN projects p ON p.id=j.project_id WHERE j.output_name IS NOT NULL AND j.client_id IN ("+in+") ORDER BY j.created_at DESC LIMIT 8",(r,k)->{
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("jobId",r.getString(1));m.put("at",r.getTimestamp(2).toLocalDateTime().toString());
+            String by=r.getString(3);m.put("by",by==null?null:display.getOrDefault(by,by));
+            m.put("client",clientNames.get(r.getString(4)));m.put("project",r.getString(5));m.put("no",r.getInt(6));
+            return m;
+        },ids.toArray());
+        out.put("week",week);out.put("total",total);out.put("top",top);out.put("recent",recent);
+        return out;
+    }
+    private static Object[] concat(Object first,List<Object> rest){List<Object> a=new ArrayList<>();a.add(first);a.addAll(rest);return a.toArray();}
     private Map<String,Object> row(Account a,Account me,List<String> clientIds,Map<String,String> names){
         Map<String,Object> m=new LinkedHashMap<>();
         m.put("username",a.username());m.put("displayName",a.name());m.put("role",a.role());m.put("status",a.status());

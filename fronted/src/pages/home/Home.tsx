@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Clapperboard, Film, MessagesSquare, Sparkles } from 'lucide-react';
 import './home.css';
+import Assistant from './Assistant';
 
 /** 四种创作方式：对应新建项目里的 mode 参数。专业先进「对话 + 确认」的界面预览。 */
 const MODES = [
@@ -39,7 +40,8 @@ const MODES = [
 export default function Home() {
   return (
     <div className="gy-home gy-new">
-      <h1 className="gy-home-title">选择创作方式</h1>
+      <Assistant />
+      <h2 className="hm-modes-t">选择创作方式</h2>
       <p className="hm-sub">从商品到成片，四种方式覆盖不同的创作场景</p>
       <nav className="hm-modes" aria-label="创作方式">
         {MODES.map((m) => {

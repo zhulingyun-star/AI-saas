@@ -134,6 +134,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   const ctx: AdContext = lane.ad ?? {
     hasPrice: flow.product.analysis.hasPrice,
     risks: flow.product.analysis.risks,
+    guard: flow.product.analysis.guard,
   };
   const nextNo = (versions[0]?.no ?? 0) + 1;
   const rr = formatRR(flow.settings);

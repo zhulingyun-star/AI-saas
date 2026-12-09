@@ -18,6 +18,7 @@ import { Empty, Select } from '../assetlib/parts';
 import '../assetlib/assetlib.css';
 import '../shared/panels.css';
 import './knowledge.css';
+import GuardWords from './GuardWords';
 
 type View = 'wiki' | 'documents' | 'graph' | 'api' | 'logs';
 const SERVICES: [View, string, typeof FileText][] = [
@@ -236,6 +237,7 @@ function WikiView({ cat, onAsk }: { cat: string; onAsk: () => void }) {
           AI 知识问答
         </button>
       </form>
+      {cat === 'all' && <GuardWords />}
       <div className="kb-title-row">
         <h3>{catName?.name ?? (cat === 'all' ? '全部知识' : cat)}</h3>
         <AddDoc />

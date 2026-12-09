@@ -60,8 +60,26 @@ export interface Option {
   id: string;
   name: string;
 }
+export interface TrendPoint {
+  date: string;
+  netRoi: number | null;
+  cost: number | null;
+  netGmv: number | null;
+}
+export interface SkuRow {
+  productId?: string | null;
+  productName: string;
+  coverId?: string | null;
+  materialCount: number;
+  totalCost?: number | null;
+  netGmv?: number | null;
+  netRoi?: number | null;
+}
 export interface MaterialBoard {
   summary: Summary;
+  /** 最近 7 天按天的净成交 ROI（老后端没有这项） */
+  trend?: TrendPoint[];
+  skus?: SkuRow[];
   items: MaterialRow[];
   total: number;
   page: number;

@@ -22,6 +22,7 @@ import {
 } from './campaign';
 import { WinView } from './Insights';
 import AccountsTab from './Accounts';
+import { RoiTrend, SkuOverview } from './BoardCharts';
 
 const TABS = ['素材维度', '商品维度', '账户维度', '效果对比'] as const;
 type Tab = (typeof TABS)[number];
@@ -368,6 +369,8 @@ function Materials() {
               </div>
             ))}
           </div>
+          {!onlyJob && d.trend && d.trend.some((t) => t.netRoi != null) && <RoiTrend points={d.trend} />}
+          {!onlyJob && d.skus && <SkuOverview items={d.skus} />}
           <Card className="gy-pjs">
             <div className="gy-cptbl-wrap">
               <table className="gy-cptbl" aria-label="素材明细">

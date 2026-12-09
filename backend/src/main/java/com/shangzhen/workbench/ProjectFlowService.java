@@ -143,6 +143,29 @@ public class ProjectFlowService {
         m.put("updatedAt",updated);m.put("createdAt",p.createdAt().toString());
         return m;
     }
+    /** 谁建的项目：新项目建时写在 config.createdBy；老项目按「新建项目」操作记录（按原名对上），再不行按第一版出片的人 */
+    private Map<String,String> creators(String client,List<Project> list){
+        Map<String,String> out=new HashMap<>();
+        Map<String,String> byLog=new HashMap<>();
+        s.db.query("SELECT detail,actor FROM audit_events WHERE client_id=? AND action='新建项目' ORDER BY created_at",rs->{
+            String d=rs.getString(1);int cut=d.lastIndexOf(" / ");byLog.putIfAbsent(cut<0?d:d.substring(0,cut),rs.getString(2));
+        },client);
+        Map<String,String> byJob=new HashMap<>();
+        s.db.query("SELECT project_id,created_by FROM jobs WHERE client_id=? AND created_by IS NOT NULL ORDER BY created_at",rs->{byJob.putIfAbsent(rs.getString(1),rs.getString(2));},client);
+        for(Project p:list){
+            Object c=p.config()==null?null:p.config().get("createdBy");
+            String who=c==null?null:c.toString();
+            if(who==null||who.isBlank()) who=byLog.get(p.name());
+            if(who==null) who=byJob.get(p.id());
+            if(who!=null) out.put(p.id(),who);
+        }
+        return out;
+    }
+    private Map<String,String> displayNames(){
+        Map<String,String> out=new HashMap<>();
+        s.db.query("SELECT username,display_name FROM app_users",rs->{String d=rs.getString(2);out.put(rs.getString(1),d==null||d.isBlank()?rs.getString(1):d);});
+        return out;
+    }
     private Map<String,String> folderOf(String client){
         Map<String,String> out=new HashMap<>();
         s.db.query("SELECT project_id,folder_id FROM project_profiles WHERE client_id=?",rs->{if(rs.getString(2)!=null) out.put(rs.getString(1),rs.getString(2));},client);
@@ -175,7 +198,13 @@ public class ProjectFlowService {
         Map<String,Asset> assets=assets(client);Map<String,String> folders=folderOf(client);List<JobRow> jobs=jobRows(client,null);
         Map<String,Map<String,Object>> verdicts=verdicts(client);Map<String,Boolean> boards=boards(client);Map<String,int[]> plans=plans(client);Map<String,boolean[]> stories=stories(client);
         List<Map<String,Object>> out=new ArrayList<>();
-        for(Project p:list) out.add(item(client,p,assets,folders,jobs,verdicts,boards,plans,stories));
+        Map<String,String> creators=creators(client,list),names=displayNames();
+        for(Project p:list){
+            Map<String,Object> m=item(client,p,assets,folders,jobs,verdicts,boards,plans,stories);
+            String who=creators.get(p.id());
+            m.put("creator",who);m.put("creatorName",who==null?null:names.getOrDefault(who,who));
+            out.add(m);
+        }
         out.sort(Comparator.comparing((Map<String,Object> m)->m.get("updatedAt").toString()).reversed());
         return out;
     }
@@ -226,7 +255,7 @@ public class ProjectFlowService {
         String name=str(in.name()).trim();if(name.isEmpty()) name=productName+" · "+MODES.get(mode);
         if(name.length()>150) throw Store.bad("项目名称最多 150 个字");
         Map<String,Object> config=new LinkedHashMap<>();
-        config.put("flowVersion",2);config.put("productAnchorId",members.get(0).id());config.put("productName",productName);
+        config.put("flowVersion",2);config.put("createdBy",user);config.put("productAnchorId",members.get(0).id());config.put("productName",productName);
         config.put("productAssetIds",images.stream().map(Asset::id).toList());config.put("productCoverId",card.get("coverId"));
         Map<String,Object> a=analysis.get(client,members.get(0).id());
         config.put("productAnalysisRevision",a.getOrDefault("revision",0));
@@ -411,6 +440,8 @@ public class ProjectFlowService {
             pa.put("risks",r.get("exaggeration_risks") instanceof List<?> l?l:List.of());
             pa.put("hasPrice",hasPrice(s.write(r)));
         } else {pa.put("hasReport",false);pa.put("risks",List.of());pa.put("hasPrice",false);}
+        // 知识库里的防串牌黑名单，广告用语检查一起标出来
+        pa.put("guard",s.db.query("SELECT word,kind,note FROM client_guard_words WHERE client_id=? ORDER BY LENGTH(word) DESC",(r,k)->Map.of("word",r.getString(1),"kind",r.getString(2),"note",r.getString(3)),client));
         product.put("analysis",pa);
         product.put("personas",products.understanding(client,anchor).get("personas"));
         return product;

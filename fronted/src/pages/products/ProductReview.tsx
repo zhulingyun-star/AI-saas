@@ -13,6 +13,7 @@ import {
   type Report,
 } from './data';
 import { useProduct } from './useProduct';
+import NewSteps from './NewSteps';
 
 const DONE = '（已补充）';
 
@@ -23,7 +24,10 @@ export default function ProductReview() {
   const navigate = useNavigate();
   const refresh = useRefreshLibrary();
   const { product, analysis, setAnalysis, endpoint, anchor, isPending } = useProduct(id);
-  const fromProjectDraft = useLocation().state?.fromProjectDraft === true;
+  const location = useLocation();
+  const fromProjectDraft = location.state?.fromProjectDraft === true;
+  // 从「新建商品」一路过来：顶上接着显示四步进度
+  const fromNew = location.state?.fromNew === true;
   const returnToProduct = () => (fromProjectDraft ? navigate(-1) : navigate(`/products/${anchor}`));
   const [report, setReport] = useState<Report | null>(null);
   const [brief, setBrief] = useState('');
@@ -194,6 +198,7 @@ export default function ProductReview() {
   return (
     <div className="gy-page gy-new">
       {back}
+      {fromNew && <NewSteps at={2} />}
       <Card className="gy-rvbar">
         <div className="gy-strip" aria-label={`已上传 ${images.length} 张图`}>
           {images.slice(0, 6).map((x) => (

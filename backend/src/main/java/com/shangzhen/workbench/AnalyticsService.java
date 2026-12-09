@@ -113,6 +113,47 @@ public class AnalyticsService {
         out.put("summary",summary(client,f));out.put("items",items);out.put("total",total==null?0:total);out.put("page",p);out.put("pageSize",pageSize);
         out.put("sort",SORTS.entrySet().stream().filter(e->e.getValue().equals(col)).map(Map.Entry::getKey).findFirst().orElse("netGmv"));out.put("order",dir.toLowerCase(Locale.ROOT));
         out.put("filter",f.view());out.put("options",options(client,meta));
+        out.put("trend",trend(client,f));out.put("skus",skus(client,f,meta));
+        return out;
+    }
+    /**
+     * 看板的净成交 ROI 趋势：截至筛选范围内最后一天有数据的日期，往前 7 天，每天一个点。
+     * 只用按天的记录（date_from = date_to）；手填的一段日期不拆，不进趋势。没数据的天是 null，不补、不估。
+     */
+    public List<Map<String,Object>> trend(String client,Filter f){
+        Where w=where(client,f);
+        Object lastRaw=s.db.queryForObject("SELECT MAX(p.date_from)"+FROM+w.sql()+" AND p.date_from=p.date_to",Object.class,w.args().toArray());
+        if(lastRaw==null) return List.of();
+        LocalDate last=LocalDate.parse(day(lastRaw));
+        Map<String,Map<String,Object>> days=new HashMap<>();
+        List<Object> args=new ArrayList<>(w.args());args.add(last.minusDays(6));args.add(last);
+        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.date_from d,"+MEASURES+FROM+w.sql()+" AND p.date_from=p.date_to AND p.date_from BETWEEN ? AND ? GROUP BY p.date_from) a",args.toArray())){
+            Map<String,Object> y=lower(r);days.put(day(y.get("d")),y);
+        }
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(int i=6;i>=0;i--){
+            String dd=last.minusDays(i).toString();Map<String,Object> y=days.get(dd);
+            Map<String,Object> m=new LinkedHashMap<>();m.put("date",dd);
+            m.put("netRoi",y==null?null:r(y.get("net_roi"),2));m.put("cost",y==null?null:r(y.get("cost"),2));m.put("netGmv",y==null?null:r(y.get("net_gmv"),2));
+            out.add(m);
+        }
+        return out;
+    }
+    /** SKU 投流概览：按商品合计本系统成片的消耗、净成交金额、净成交 ROI（只算本系统做的素材），按净成交金额取前 4 个 */
+    private List<Map<String,Object>> skus(String client,Filter f,Map<String,Map<String,Object>> meta){
+        Where w=where(client,new Filter(f.start(),f.end(),f.accountId(),null,f.creator(),null));
+        List<Map<String,Object>> rows=s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,MAX(p.job_id) sample,"+MEASURES+FROM+w.sql()
+            +" AND n.product_anchor IS NOT NULL GROUP BY n.product_anchor) a ORDER BY net_gmv DESC NULLS LAST LIMIT 4",w.args().toArray());
+        List<Map<String,Object>> out=new ArrayList<>();
+        for(Map<String,Object> raw:rows){
+            Map<String,Object> x=lower(raw);Map<String,Object> v=meta.get(str(x.get("sample")));
+            Map<?,?> product=v==null?null:(Map<?,?>)v.get("product");
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("productId",x.get("product_anchor"));m.put("productName",product==null?"商品不在了":product.get("name"));
+            m.put("coverId",product==null?null:product.get("coverId"));m.put("materialCount",l(x.get("materials")));
+            m.put("totalCost",r(x.get("cost"),2));m.put("netGmv",r(x.get("net_gmv"),2));m.put("netRoi",r(x.get("net_roi"),2));
+            out.add(m);
+        }
         return out;
     }
     /** 汇总卡：总消耗、净成交金额、净成交订单、平均净 ROI（= Σ净成交 ÷ Σ消耗）、平均 1 小时退款率、素材数 */

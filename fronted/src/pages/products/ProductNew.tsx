@@ -1,12 +1,13 @@
 import GySelect from '../../gy/Select';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, Plus, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, PenLine, Plus, Sparkles, X } from 'lucide-react';
 import { post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import type { Asset } from '../../types';
 import { Btn, Card, Field, Notice, PageHead } from '../../gy/ui';
 import { folderPath, useLibrary, useRefreshLibrary, type Analysis } from './data';
+import NewSteps from './NewSteps';
 
 const ACCEPT = ['image/jpeg', 'image/png', 'image/webp'];
 type Stage = 'fill' | 'run';
@@ -32,6 +33,9 @@ export default function ProductNew() {
   const [error, setError] = useState('');
   const [anchor, setAnchor] = useState('');
   const [rejected, setRejected] = useState('');
+  // AI 识别建档（上传后自动分析，再确认快照）或人工填写建档（只保存，分析以后在商品详情里再做）
+  const [how, setHow] = useState<'ai' | 'manual'>('ai');
+  const manual = how === 'manual';
   const input = useRef<HTMLInputElement>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -90,6 +94,10 @@ export default function ProductNew() {
       if (folderId) await put(`/clients/${client.id}/product-groups/${first}/folder`, { folderId });
       await refresh();
       step(1, 'done');
+      if (manual) {
+        if (alive.current) navigate(`/products/${first}`);
+        return;
+      }
       step(2, 'now');
       await post<Analysis>(`/clients/${client.id}/product-groups/${first}/analysis`, { brief: '' });
       await poll(first);
@@ -112,7 +120,7 @@ export default function ProductNew() {
       if (a.status === 'COMPLETED') {
         setSteps(['done', 'done', 'done', 'done']);
         await refresh();
-        if (alive.current) navigate(`/products/${first}/review`);
+        if (alive.current) navigate(`/products/${first}/review`, { state: { fromNew: true } });
         return;
       }
       if (a.status === 'FAILED')
@@ -121,12 +129,14 @@ export default function ProductNew() {
     }
   };
 
-  const labels = [
-    '上传商品图',
-    '保存商品信息',
-    '排队等待分析',
-    '读取图片，整理外观、材质、卖点和要确认的信息',
-  ];
+  const labels = manual
+    ? ['上传商品图', '保存商品信息']
+    : [
+        '上传商品图',
+        '保存商品信息',
+        '排队等待分析',
+        '读取图片，整理外观、材质、卖点和要确认的信息',
+      ];
   const small = [`${uploaded} / ${files.length}`, '', '', ''];
   return (
     <div className="gy-page gy-new">
@@ -135,6 +145,33 @@ export default function ProductNew() {
         返回商品列表
       </button>
       <PageHead title="新增商品" />
+      <NewSteps at={stage === 'run' || files.length ? 1 : 0} manual={manual} />
+      <div className="gy-np-how" role="radiogroup" aria-label="建档方式">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!manual}
+          disabled={stage === 'run'}
+          onClick={() => setHow('ai')}
+        >
+          <Sparkles size={18} aria-hidden="true" />
+          <b>
+            AI 识别建档<small>推荐</small>
+          </b>
+          <span>上传商品图，自动整理品类、外观、材质、卖点和不能夸大的说法，再逐条确认</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={manual}
+          disabled={stage === 'run'}
+          onClick={() => setHow('manual')}
+        >
+          <PenLine size={18} aria-hidden="true" />
+          <b>人工填写建档</b>
+          <span>只上传图片、填名称和 SKU，先存进商品库；需要分析时再去商品详情里点</span>
+        </button>
+      </div>
       <input
         ref={input}
         type="file"
@@ -286,8 +323,14 @@ export default function ProductNew() {
             disabled={!filled || stage === 'run'}
             onClick={() => void start()}
           >
-            <Sparkles size={14} aria-hidden="true" />
-            分析商品信息
+            {manual ? (
+              '保存商品'
+            ) : (
+              <>
+                <Sparkles size={14} aria-hidden="true" />
+                分析商品信息
+              </>
+            )}
           </Btn>
         </Card>
       </div>

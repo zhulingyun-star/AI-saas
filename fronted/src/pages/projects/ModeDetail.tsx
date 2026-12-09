@@ -102,7 +102,11 @@ export default function ModeDetail({
   const ocDirty = JSON.stringify(oc) !== savedOcKey;
   const [ocEdit, setOcEdit] = useState<{ id: string; data: DirectionData } | null>(null);
   const ctx: AdContext = useMemo(
-    () => ({ hasPrice: f.product.analysis.hasPrice, risks: f.product.analysis.risks }),
+    () => ({
+      hasPrice: f.product.analysis.hasPrice,
+      risks: f.product.analysis.risks,
+      guard: f.product.analysis.guard,
+    }),
     [f.product.analysis],
   );
 

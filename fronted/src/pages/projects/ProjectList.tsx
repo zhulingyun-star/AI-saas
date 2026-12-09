@@ -16,6 +16,9 @@ import {
   shortTime,
   useProjectLibrary,
   useRefreshProjects,
+  deliveredThisWeek,
+  projectStage,
+  STAGE_LABEL,
   type Mode,
   type ProjectItem,
 } from './data';
@@ -49,27 +52,47 @@ export default function ProjectList() {
   const folderObj = folders.find((f) => f.id === folder);
   const inView = inFolder(projects, folders, folderObj ? folderObj.id : folder);
   const q = query.trim().toLowerCase();
-  const modes = (Object.keys(MODE_LABEL) as Mode[]).filter((m) => inView.some((p) => p.mode === m));
-  const modeParam = params.get('mode') as Mode | null;
-  const mode = modeParam && modes.includes(modeParam) ? modeParam : null;
-  const setMode = (m: Mode | null) =>
+  const setParam = (key: string, value: string | null) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (m) next.set('mode', m);
-        else next.delete('mode');
+        if (value) next.set(key, value);
+        else next.delete(key);
         return next;
       },
       { replace: true },
     );
-  const rows = inView.filter(
+  const modes = (Object.keys(MODE_LABEL) as Mode[]).filter((m) => inView.some((p) => p.mode === m));
+  const modeParam = params.get('mode') as Mode | null;
+  const mode = modeParam && modes.includes(modeParam) ? modeParam : null;
+  // 创作者：按建项目的人分；查不到的老项目不进任何一个人的筛选
+  const creators = [
+    ...new Map(
+      inView.filter((p) => p.creator).map((p) => [p.creator!, p.creatorName || p.creator!]),
+    ).entries(),
+  ];
+  const whoParam = params.get('who');
+  const who = whoParam && creators.some(([u]) => u === whoParam) ? whoParam : null;
+  const stageParam = params.get('stage');
+  const stage = stageParam === 'week' || (stageParam && stageParam in STAGE_LABEL) ? stageParam : null;
+  const matchStage = (p: ProjectItem, st: string | null) =>
+    !st || (st === 'week' ? deliveredThisWeek(p) : projectStage(p) === st);
+  const base = inView.filter(
     (p) =>
       (!mode || p.mode === mode) &&
+      (!who || p.creator === who) &&
       (!q ||
-      `${p.name} ${p.product?.name ?? ''} ${p.reference?.name ?? ''} ${MODE_LABEL[p.mode]}`
-        .toLowerCase()
-        .includes(q)),
+        `${p.name} ${p.product?.name ?? ''} ${p.reference?.name ?? ''} ${MODE_LABEL[p.mode]}`
+          .toLowerCase()
+          .includes(q)),
   );
+  const rows = base.filter((p) => matchStage(p, stage));
+  const stageChips: [string, string, string][] = [
+    ['doing', STAGE_LABEL.doing, 'doing'],
+    ['review', STAGE_LABEL.review, 'review'],
+    ['done', STAGE_LABEL.done, 'done'],
+    ['week', '本周新交付', 'week'],
+  ];
   const title = folderObj
     ? folderPath(folders, folderObj.id)
     : folder === 'unfiled'
@@ -127,28 +150,48 @@ export default function ProjectList() {
           新建项目
         </Btn>
       </PageHead>
-      <div className="gy-toolbar">
-        {modes.length > 1 ? (
-          <div className="gy-chips gy-pj-modes" role="group" aria-label="按创作方式筛选">
-            <span className="gy-chips-k">方式</span>
-            <Chip pressed={!mode} count={inView.length} onClick={() => setMode(null)}>
-              全部
-            </Chip>
-            {modes.map((m) => (
-              <Chip
-                key={m}
-                pressed={mode === m}
-                count={inView.filter((p) => p.mode === m).length}
-                onClick={() => setMode(m)}
-              >
-                {MODE_LABEL[m]}
+      <div className="gy-toolbar gy-pj-filters">
+        <div className="gy-pj-frows">
+          {creators.length > 1 && (
+            <div className="gy-chips" role="group" aria-label="按创作者筛选">
+              <span className="gy-chips-k">创作者</span>
+              <Chip pressed={!who} count={inView.length} onClick={() => setParam('who', null)}>
+                全部
               </Chip>
-            ))}
-          </div>
-        ) : (
-          <span className="gy-muted">{`${inView.length} 个项目`}</span>
-        )}
-        {(q || mode) && <span className="gy-muted">找到 {rows.length} 个</span>}
+              {creators.map(([u, label]) => (
+                <Chip
+                  key={u}
+                  pressed={who === u}
+                  count={inView.filter((p) => p.creator === u).length}
+                  onClick={() => setParam('who', u)}
+                >
+                  {label}
+                </Chip>
+              ))}
+            </div>
+          )}
+          {modes.length > 1 && (
+            <div className="gy-chips gy-pj-modes" role="group" aria-label="按创作方式筛选">
+              <span className="gy-chips-k">方式</span>
+              <Chip pressed={!mode} count={inView.length} onClick={() => setParam('mode', null)}>
+                全部
+              </Chip>
+              {modes.map((m) => (
+                <Chip
+                  key={m}
+                  pressed={mode === m}
+                  count={inView.filter((p) => p.mode === m).length}
+                  onClick={() => setParam('mode', m)}
+                >
+                  {MODE_LABEL[m]}
+                </Chip>
+              ))}
+            </div>
+          )}
+          {creators.length <= 1 && modes.length <= 1 && (
+            <span className="gy-muted">{`${inView.length} 个项目`}</span>
+          )}
+        </div>
         <SearchBox
           label="搜索项目"
           placeholder="搜索项目名、商品或参考视频"
@@ -156,6 +199,24 @@ export default function ProjectList() {
           onChange={setQuery}
         />
       </div>
+      {inView.length > 0 && (
+        <div className="gy-pj-stages" role="group" aria-label="按进度筛选">
+          {stageChips.map(([key, label, tone]) => (
+            <button
+              key={key}
+              type="button"
+              className={`gy-pj-stage is-${tone}`}
+              aria-pressed={stage === key}
+              onClick={() => setParam('stage', stage === key ? null : key)}
+            >
+              <i aria-hidden="true" />
+              {label}
+              <b>{base.filter((p) => matchStage(p, key)).length}</b>
+            </button>
+          ))}
+          {(q || mode || who || stage) && <span className="gy-muted">找到 {rows.length} 个</span>}
+        </div>
+      )}
       {error ? (
         <Notice tone="error" title="项目加载失败">
           {(error as Error).message}
@@ -180,6 +241,7 @@ export default function ProjectList() {
               <tr>
                 <th>项目</th>
                 <th>文件夹</th>
+                <th>创作者</th>
                 <th>商品</th>
                 <th>创作方式</th>
                 <th>画面</th>
@@ -227,6 +289,7 @@ export default function ProjectList() {
                     <td className="gy-muted" data-label="文件夹">
                       {folderPath(folders, p.folderId)}
                     </td>
+                    <td data-label="创作者">{p.creatorName ?? <span className="gy-muted">—</span>}</td>
                     <td data-label="商品">
                       {p.product ? (
                         <span className="gy-person">

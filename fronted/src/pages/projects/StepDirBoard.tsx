@@ -99,7 +99,11 @@ export default function StepDirBoard({
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set(flow.ignores));
   const [rewrite, setRewrite] = useState(false);
   const ctx: AdContext = useMemo(
-    () => ({ hasPrice: flow.product.analysis.hasPrice, risks: flow.product.analysis.risks }),
+    () => ({
+      hasPrice: flow.product.analysis.hasPrice,
+      risks: flow.product.analysis.risks,
+      guard: flow.product.analysis.guard,
+    }),
     [flow.product.analysis],
   );
   const hitsOf = (x: DirectionRow) =>
