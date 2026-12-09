@@ -2080,3 +2080,59 @@
     border-right: 0;
   }
 }
+
+/* ===== 设计稿 gy-assets：视图切换是分段胶囊；素材卡片五列、横向矮封面 ===== */
+.gy-new .al-views {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(15, 15, 36, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(15, 15, 36, 0.06);
+  width: max-content;
+}
+.gy-new .al-views button {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+.gy-new .al-views button.on {
+  background: #fff;
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(15, 15, 36, 0.1);
+}
+.gy-new .al-views button.on::after {
+  display: none;
+}
+.al-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+}
+.al-card {
+  border-radius: 10px;
+  background: #fff;
+  border-color: rgba(15, 15, 36, 0.1);
+}
+.al-card:hover {
+  box-shadow: 0 8px 24px rgba(15, 15, 36, 0.06);
+}
+.al-cover,
+.al-cover.tall {
+  aspect-ratio: 2 / 1;
+}
+.al-dur {
+  background: rgba(15, 15, 36, 0.78);
+  font-size: 11px;
+  font-weight: 500;
+}
+.al-card-b {
+  padding: 10px 10px 11px;
+  gap: 2px;
+}
+.al-card-name {
+  font-size: 13px;
+}
+.al-card-b small {
+  font-size: 11.5px;
+}

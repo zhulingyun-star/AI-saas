@@ -32,7 +32,7 @@ export default function MaterialView({ mode }: { mode: Mode }) {
   const [cat, setCat] = useState('all');
   const [open, setOpen] = useState<string[]>([CATEGORY_TREE[0].series]);
   const [q, setQ] = useState('');
-  const [showFilters, setShowFilters] = useState(true);
+  const [showFilters, setShowFilters] = useState(false);
   const [entry, setEntry] = useState('全部');
   const [status, setStatus] = useState('全部');
   /** 这一页里刚导出的：素材 id → 导出时间 */

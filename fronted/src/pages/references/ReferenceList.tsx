@@ -75,7 +75,16 @@ export default function ReferenceList() {
 
   return (
     <div className="gy-page gy-new gy-reference-list">
-      <PageHead title={title}>
+      <PageHead
+        title={
+          <>
+            {title}
+            <span className="gy-ph-count" aria-hidden="true">
+              {inView.length}
+            </span>
+          </>
+        }
+      >
         <Btn variant="primary" onClick={openUpload}>
           <Plus size={14} aria-hidden="true" />
           上传参考视频

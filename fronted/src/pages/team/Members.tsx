@@ -73,7 +73,16 @@ export default function Members() {
   return (
     <div className="gy-page gy-new">
       <PageHead
-        title="成员与权限"
+        title={
+          <>
+            成员与权限
+            {data && (
+              <span className="gy-ph-count" aria-hidden="true">
+                {members.length}
+              </span>
+            )}
+          </>
+        }
         description="账号由管理员开通。管理员可访问全部客户，其他成员仅可访问已分配的客户；角色决定其在客户内的操作权限。"
       >
         {me.data?.status && (

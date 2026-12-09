@@ -2,7 +2,7 @@ import GySelect from '../../gy/Select';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChartNoAxesCombined, Download, Upload } from 'lucide-react';
+import { ChartNoAxesCombined, Download } from 'lucide-react';
 import { fileUrl, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, EmptyState, Notice, PageHead, Tabs } from '../../gy/ui';
@@ -52,12 +52,8 @@ export default function DataBoard({ tab }: { tab: BoardKey }) {
   return (
     <div className="gy-page gy-new">
       <PageHead title="投流看板" description="千川素材的真实投放数据，支持净成交与整体成交对照。">
-        <Btn onClick={() => navigate('/library/data/import')}>
-          <Upload size={14} aria-hidden="true" />
-          导入数据
-        </Btn>
+        <Tabs tabs={TABS} value={TAB_OF[tab]} label="看板维度" onChange={(t) => navigate(keep(t))} />
       </PageHead>
-      <Tabs tabs={TABS} value={TAB_OF[tab]} label="看板维度" onChange={(t) => navigate(keep(t))} />
       {tab === 'materials' && <Materials />}
       {tab === 'products' && <Products />}
       {tab === 'accounts' && <AccountsTab />}

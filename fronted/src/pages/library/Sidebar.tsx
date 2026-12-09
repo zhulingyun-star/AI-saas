@@ -113,9 +113,9 @@ export function LaunchSidebar() {
   ];
   return (
     <>
-      <Link className="gy-side-new" to="/library/data/import" title="导入数据">
+      <Link className="gy-side-new" to="/library/data/import" title="导入千川数据">
         <Upload size={16} aria-hidden="true" />
-        <span className="lbl">导入数据</span>
+        <span className="lbl">导入千川数据</span>
       </Link>
       <nav className="gy-snav" aria-label="投放台">
         <div className="g">数据</div>

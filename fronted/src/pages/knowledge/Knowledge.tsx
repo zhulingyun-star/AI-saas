@@ -192,6 +192,12 @@ function CardListSwitch({ list, onChange }: { list: boolean; onChange: (v: boole
   );
 }
 
+/** 卡片底色跟着大类走：平台规则淡紫、品牌和商品淡桃、热点淡薄荷（设计稿 gy-knowledge） */
+function toneOf(cat: string) {
+  const top = CATEGORIES.find((c) => c.id === cat || c.children.includes(cat))?.id;
+  return top === 'platform' ? 'lilac' : top === 'hot' ? 'mint' : 'peach';
+}
+
 function WikiView({ cat, onAsk }: { cat: string; onAsk: () => void }) {
   const [q, setQ] = useState('');
   const [list, setList] = useState(false);
@@ -245,7 +251,7 @@ function WikiView({ cat, onAsk }: { cat: string; onAsk: () => void }) {
       ) : (
         <div className={list ? 'kb-list' : 'kb-cards'}>
           {items.map((w) => (
-            <article key={w.id} className="kb-card">
+            <article key={w.id} className="kb-card" data-tone={toneOf(w.cat)}>
               <div className="kb-card-top">
                 <span className="al-tag">{w.cat}</span>
                 <small>{w.updated}</small>

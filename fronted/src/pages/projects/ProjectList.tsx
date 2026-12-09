@@ -28,12 +28,17 @@ export default function ProjectList() {
   const { folders, projects, isPending, error } = useProjectLibrary();
   const refresh = useRefreshProjects();
   const query = params.get('q') ?? '';
-  const setQuery = (value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set('q', value);
-    else next.delete('q');
-    setParams(next, { replace: true });
-  };
+  // 用最新的地址参数改：刚点完左栏文件夹就打字时，不会把旧文件夹写回去
+  const setQuery = (value: string) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set('q', value);
+        else next.delete('q');
+        return next;
+      },
+      { replace: true },
+    );
   const list = useListNavigation(!isPending);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [moving, setMoving] = useState<ProjectItem | null>(null);
@@ -47,12 +52,16 @@ export default function ProjectList() {
   const modes = (Object.keys(MODE_LABEL) as Mode[]).filter((m) => inView.some((p) => p.mode === m));
   const modeParam = params.get('mode') as Mode | null;
   const mode = modeParam && modes.includes(modeParam) ? modeParam : null;
-  const setMode = (m: Mode | null) => {
-    const next = new URLSearchParams(params);
-    if (m) next.set('mode', m);
-    else next.delete('mode');
-    setParams(next, { replace: true });
-  };
+  const setMode = (m: Mode | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (m) next.set('mode', m);
+        else next.delete('mode');
+        return next;
+      },
+      { replace: true },
+    );
   const rows = inView.filter(
     (p) =>
       (!mode || p.mode === mode) &&

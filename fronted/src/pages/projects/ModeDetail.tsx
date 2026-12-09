@@ -623,7 +623,6 @@ export default function ModeDetail({
               folderPath(folders, p.folderId),
             ].join(' · ')}
           </p>
-          <p className="gy-fine">商品 → 方向 → 分镜 → 出片</p>
         </div>
       </div>
       <nav className="gy-uni" aria-label="制作步骤">
