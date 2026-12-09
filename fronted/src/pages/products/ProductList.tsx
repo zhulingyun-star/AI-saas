@@ -1,18 +1,11 @@
-import { Fragment, useState, type MouseEvent } from 'react';
+import { Fragment, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  RotateCw,
-  Search,
-  Upload,
-} from 'lucide-react';
 import { fileUrl } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { useListNavigation, useListPage } from '../../gy/listNavigation';
-import ProductSidebar from './Sidebar';
+import ProductsNav from './ProductsNav';
+import { I } from '../../dz/Icon';
+import { A, Pager } from '../../dz/Pager';
 import {
   analysisLabel,
   folderPath,
@@ -22,7 +15,6 @@ import {
   useRefreshLibrary,
   type ProductItem,
 } from './data';
-import './list.css';
 
 const SIZES = [10, 20, 50];
 type View = 'all' | 'spu' | 'sku';
@@ -42,6 +34,30 @@ function updatedAt(p: ProductItem) {
     .pop();
 }
 const num = (n: number) => n.toLocaleString('en-US');
+/** 性别：从商品分析的目标人群里读（写了男、女还是都有）；没写就不分 */
+function genderOf(p: ProductItem) {
+  const t = p.info?.analysis?.audience ?? '';
+  const m = /男/.test(t);
+  const f = /女/.test(t);
+  return m && f ? '男女同款' : m ? '男款' : f ? '女款' : '';
+}
+/** 品类：分析写的品类取第一段（「服装-上装/T恤」→「服装」） */
+function categoryOf(p: ProductItem) {
+  const c = p.info?.analysis?.category?.trim() ?? '';
+  return c.split(/[-（(/·]/)[0].trim() || c;
+}
+/** 状态：已核对 / 待核对（有结果没核对、分析中、资料改过）/ 分析失败 / 还没分析 */
+function stateOf(p: ProductItem) {
+  const [, tone] = analysisLabel(p);
+  return tone === 'ok'
+    ? '已核对'
+    : tone === 'none'
+      ? '还没分析'
+      : tone === 'bad'
+        ? '分析失败'
+        : '待核对';
+}
+const STATES = ['已核对', '待核对', '分析失败', '还没分析'];
 
 /**
  * 商品库：上面一排聚合视图页签，左边商品导航（文件夹两层 + 待核对），右边搜索、商品表和翻页。
@@ -61,7 +77,6 @@ export default function ProductList() {
   const size = SIZES.includes(Number(params.get('size'))) ? Number(params.get('size')) : SIZES[0];
   const folder = params.get('folder') ?? 'all';
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [jump, setJump] = useState('');
 
   const setParam = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -85,8 +100,20 @@ export default function ProductList() {
           : !!p.folderId && !!scope?.has(p.folderId),
   );
   const q = query.trim().toLowerCase();
-  const rows = inView.filter(
+  const searched = inView.filter(
     (p) => !q || `${p.group.productName} ${p.group.sku}`.toLowerCase().includes(q),
+  );
+  const genders = ['男款', '女款', '男女同款'].filter((g) =>
+    searched.some((p) => genderOf(p) === g),
+  );
+  const cats = [...new Set(searched.map(categoryOf).filter(Boolean))];
+  const states = STATES.filter((x) => searched.some((p) => stateOf(p) === x));
+  const g = genders.includes(params.get('g') ?? '') ? params.get('g') : null;
+  const cat = cats.includes(params.get('cat') ?? '') ? params.get('cat') : null;
+  const st = states.includes(params.get('st') ?? '') ? params.get('st') : null;
+  const rows = searched.filter(
+    (p) =>
+      (!g || genderOf(p) === g) && (!cat || categoryOf(p) === cat) && (!st || stateOf(p) === st),
   );
   const page = useListPage(rows, size);
   const list = useListNavigation(!isPending);
@@ -104,10 +131,6 @@ export default function ProductList() {
   const openDetail = (p: ProductItem) => {
     list.remember();
     navigate(`/products/${p.anchorId}`, { state: list.state });
-  };
-  const stop = (e: MouseEvent, fn: () => void) => {
-    e.stopPropagation();
-    fn();
   };
   const toggle = (key: string) =>
     setOpen((s) => {
@@ -164,45 +187,33 @@ export default function ProductList() {
   const ops = (p: ProductItem, withEdit: boolean) => {
     const [, tone] = analysisLabel(p);
     const edit = withEdit && (
-      <button type="button" className="pl-op-sub" onClick={(e) => stop(e, () => openDetail(p))}>
+      <A className="op-sub" onClick={() => openDetail(p)}>
         编辑
-      </button>
+      </A>
     );
     if (tone === 'ok')
       return (
         <>
-          <button
-            type="button"
-            className="pl-op-main"
-            onClick={(e) => stop(e, () => navigate(`/p/new?product=${p.anchorId}`))}
-          >
+          <A className="op-main" onClick={() => navigate(`/p/new?product=${p.anchorId}`)}>
             去出片
-          </button>
+          </A>
           {edit}
         </>
       );
     if (tone === 'none')
       return (
         <>
-          <button
-            type="button"
-            className="pl-op-main"
-            onClick={(e) => stop(e, () => openDetail(p))}
-          >
+          <A className="op-main" onClick={() => openDetail(p)}>
             去分析
-          </button>
+          </A>
           {edit}
         </>
       );
     return (
       <>
-        <button
-          type="button"
-          className="pl-op-warn"
-          onClick={(e) => stop(e, () => navigate(`/products/${p.anchorId}/review`))}
-        >
+        <A className="op-warn" onClick={() => navigate(`/products/${p.anchorId}/review`)}>
           去核对
-        </button>
+        </A>
         {edit}
       </>
     );
@@ -211,7 +222,7 @@ export default function ProductList() {
     const [label, tone] = analysisLabel(p);
     const cls = tone === 'ok' ? ' is-ok' : tone === 'none' ? '' : ' is-warn';
     return (
-      <span className={`pl-st${cls}`}>
+      <span className={`st${cls}`}>
         <i />
         {label}
       </span>
@@ -219,63 +230,109 @@ export default function ProductList() {
   };
   const images = (p: ProductItem) =>
     p.images.length ? (
-      <span className="pl-minis">
-        {p.images.slice(0, 3).map((a) => (
-          <img key={a.id} src={fileUrl(client.id, a.id)} alt="" loading="lazy" />
+      <div className="mini-imgs">
+        {p.images.slice(0, 2).map((a) => (
+          <img
+            key={a.id}
+            className="mini-slot"
+            src={fileUrl(client.id, a.id)}
+            alt=""
+            loading="lazy"
+          />
         ))}
-        {p.images.length > 3 && <span className="pl-more">+{p.images.length - 3}</span>}
-      </span>
+        {p.images.length > 2 && <span className="more num">+{p.images.length - 2}</span>}
+      </div>
     ) : (
-      <span className="pl-muted">没有图片</span>
+      <span className="muted">未上传</span>
     );
-
-  const pageNums = [
-    ...new Set([1, 2, 3, 4, 5, page.page - 1, page.page, page.page + 1, page.pages]),
-  ]
-    .filter((n) => n > 0 && n <= page.pages)
-    .sort((a, b) => a - b);
+  const chipRow = (
+    label: string,
+    key: string,
+    on: string | null,
+    items: string[],
+    of: (p: ProductItem) => string,
+  ) => (
+    <div className="chip-row" role="group" aria-label={`按${label}筛选`}>
+      <span className="chip-label">{label}</span>
+      <A
+        className={`chip${!on ? ' is-active' : ''}`}
+        pressed={!on}
+        onClick={() => setParam({ [key]: null })}
+      >
+        全部
+        {key === 'g' && (
+          <>
+            {' '}
+            <em className="num">{searched.length}</em>
+          </>
+        )}
+      </A>
+      {items.map((x) => (
+        <A
+          key={x}
+          className={`chip${on === x ? ' is-active' : ''}`}
+          pressed={on === x}
+          onClick={() => setParam({ [key]: x })}
+        >
+          {x} <em className="num">{searched.filter((p) => of(p) === x).length}</em>
+        </A>
+      ))}
+      {!items.length && <span className="chip-none">商品分析里还没有这项</span>}
+    </div>
+  );
+  const empty = error
+    ? `商品库加载失败：${(error as Error).message}`
+    : isPending
+      ? '正在加载商品…'
+      : !products.length
+        ? '还没有商品，点「新建 SPU」添加'
+        : inView.length
+          ? '没有找到匹配的商品'
+          : folder === 'pending'
+            ? '没有要核对的商品'
+            : '这个文件夹还没有商品';
 
   return (
-    <div className="pl gy-new gy-product-list">
+    <section className="dz-view view-products">
       <h1 className="sr-only">{title}</h1>
-      <div className="pl-tabrow">
-        <nav className="pl-tabs" aria-label="商品聚合视图">
+      <div className="lib-tabs-wrap">
+        <nav className="lib-tabs" aria-label="商品聚合视图">
           {tabs.map((t) => (
-            <button
+            <A
               key={t.key}
-              type="button"
-              className={t.on ? 'on' : ''}
-              aria-pressed={t.on}
+              className={`lib-tab${t.on ? ' is-active' : ''}`}
+              pressed={t.on}
               onClick={t.go}
             >
-              {t.label} <em>{num(t.count)}</em>
-            </button>
+              {t.label} <em className="num">{num(t.count)}</em>
+            </A>
           ))}
         </nav>
-        <button
-          type="button"
-          className="pl-refresh"
-          aria-label="刷新"
-          title="刷新"
-          onClick={() => refresh()}
-        >
-          <RotateCw size={14} aria-hidden="true" />
-        </button>
+        <A className="lib-refresh" label="刷新" onClick={() => void refresh()}>
+          <I n="refresh" size="sm" />
+        </A>
       </div>
-      <div className="pl-body">
-        <aside className="pl-gnav" aria-label="商品导航">
-          <ProductSidebar embedded />
-        </aside>
-        <div className="pl-main">
+      <div className="body-frame">
+        <ProductsNav
+          current={folder}
+          onSelect={(f) =>
+            setParam(
+              f === 'pending'
+                ? { folder: 'pending' }
+                : { folder: f === 'all' ? null : f, view: null },
+            )
+          }
+        />
+        <main className="main">
           <form
-            className="pl-toolbar"
+            className="toolbar"
             role="search"
             onSubmit={(e) => {
               e.preventDefault();
             }}
           >
-            <label className="pl-search">
-              <Search size={14} aria-hidden="true" />
+            <label className="search-box">
+              <I n="search" size="sm" />
               <input
                 type="search"
                 aria-label="搜索商品"
@@ -284,66 +341,54 @@ export default function ProductList() {
                 onChange={(e) => setParam({ q: e.target.value })}
               />
             </label>
-            <button type="submit" className="pl-btn-dark">
+            <button type="submit" className="btn-dark">
               搜索
             </button>
-            <button type="button" className="pl-btn-outline" disabled title="批量导入暂未开放">
-              <Upload size={14} aria-hidden="true" />
+            <button type="button" className="btn-outline" disabled title="批量导入暂未开放">
+              <I n="upload" size="sm" />
               <span>批量导入</span>
             </button>
-            <button type="button" className="pl-btn-dark" onClick={() => navigate(newLink)}>
-              <Plus size={14} aria-hidden="true" />
+            <button type="button" className="btn-dark" onClick={() => navigate(newLink)}>
+              <I n="plus" size="sm" />
               <span>新建 SPU</span>
             </button>
           </form>
 
-          <section className="pl-card">
-            <table className="pl-table">
+          <div className="filter-chips">
+            {chipRow('性别', 'g', g, genders, genderOf)}
+            {chipRow('品类', 'cat', cat, cats, categoryOf)}
+            {chipRow('状态', 'st', st, states, stateOf)}
+          </div>
+
+          <section className="table-card">
+            <table className="goods-table">
               <thead>
                 <tr>
                   <th>{view === 'sku' ? '商品与 SKU' : '商品与 SPU'}</th>
                   <th>规格</th>
                   <th>图片</th>
                   <th>品类</th>
+                  <th>性别</th>
                   <th className="num">价格</th>
                   <th>商品分析</th>
-                  <th className="num">关联项目</th>
                   <th>更新</th>
-                  <th className="pl-col-op">操作</th>
+                  <th className="col-op">操作</th>
                 </tr>
               </thead>
               <tbody>
-                {error ? (
-                  <tr>
-                    <td colSpan={9} className="pl-empty">
-                      商品库加载失败：{(error as Error).message}
-                    </td>
-                  </tr>
-                ) : isPending ? (
-                  <tr>
-                    <td colSpan={9} className="pl-empty">
-                      正在加载商品…
-                    </td>
-                  </tr>
-                ) : !page.rows.length ? (
-                  <tr>
-                    <td colSpan={9} className="pl-empty">
-                      {!products.length
-                        ? '还没有商品，点「新建 SPU」添加'
-                        : inView.length
-                          ? '没有找到匹配的商品'
-                          : folder === 'pending'
-                            ? '没有要核对的商品'
-                            : '这个文件夹还没有商品'}
-                    </td>
+                {!page.rows.length ? (
+                  <tr className="is-empty">
+                    <td colSpan={9}>{empty}</td>
                   </tr>
                 ) : (
                   page.rows.map((p) => {
                     const expanded = view !== 'sku' && open.has(p.key);
                     const when = stamp(updatedAt(p));
+                    const gender = genderOf(p);
                     return (
                       <Fragment key={p.key}>
                         <tr
+                          className={expanded ? 'is-spu' : undefined}
                           tabIndex={0}
                           aria-label={`查看商品 ${p.group.productName}`}
                           onClick={() => openDetail(p)}
@@ -352,35 +397,38 @@ export default function ProductList() {
                           }}
                         >
                           <td>
-                            <div className="pl-prod">
+                            <div className="prod-cell">
                               {view !== 'sku' && (
                                 <button
                                   type="button"
-                                  className={`pl-chev${expanded ? ' open' : ''}`}
+                                  className="chev-btn"
                                   aria-label={expanded ? '收起规格' : '展开规格'}
                                   aria-expanded={expanded}
-                                  onClick={(e) => stop(e, () => toggle(p.key))}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggle(p.key);
+                                  }}
                                 >
-                                  {expanded ? (
-                                    <ChevronDown size={12} />
-                                  ) : (
-                                    <ChevronRight size={12} />
-                                  )}
+                                  <I
+                                    n={expanded ? 'chev-d' : 'chev-r'}
+                                    size="xs"
+                                    className={expanded ? 'chev-open' : 'chev'}
+                                  />
                                 </button>
                               )}
                               {p.group.cover.mime.startsWith('image/') ? (
                                 <img
-                                  className="pl-thumb"
+                                  className="thumb"
                                   src={fileUrl(client.id, p.group.cover.id)}
                                   alt=""
                                   loading="lazy"
                                 />
                               ) : (
-                                <span className="pl-thumb" />
+                                <span className="thumb is-empty">待补图</span>
                               )}
-                              <span className="pl-info">
-                                <b>{p.group.productName}</b>
-                                <small>
+                              <div className="prod-info">
+                                <b title={p.group.productName}>{p.group.productName}</b>
+                                <small className="num">
                                   {[
                                     p.group.sku || 'SKU 未设置',
                                     folderObj ? null : folderPath(folders, p.folderId),
@@ -388,42 +436,40 @@ export default function ProductList() {
                                     .filter(Boolean)
                                     .join(' · ')}
                                 </small>
-                              </span>
+                              </div>
                             </div>
                           </td>
-                          <td className="pl-muted">{view === 'sku' ? '默认规格' : '1 个规格'}</td>
+                          <td className="muted">{view === 'sku' ? '默认规格' : '1 个规格'}</td>
                           <td>{images(p)}</td>
-                          <td>
-                            {p.info?.analysis?.category ? (
-                              <span className="pl-cat" title={p.info.analysis.category}>
-                                {p.info.analysis.category}
-                              </span>
-                            ) : (
-                              <span className="pl-muted">—</span>
-                            )}
+                          <td title={p.info?.analysis?.category}>
+                            {categoryOf(p) || <span className="muted">—</span>}
                           </td>
-                          <td className="num pl-muted">—</td>
+                          <td>{gender || <span className="muted">—</span>}</td>
+                          <td className="num price muted">—</td>
                           <td>{status(p)}</td>
-                          <td className="num">{p.info?.projectCount ?? 0}</td>
-                          <td className="pl-muted">{when}</td>
-                          <td className="pl-col-op">{ops(p, true)}</td>
+                          <td className="muted num">{when}</td>
+                          <td className="col-op" onClick={(e) => e.stopPropagation()}>
+                            {ops(p, true)}
+                          </td>
                         </tr>
                         {expanded && (
                           <tr className="is-sku">
                             <td>
-                              <div className="pl-sku">
+                              <div className="sku-indent">
                                 <b>默认规格</b>
-                                <small>{p.group.sku || 'SKU 未设置'}</small>
+                                <small className="num">{p.group.sku || 'SKU 未设置'}</small>
                               </div>
                             </td>
-                            <td className="pl-muted">默认规格</td>
-                            <td className="pl-muted">{p.images.length} 图</td>
-                            <td className="pl-muted">—</td>
-                            <td className="num pl-muted">—</td>
+                            <td className="muted">默认规格</td>
+                            <td className="muted num">{p.images.length} 图</td>
+                            <td className="muted">—</td>
+                            <td className="muted">{gender || '—'}</td>
+                            <td className="num price muted">—</td>
                             <td>{status(p)}</td>
-                            <td className="num">{p.info?.projectCount ?? 0}</td>
-                            <td className="pl-muted">{when}</td>
-                            <td className="pl-col-op">{ops(p, false)}</td>
+                            <td className="muted num">{when}</td>
+                            <td className="col-op" onClick={(e) => e.stopPropagation()}>
+                              {ops(p, false)}
+                            </td>
                           </tr>
                         )}
                       </Fragment>
@@ -433,83 +479,20 @@ export default function ProductList() {
               </tbody>
             </table>
             {!isPending && !!rows.length && (
-              <footer className="pl-pager">
-                <span className="pl-pg-meta">
-                  共 {num(page.count)} 条 · 第 {page.start + 1}–{page.end} 条
-                </span>
-                <nav className="pl-pg-nav" aria-label="分页">
-                  <button
-                    type="button"
-                    className="pl-pg-btn"
-                    disabled={page.page === 1}
-                    onClick={() => page.go(page.page - 1)}
-                  >
-                    <ChevronLeft size={12} aria-hidden="true" />
-                    <span>上一页</span>
-                  </button>
-                  {pageNums.map((n, i) => (
-                    <Fragment key={n}>
-                      {i > 0 && n - pageNums[i - 1] > 1 && <span className="pl-pg-dots">…</span>}
-                      <button
-                        type="button"
-                        className={`pl-pg-num${n === page.page ? ' on' : ''}`}
-                        aria-label={`第 ${n} 页`}
-                        aria-current={n === page.page ? 'page' : undefined}
-                        onClick={() => page.go(n)}
-                      >
-                        {n}
-                      </button>
-                    </Fragment>
-                  ))}
-                  <button
-                    type="button"
-                    className="pl-pg-btn"
-                    disabled={page.page === page.pages}
-                    onClick={() => page.go(page.page + 1)}
-                  >
-                    <span>下一页</span>
-                    <ChevronRight size={12} aria-hidden="true" />
-                  </button>
-                </nav>
-                <div className="pl-pg-right">
-                  <span className="pl-pg-size" role="group" aria-label="每页条数">
-                    {SIZES.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        className={s === size ? 'on' : ''}
-                        aria-pressed={s === size}
-                        onClick={() => setParam({ size: s === SIZES[0] ? null : String(s) })}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                    <span className="unit">条/页</span>
-                  </span>
-                  <label className="pl-pg-jump">
-                    跳至
-                    <input
-                      inputMode="numeric"
-                      aria-label="跳到第几页"
-                      placeholder={String(page.page)}
-                      value={jump}
-                      onChange={(e) => setJump(e.target.value.replace(/\D/g, ''))}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter') return;
-                        e.preventDefault();
-                        const n = Number(jump);
-                        if (n) page.go(Math.min(Math.max(1, n), page.pages));
-                        setJump('');
-                      }}
-                    />
-                    页
-                  </label>
-                </div>
-              </footer>
+              <Pager
+                total={page.count}
+                page={page.page}
+                size={size}
+                onPage={page.go}
+                onSize={(n) => setParam({ size: n === SIZES[0] ? null : String(n) })}
+                sizes={SIZES}
+                label="分页"
+                jump
+              />
             )}
           </section>
-        </div>
+        </main>
       </div>
-    </div>
+    </section>
   );
 }

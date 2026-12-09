@@ -605,9 +605,7 @@ export default function StepDirections({ flow, apply, go }: ModeStepProps) {
         <Card className="gy-pjs">
           <h3>
             {multi ? '选 2~3 个方向同时测' : '选一个方向'}
-            <small>
-              {dirs.length} 套
-            </small>
+            <small>{dirs.length} 套</small>
             <label className="gy-mtog">
               <input
                 type="checkbox"

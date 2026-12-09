@@ -1,14 +1,12 @@
-import GySelect from '../../gy/Select';
 import { useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, Pencil } from 'lucide-react';
-import { fileUrl, put } from '../../api';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Notice } from '../../gy/ui';
-import { useListBack } from '../../gy/listNavigation';
-import { folderPath, InlineName, orderedFolders, type Folder } from '../../gy/folders';
+import { folderPath, type Folder } from '../../gy/folders';
 import ProductPicker from './ProductPicker';
-import { ProductButton, RatioPicker, TopBar, type Step } from './parts';
+import { ProductButton, TopBar, type Step } from './parts';
+import ProjectFrame, { ParamsPanel, PreviewPanels, ProductPanel } from './ProjectFrame';
 import StepOutput, { type Lane } from './StepOutput';
 import StoryScriptStep from './StoryScript';
 import StoryBoardStep from './StoryBoard';
@@ -53,7 +51,6 @@ export default function StoryDetail({
 }) {
   const { client, notify } = useWorkspace();
   const { state } = useLocation();
-  const backToProjects = useListBack('/', true);
   const refresh = useRefreshProjects();
   const [params, setParams] = useSearchParams();
   const p = f.project;
@@ -66,7 +63,6 @@ export default function StoryDetail({
     setParams(next, { state });
     window.scrollTo?.({ top: 0 });
   };
-  const [renaming, setRenaming] = useState(false);
   const [picker, setPicker] = useState(false);
   const [pending, setPending] = useState<{ anchorId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -137,79 +133,37 @@ export default function StoryDetail({
     ],
   ];
 
-  const sideRail = (
-    <aside className="gy-card gy-pdrail" aria-label="项目信息">
-      <h3>项目信息</h3>
-      <Link className="lk" to={`/products/${f.product.anchorId}`}>
-        <span className="im">
-          {f.product.coverId && <img src={fileUrl(client.id, f.product.coverId)} alt="" />}
-        </span>
-        <span>
-          <b>{f.product.name}</b>
-          <small>商品 · {f.product.imageIds.length} 张图</small>
-        </span>
-      </Link>
-      <div className="gy-rrrail">
-        <b>画幅和分辨率</b>
-        <RatioPicker
-          ratio={f.settings.ratio}
-          resolution={f.settings.resolution}
-          disabled={busy}
-          onChange={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
-        />
-      </div>
-      <label className="gy-rrrail">
-        <b>文件夹</b>
-        <GySelect
-          className="gy-select"
-          aria-label="项目所在文件夹"
-          value={p.folderId ?? ''}
-          onChange={(e) =>
-            void run(
-              async () => {
-                await put(`/clients/${client.id}/projects/${id}/folder`, {
-                  folderId: e.target.value || null,
-                });
-                await Promise.all([refresh(), reload()]);
-              },
-              `已移到「${folderPath(folders, e.target.value || null)}」`,
-            )
-          }
-        >
-          <option value="">未分类</option>
-          {orderedFolders(folders).map((x) => (
-            <option key={x.id} value={x.id}>
-              {folderPath(folders, x.id)}
-            </option>
-          ))}
-        </GySelect>
-      </label>
-      <dl>
-        <dt>创作方式</dt>
-        <dd>{MODE_LABEL[p.mode]}</dd>
-        <dt>剧本</dt>
-        <dd>{sc.data.title || '还没起名'}</dd>
-        <dt>时长</dt>
-        <dd>{sc.data.duration} 秒</dd>
-        <dt>风格</dt>
-        <dd>{sc.data.style || '不限'}</dd>
-        <dt>参考</dt>
-        <dd>{f.setup.references.map((r) => r.name).join('、') || '没有'}</dd>
-        <dt>活动</dt>
-        <dd>{f.setup.promo || '没有'}</dd>
-        <dt>字幕</dt>
-        <dd>{f.setup.clean ? '纯净版，不要字幕和花字' : '按每镜文案'}</dd>
-        <dt>给谁看</dt>
-        <dd>{f.settings.personaName || '没指定'}</dd>
-        <dt>已出</dt>
-        <dd>
-          {f.versions.length} 版 · 可投放{' '}
-          {f.versions.filter((v) => v.verdict?.use === 'USABLE').length}
-        </dd>
-        <dt>创建</dt>
-        <dd>{shortTime(p.createdAt)}</dd>
-      </dl>
-    </aside>
+  const moveFolder = (folderId: string | null) =>
+    void run(
+      async () => {
+        await put(`/clients/${client.id}/projects/${id}/folder`, { folderId });
+        await Promise.all([refresh(), reload()]);
+      },
+      `已移到「${folderPath(folders, folderId)}」`,
+    );
+  const left = (
+    <>
+      <ProductPanel product={f.product} onChange={() => setPicker(true)} />
+      <ParamsPanel
+        settings={f.settings}
+        busy={busy}
+        onRatio={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
+        folderId={p.folderId}
+        folders={folders}
+        onFolder={moveFolder}
+        rows={[
+          ['创作方式', MODE_LABEL[p.mode]],
+          ['剧本', sc.data.title || '还没起名'],
+          ['时长', `${sc.data.duration} 秒`],
+          ['风格', sc.data.style || '不限'],
+          ['参考', f.setup.references.map((r) => r.name).join('、') || '没有'],
+          ['活动', f.setup.promo || '没有'],
+          ['字幕', f.setup.clean ? '纯净版，不要字幕和花字' : '按每镜文案'],
+          ['给谁看', f.settings.personaName || '没指定'],
+          ['创建', shortTime(p.createdAt)],
+        ]}
+      />
+    </>
   );
 
   const stepOne = (
@@ -328,87 +282,41 @@ export default function StoryDetail({
   else body = <StepOutput key={id} flow={f} lane={lane} reload={reload} go={go} />;
 
   return (
-    <div className="gy-page gy-new gy-pd">
-      <button type="button" className="gy-backlink" onClick={backToProjects}>
-        <ChevronLeft size={14} aria-hidden="true" />
-        返回项目列表
-      </button>
-      <div className="gy-pdh">
-        <div style={{ minWidth: 0 }}>
-          {renaming ? (
-            <InlineName
-              label="项目名称"
-              initial={p.name}
-              maxLength={150}
-              className="gy-rename"
-              onDone={(v) => {
-                setRenaming(false);
-                const name = v?.trim();
-                if (!name || name === p.name) return;
-                void run(async () => {
-                  await put(`/clients/${client.id}/projects/${id}/name`, {
-                    name,
-                    revision: f.revision,
-                  });
-                  await Promise.all([reload(), refresh()]);
-                }, `已改名为「${name}」`);
-              }}
-            />
-          ) : (
-            <h1>
-              {p.name}
-              <button
-                type="button"
-                className="gy-icon-btn"
-                aria-label="重命名项目"
-                title="重命名"
-                onClick={() => setRenaming(true)}
-              >
-                <Pencil size={14} />
-              </button>
-            </h1>
-          )}
-          <p>
-            {[
-              f.product.name,
-              MODE_LABEL[p.mode],
-              formatRR(f.settings),
-              `${sc.data.duration} 秒`,
-              folderPath(folders, p.folderId),
-            ].join(' · ')}
-          </p>
-        </div>
-      </div>
-      <nav className="gy-uni" aria-label="制作步骤">
-        {steps.map(([t, small, state], i) => (
-          <button
-            key={t}
-            type="button"
-            className={state}
-            aria-label={`第 ${i + 1} 步：${t}，${small}`}
-            aria-current={step === i + 1 ? 'step' : undefined}
-            onClick={() => go((i + 1) as Step)}
-          >
-            <span className="no">{state === 'done' ? '✓' : i + 1}</span>
-            <b>{t}</b>
-            <small>{small}</small>
-          </button>
-        ))}
-      </nav>
-      {err && <Notice tone="error">{err}</Notice>}
-      {!f.product.analysis.hasReport && (
-        <Notice tone="warn" title="商品还没有分析结果">
-          先只查通用的违规说法。
-        </Notice>
-      )}
-      {step === 2 ? (
-        <div className="gy-pjcol">{body}</div>
-      ) : (
-        <div className="gy-pdgrid">
-          <div className="gy-pjcol">{body}</div>
-          {sideRail}
-        </div>
-      )}
+    <ProjectFrame
+      name={p.name}
+      mode={MODE_LABEL[p.mode]}
+      revision={f.revision}
+      projectId={id}
+      steps={steps}
+      step={step}
+      go={go}
+      onRenamed={() => Promise.all([reload(), refresh()])}
+      notices={
+        (err || !f.product.analysis.hasReport) && (
+          <>
+            {err && <Notice tone="error">{err}</Notice>}
+            {!f.product.analysis.hasReport && (
+              <Notice tone="warn" title="商品还没有分析结果">
+                先只查通用的违规说法。
+              </Notice>
+            )}
+          </>
+        )
+      }
+      left={left}
+      wide={step === 2}
+      preview={
+        <PreviewPanels
+          versions={f.versions}
+          settings={f.settings}
+          duration={sc.data.duration}
+          videoEnabled={f.videoEnabled}
+          aiEnabled={f.aiEnabled}
+          showPreview={step !== 4}
+        />
+      }
+    >
+      {body}
       {picker && (
         <ProductPicker
           selected={f.product.anchorId}
@@ -456,6 +364,6 @@ export default function StoryDetail({
           {err && <Notice tone="error">{err}</Notice>}
         </Dialog>
       )}
-    </div>
+    </ProjectFrame>
   );
 }

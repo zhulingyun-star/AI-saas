@@ -18,9 +18,7 @@ export default function ProjectSidebar() {
     navigate(folder === 'all' ? '/' : `/?folder=${encodeURIComponent(folder)}`);
   const folderParam =
     current && current !== 'all' && current !== 'unfiled' ? `?folder=${current}` : '';
-  const old: [string, string, typeof BookOpen][] = [
-    ['/presets', '客户知识', BookOpen],
-  ];
+  const old: [string, string, typeof BookOpen][] = [['/presets', '客户知识', BookOpen]];
   return (
     <>
       <Link className="gy-side-new" to={`/p/new${folderParam}`} title="新建项目">

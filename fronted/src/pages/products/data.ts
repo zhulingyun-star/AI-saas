@@ -16,6 +16,7 @@ export interface AnalysisSummary {
   error?: string;
   hasReport: boolean;
   category?: string;
+  audience?: string;
   confirmCount?: number;
   unverifiedCount?: number;
   provableCount?: number;
@@ -31,6 +32,29 @@ export interface LibraryProduct {
   understandingSaved: boolean;
   personaCount: number;
   projectCount: number;
+  /** 新建商品 SPU 时人工填写的档案（老商品没有） */
+  spec?: ProductSpec;
+}
+/** 商品档案：品牌、SPU 编号、品类、性别、条码、规格与价格、卖点与合规；都是选填 */
+export interface ProductSpec {
+  brand?: string;
+  spuCode?: string;
+  category?: string;
+  gender?: string;
+  barcode?: string;
+  skus?: {
+    spec: string;
+    sku: string;
+    price: string;
+    promoPrice: string;
+    promoEnd: string;
+    stock: '现货' | '预售' | '缺货';
+  }[];
+  intro?: string;
+  points?: string[];
+  painScene?: string;
+  tones?: string[];
+  rule?: string;
 }
 export interface Library {
   folders: Folder[];

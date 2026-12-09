@@ -312,9 +312,7 @@ export default function ProductPicker({
                     </small>
                   </span>
                 </button>
-                <div className="gy-rsync">
-                  会同步到商品库并开始分析。
-                </div>
+                <div className="gy-rsync">会同步到商品库并开始分析。</div>
               </div>
               {err && (
                 <div style={{ marginTop: 12 }}>

@@ -1,660 +1,509 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { post, put, request } from '../../api';
+import { useData, useWorkspace } from '../../components/UI';
+import type { Preset } from '../../types';
+import { Btn, Dialog } from '../../gy/ui';
+import { I, type IconName } from '../../dz/Icon';
+import { Pager } from '../../dz/Pager';
+import { MemeDialog } from '../references/HotMemes';
 import {
-  ChevronDown,
-  ChevronRight,
-  Code2,
-  FileText,
-  HelpCircle,
-  MessageCircle,
-  RotateCw,
-  ScrollText,
-  Search,
-  Share2,
-  X,
-} from 'lucide-react';
-import { CATEGORIES, DOCS, LOGS, QUICK, WIKI } from './data';
-import { Empty, Select } from '../assetlib/parts';
-import '../assetlib/assetlib.css';
-import '../shared/panels.css';
-import './knowledge.css';
-import GuardWords from './GuardWords';
+  GUARD_KIND,
+  useCanEditKnowledge,
+  useGuardWords,
+  useMemes,
+  useRefreshLists,
+  type GuardKind,
+  type Meme,
+} from './lists';
 
-type View = 'wiki' | 'documents' | 'graph' | 'api' | 'logs';
-const SERVICES: [View, string, typeof FileText][] = [
-  ['documents', '原文档', FileText],
-  ['graph', '知识图谱', Share2],
-  ['api', '接口服务', Code2],
-  ['logs', '问答记录', ScrollText],
+type Cat = 'all' | 'rules' | 'guard' | 'memes';
+type Service = 'documents' | 'graph' | 'api' | 'logs';
+const CATS: { key: Cat; label: string; icon: IconName }[] = [
+  { key: 'all', label: '全部知识', icon: 'doc' },
+  { key: 'rules', label: '创作规则', icon: 'tag' },
+  { key: 'guard', label: '品牌调性与防串牌', icon: 'shield' },
+  { key: 'memes', label: '运营热梗', icon: 'msg' },
 ];
+const SERVICES: { key: Service; label: string; icon: IconName; empty: string }[] = [
+  {
+    key: 'documents',
+    label: '原文档',
+    icon: 'doc',
+    empty: '上传的话术文档会直接变成一条创作规则（在「创作规则」里），原文件不单独保存。',
+  },
+  { key: 'graph', label: '知识图谱', icon: 'graph', empty: '知识图谱还没接入。' },
+  { key: 'api', label: '接口服务', icon: 'plug', empty: '知识库的对外接口还没开放。' },
+  { key: 'logs', label: '问答记录', icon: 'msg', empty: 'AI 问答还没接入，所以还没有问答记录。' },
+];
+const NOTE_CLASS: Record<GuardKind, string> = {
+  PLATFORM: '',
+  BRAND: ' is-brand',
+  USER: ' is-user',
+};
+const md = (iso?: string) => (iso ? iso.slice(5, 10) : '');
 
-/** 知识库：左侧 知识分类 + 服务入口两块面板，右侧按视图切换；AI 问答是弹窗。 */
+type Entry =
+  | { type: 'rule'; id: string; title: string; on: boolean; rule: Preset }
+  | { type: 'meme'; id: string; title: string; on: boolean; date: string; meme: Meme };
+
+/**
+ * 知识库（设计稿 v-knowledge）：左栏知识分类 + 知识服务，右边防串牌黑名单便签和知识便签卡。
+ * 都是真数据：创作规则（写脚本和出片时会带上）、防串牌黑名单、团队维护的热梗。
+ */
 export default function Knowledge() {
+  const { client, notify } = useWorkspace();
   const [params, setParams] = useSearchParams();
-  const view = (params.get('view') as View) || 'wiki';
-  const cat = params.get('cat') ?? 'all';
-  const [open, setOpen] = useState<string[]>(['brand']);
-  const [chat, setChat] = useState(false);
-  const go = (v: View, c?: string) => {
-    const next = new URLSearchParams();
-    if (v !== 'wiki') next.set('view', v);
-    if (c && c !== 'all') next.set('cat', c);
-    setParams(next, { replace: true });
+  const canEdit = useCanEditKnowledge();
+  const presets = useData<Preset[]>('presets');
+  const guards = useGuardWords();
+  const memes = useMemes();
+  const refreshLists = useRefreshLists();
+  const [editRule, setEditRule] = useState<Preset | 'new' | null>(null);
+  const [editMeme, setEditMeme] = useState<Meme | 'new' | null>(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const file = useRef<HTMLInputElement>(null);
+  const service = params.get('view') as Service | null;
+  const svc = SERVICES.find((s) => s.key === service);
+  const cat: Cat = (CATS.find((c) => c.key === params.get('cat'))?.key ?? 'all') as Cat;
+  const go = (next: Record<string, string | null>) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
+    setParams(p, { replace: true });
+    setPage(1);
   };
+
+  const rules = (presets.data ?? []).filter((p) => p.kind === 'RULE');
+  const memeList = memes.data ?? [];
+  const words = guards.data ?? [];
+  const entries: Entry[] = [
+    ...(cat === 'all' || cat === 'rules'
+      ? rules.map((r) => ({
+          type: 'rule' as const,
+          id: r.id,
+          title: r.name,
+          on: r.enabled,
+          rule: r,
+        }))
+      : []),
+    ...(cat === 'all' || cat === 'memes'
+      ? memeList.map((m) => ({
+          type: 'meme' as const,
+          id: m.id,
+          title: m.name,
+          on: true,
+          date: m.updatedAt,
+          meme: m,
+        }))
+      : []),
+  ];
+  const counts: Record<Cat, number> = {
+    all: rules.length + memeList.length,
+    rules: rules.length,
+    guard: words.length,
+    memes: memeList.length,
+  };
+  const shown = entries.slice((page - 1) * size, page * size);
+  const loading = presets.isPending || memes.isPending;
+  const title = svc ? svc.label : CATS.find((c) => c.key === cat)!.label;
+
+  /** 上传话术文档：读出文本存成一条创作规则（只认纯文本；PDF、Word 还解析不了） */
+  const upload = async (f: File | undefined) => {
+    if (!f) return;
+    if (!/\.(txt|md)$/i.test(f.name) && !f.type.startsWith('text/')) {
+      notify('现在只能上传 .txt 或 .md 文本；PDF、Word 请先复制成文本');
+      return;
+    }
+    const text = (await f.text()).trim();
+    if (!text) return notify('文档是空的');
+    if (text.length > 10000) return notify('文档太长了，一条规则最多 1 万字，请拆开上传');
+    try {
+      await post(`/clients/${client.id}/presets`, {
+        name: f.name.replace(/\.[^.]+$/, '').slice(0, 100),
+        kind: 'RULE',
+        content: text,
+        enabled: true,
+      });
+      await presets.refetch();
+      notify(`「${f.name}」已存成创作规则`);
+      go({ cat: 'rules' });
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
+
   return (
-    <div className="kb gy-new">
-      <div className="kb-head">
-        <span className="kb-eyebrow">资料沉淀</span>
-        <h1>
-          知识库
-          <Tip text="沉淀品牌、商品与平台规则，在脚本创作与出片时自动引用。" />
-        </h1>
-      </div>
-      <span className="kb-space">团队独立空间</span>
-      <aside className="kb-side">
-        <section className="kb-panel kb-cats" aria-label="知识分类">
-          <h3>知识分类</h3>
+    <section className="dz-view view-knowledge">
+      <div className="body-frame">
+        <aside className="kside">
           <button
             type="button"
-            className={`kb-cat top${view === 'wiki' && cat === 'all' ? ' on' : ''}`}
-            onClick={() => go('wiki')}
+            className="btn-upload"
+            disabled={!canEdit}
+            title={canEdit ? '上传 .txt / .md，存成一条创作规则' : '只有管理员和组长可以改知识库'}
+            onClick={() => file.current?.click()}
           >
-            <span>全部知识</span>
-            <small>{WIKI.length}</small>
+            <I n="upload" size="sm" />
+            <span>上传话术文档</span>
           </button>
-          {CATEGORIES.map((c) => {
-            const isOpen = open.includes(c.id);
-            return (
-              <div key={c.id}>
-                <div className="kb-cat-row">
-                  <button
-                    type="button"
-                    className="kb-tree"
-                    aria-label={isOpen ? `收起${c.name}` : `展开${c.name}`}
-                    aria-expanded={isOpen}
-                    onClick={() =>
-                      setOpen((o) => (isOpen ? o.filter((x) => x !== c.id) : [...o, c.id]))
-                    }
-                  >
-                    {isOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  </button>
-                  <button
-                    type="button"
-                    className={`kb-cat${view === 'wiki' && cat === c.id ? ' on' : ''}`}
-                    onClick={() => go('wiki', c.id)}
-                  >
-                    <span>{c.name}</span>
-                    <small>{c.count}</small>
-                  </button>
-                </div>
-                {isOpen &&
-                  c.children.map((ch) => (
-                    <button
-                      key={ch}
-                      type="button"
-                      className={`kb-cat sub${cat === ch ? ' on' : ''}`}
-                      onClick={() => go('wiki', ch)}
-                    >
-                      <span>{ch}</span>
-                    </button>
-                  ))}
-              </div>
-            );
-          })}
-        </section>
-        <nav className="kb-panel kb-services" aria-label="知识服务">
-          {SERVICES.map(([k, label, Icon]) => (
-            <button
-              key={k}
-              type="button"
-              className={view === k ? 'on' : ''}
-              aria-current={view === k ? 'page' : undefined}
-              onClick={() => go(k)}
-            >
-              <Icon size={15} aria-hidden="true" />
-              <span>{label}</span>
-              {k === 'documents' && <small>1 待审核</small>}
-            </button>
-          ))}
-        </nav>
-      </aside>
-      <section className="kb-main">
-        {view === 'wiki' && <WikiView cat={cat} onAsk={() => setChat(true)} />}
-        {view === 'documents' && <DocsView />}
-        {view === 'graph' && <GraphView />}
-        {view === 'api' && <ApiView />}
-        {view === 'logs' && <LogsView />}
-      </section>
-      {chat && <Chat onClose={() => setChat(false)} />}
-    </div>
-  );
-}
-
-function Tip({ text }: { text: string }) {
-  return (
-    <span className="kb-tip" tabIndex={0} aria-label={text} title={text}>
-      <HelpCircle size={13} aria-hidden="true" />
-    </span>
-  );
-}
-
-function AddDoc() {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open]);
-  return (
-    <div className="kb-add" ref={ref}>
-      <button
-        type="button"
-        className="al-btn dark"
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen(!open)}
-      >
-        添加文档
-        <ChevronDown size={13} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="kb-menu" role="menu">
-          {['上传文件', '上传文件夹', '导入网页'].map((x) => (
-            <button key={x} type="button" role="menuitem" onClick={() => setOpen(false)}>
-              {x}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function CardListSwitch({ list, onChange }: { list: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <button
-      type="button"
-      className="kb-vswitch"
-      role="switch"
-      aria-checked={list}
-      aria-label="列表显示"
-      onClick={() => onChange(!list)}
-    >
-      <span className={list ? '' : 'cur'}>卡片</span>
-      <span className={`kb-track${list ? ' on' : ''}`}>
-        <i />
-      </span>
-      <span className={list ? 'cur' : ''}>列表</span>
-    </button>
-  );
-}
-
-/** 卡片底色跟着大类走：平台规则淡紫、品牌和商品淡桃、热点淡薄荷（设计稿 gy-knowledge） */
-function toneOf(cat: string) {
-  const top = CATEGORIES.find((c) => c.id === cat || c.children.includes(cat))?.id;
-  return top === 'platform' ? 'lilac' : top === 'hot' ? 'mint' : 'peach';
-}
-
-function WikiView({ cat, onAsk }: { cat: string; onAsk: () => void }) {
-  const [q, setQ] = useState('');
-  const [list, setList] = useState(false);
-  const catName = CATEGORIES.find((c) => c.id === cat);
-  const items = WIKI.filter(
-    (w) =>
-      (cat === 'all' || w.cat === cat || catName?.children.includes(w.cat)) &&
-      (!q || (w.title + w.body).includes(q)),
-  );
-  return (
-    <>
-      <div className="kb-title-row">
-        <h2>
-          团队知识库
-          <Tip text="已审核通过的知识条目，供脚本创作、出片与 AI 问答引用。" />
-        </h2>
-        <button type="button" className="al-refresh" aria-label="刷新">
-          <RotateCw size={15} aria-hidden="true" />
-        </button>
-      </div>
-      <form className="kb-hub" onSubmit={(e) => e.preventDefault()}>
-        <label className="kb-search">
-          <Search size={16} aria-hidden="true" />
           <input
-            placeholder="搜索品牌、商品、卖点说法或平台规则"
-            aria-label="搜索知识"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
+            ref={file}
+            type="file"
+            hidden
+            accept=".txt,.md,text/plain,text/markdown"
+            aria-label="选择话术文档"
+            onChange={(e) => {
+              void upload(e.target.files?.[0]);
+              e.target.value = '';
+            }}
           />
-        </label>
-        <button type="submit" className="al-btn dark kb-big">
-          搜索知识
-        </button>
-        <button type="button" className="al-btn kb-big" onClick={onAsk}>
-          <MessageCircle size={14} aria-hidden="true" />
-          AI 知识问答
-        </button>
-      </form>
-      {cat === 'all' && <GuardWords />}
-      <div className="kb-title-row">
-        <h3>{catName?.name ?? (cat === 'all' ? '全部知识' : cat)}</h3>
-        <AddDoc />
-      </div>
-      <div className="kb-title-row sub">
-        <span className="kb-count">轻羽·服饰内容组 · {items.length} 条知识</span>
-        <CardListSwitch list={list} onChange={setList} />
-      </div>
-      {items.length === 0 ? (
-        <div className="kb-emptybox">
-          <Empty title="该分类暂无知识" hint="上传文档后将自动生成知识条目。" />
-        </div>
-      ) : (
-        <div className={list ? 'kb-list' : 'kb-cards'}>
-          {items.map((w) => (
-            <article key={w.id} className="kb-card" data-tone={toneOf(w.cat)}>
-              <div className="kb-card-top">
-                <span className="al-tag">{w.cat}</span>
-                <small>{w.updated}</small>
-              </div>
-              <h4>{w.title}</h4>
-              <p>{w.body}</p>
-              <div className="kb-card-foot">
-                <span>来源：{w.source}</span>
-                <button type="button" className="al-link">
-                  编辑
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
+          <p className="kside-label">知识分类</p>
+          <nav aria-label="知识分类">
+            {CATS.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                className={`kside-item${!svc && cat === c.key ? ' is-active' : ''}`}
+                aria-current={!svc && cat === c.key ? 'true' : undefined}
+                onClick={() => go({ cat: c.key === 'all' ? null : c.key })}
+              >
+                <I n={c.icon} size="sm" />
+                <span className="lbl">{c.label}</span>
+                <span className="cnt num">{counts[c.key]}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="kside-divider" />
+          <p className="kside-label">知识服务</p>
+          <nav aria-label="知识服务">
+            {SERVICES.map((s) => (
+              <button
+                key={s.key}
+                type="button"
+                className={`kside-item${service === s.key ? ' is-active' : ''}`}
+                aria-current={service === s.key ? 'page' : undefined}
+                onClick={() => go({ view: s.key })}
+              >
+                <I n={s.icon} size="sm" />
+                <span className="lbl">{s.label}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
 
-function DocsView() {
-  const [list, setList] = useState(false);
-  const [manage, setManage] = useState(false);
-  return (
-    <>
-      <div className="kb-title-row">
-        <h2>
-          原文档
-          <Tip text="原始文档经解析生成知识条目，审核通过后进入知识库。" />
-        </h2>
-        <button type="button" className="al-refresh" aria-label="刷新">
-          <RotateCw size={15} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="kb-title-row">
-        <h3>全部文件</h3>
-        <div className="kb-inline">
-          <Select
-            label="文件类型"
-            hideLabel
-            pill
-            value="全部类型"
-            options={['全部类型', 'PDF', 'DOCX', 'XLSX', '网页']}
-          />
-          <AddDoc />
-        </div>
-      </div>
-      <div className="kb-title-row sub">
-        <span className="kb-count">轻羽·服饰内容组 · {DOCS.length} 份文档</span>
-        <div className="kb-inline">
-          <button
-            type="button"
-            className={`al-link${manage ? ' strong' : ''}`}
-            aria-pressed={manage}
-            onClick={() => setManage(!manage)}
-          >
-            {manage ? '完成' : '批量管理'}
-          </button>
-          <CardListSwitch list={list} onChange={setList} />
-        </div>
-      </div>
-      <div className={list ? 'kb-list' : 'kb-cards four'}>
-        {DOCS.map((d) => (
-          <article key={d.id} className="kb-card doc">
-            <div className="kb-card-top">
-              {manage && <input type="checkbox" aria-label={`选择 ${d.name}`} />}
-              <span className="kb-type">{d.type}</span>
-              <span className="kb-badges">
-                <span className={`kb-badge ${d.parsed ? 'ok' : 'run'}`}>
-                  {d.parsed ? '已解析' : '解析中'}
-                </span>
-                {d.review && <span className="kb-badge wait">知识待审核</span>}
-              </span>
-            </div>
-            <h4>{d.name}</h4>
-            <p className="clamp">{d.summary}</p>
-            <small className="kb-date">{d.date}</small>
-            <div className="kb-card-foot">
-              <span>引用 {d.calls} 次</span>
-              <button type="button" className="al-link">
-                查看原文
+        <main className="kmain">
+          <div className="main-head">
+            <h1 className="page-title">
+              {title}{' '}
+              {!svc && (
+                <em className="num" aria-hidden="true">
+                  {counts[cat]}
+                </em>
+              )}
+            </h1>
+            <div className="k-actions">
+              {canEdit && !svc && cat !== 'guard' && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => (cat === 'memes' ? setEditMeme('new') : setEditRule('new'))}
+                >
+                  <I n="plus" size="sm" />
+                  <span>{cat === 'memes' ? '加一条热梗' : '新建规则'}</span>
+                </button>
+              )}
+              <button type="button" className="btn-dark" disabled title="AI 问答还没接入">
+                <I n="bot" size="sm" />
+                <span>AI 问答</span>
               </button>
             </div>
-          </article>
-        ))}
+          </div>
+
+          {svc ? (
+            <div className="k-empty">
+              <I n={svc.icon} />
+              <b>{svc.label}</b>
+              <span>{svc.empty}</span>
+            </div>
+          ) : (
+            <>
+              {(cat === 'all' || cat === 'guard') && <GuardNotes canEdit={canEdit} />}
+              {cat !== 'guard' && (
+                <section className="table-card">
+                  <div className="kb-notes" role="list" aria-label="知识条目">
+                    {shown.map((e) => (
+                      <button
+                        key={`${e.type}-${e.id}`}
+                        type="button"
+                        role="listitem"
+                        className={`knote ${e.type === 'rule' ? 'is-hard' : 'is-ops'}`}
+                        aria-label={`${canEdit ? '修改' : '查看'} ${e.title}`}
+                        onClick={() =>
+                          e.type === 'rule' ? setEditRule(e.rule) : canEdit && setEditMeme(e.meme)
+                        }
+                      >
+                        <span className="knote-top">
+                          <span className="knote-lvl">
+                            {e.type === 'rule' ? '创作规则' : '运营热梗'}
+                          </span>
+                          <span className="knote-hits">
+                            {e.type === 'meme' ? e.meme.tags.slice(0, 2).join(' · ') : ''}
+                          </span>
+                        </span>
+                        <span className="knote-title">{e.title}</span>
+                        <span className="knote-body">
+                          {e.type === 'rule' ? e.rule.content : e.meme.meaning || e.meme.fit}
+                        </span>
+                        <span className="knote-foot">
+                          <span className={`st ${e.on ? 'is-ok' : 'is-off'}`}>
+                            <i />
+                            {e.on ? (e.type === 'rule' ? '写脚本时会带上' : '生效中') : '已停用'}
+                          </span>
+                          <span className="knote-date num">
+                            {e.type === 'meme' ? md(e.date) : ''}
+                          </span>
+                        </span>
+                      </button>
+                    ))}
+                    {!shown.length && (
+                      <p className="k-none">
+                        {loading
+                          ? '正在加载…'
+                          : cat === 'memes'
+                            ? '还没有热梗。把最近刷到的热梗记下来，写脚本时一起参考。'
+                            : cat === 'rules'
+                              ? '还没有创作规则。规则会在写脚本和出片时一起带上。'
+                              : '知识库还是空的。可以上传话术文档，或者新建一条规则。'}
+                      </p>
+                    )}
+                  </div>
+                  {entries.length > 0 && (
+                    <Pager
+                      total={entries.length}
+                      page={page}
+                      size={size}
+                      sizes={[10, 20]}
+                      onPage={setPage}
+                      onSize={(n) => {
+                        setSize(n);
+                        setPage(1);
+                      }}
+                    />
+                  )}
+                </section>
+              )}
+            </>
+          )}
+        </main>
       </div>
-      <section className="kb-panel kb-proc">
-        <h3>
-          处理进度
-          <Tip text="上传后依次进行：解析 → 生成知识 → 人工审核。" />
-        </h3>
-        <div className="kb-proc-row">
-          <ChevronRight size={14} aria-hidden="true" />
-          <b>批量上传 · 共 4 份文件</b>
-          <span className="al-status wait">
-            <i aria-hidden="true" />1 份待审核
-          </span>
-          <button type="button" className="al-link">
-            查看审核结果
-          </button>
-        </div>
-        <small className="kb-muted">2 分钟前</small>
-      </section>
-    </>
+      {editRule && (
+        <RuleDialog
+          rule={editRule === 'new' ? null : editRule}
+          canEdit={canEdit}
+          onClose={() => setEditRule(null)}
+          onSaved={() => void presets.refetch()}
+        />
+      )}
+      {editMeme && (
+        <MemeDialog
+          meme={editMeme === 'new' ? null : editMeme}
+          onClose={() => {
+            setEditMeme(null);
+            void refreshLists('memes');
+          }}
+        />
+      )}
+    </section>
   );
 }
 
-const NODES = [
-  { id: '轻羽', x: 50, y: 50, r: 34, main: true },
-  { id: '品牌语气', x: 22, y: 22, r: 22 },
-  { id: '主色', x: 78, y: 20, r: 20 },
-  { id: '羽绒服', x: 80, y: 66, r: 26 },
-  { id: '充绒量 180g', x: 92, y: 88, r: 18 },
-  { id: '千川红线', x: 20, y: 76, r: 24 },
-  { id: '绝对化用语', x: 8, y: 94, r: 18 },
-  { id: 'AI 标识', x: 38, y: 92, r: 18 },
-];
-const EDGES = [
-  ['轻羽', '品牌语气'],
-  ['轻羽', '主色'],
-  ['轻羽', '羽绒服'],
-  ['羽绒服', '充绒量 180g'],
-  ['轻羽', '千川红线'],
-  ['千川红线', '绝对化用语'],
-  ['千川红线', 'AI 标识'],
-];
-
-function GraphView() {
-  const [sel, setSel] = useState('轻羽');
-  const at = (id: string) => NODES.find((n) => n.id === id)!;
+/** 防串牌黑名单便签：每个词一张签，按层级（平台 / 品牌 / 团队自定）上色；可以加、删 */
+function GuardNotes({ canEdit }: { canEdit: boolean }) {
+  const { client, notify } = useWorkspace();
+  const q = useGuardWords();
+  const refresh = useRefreshLists();
+  const [word, setWord] = useState('');
+  const [kind, setKind] = useState<GuardKind>('BRAND');
+  const [busy, setBusy] = useState(false);
+  const items = q.data ?? [];
+  const add = async () => {
+    const w = word.trim();
+    if (w.length < 2) return notify('至少 2 个字，太短会误伤正常台词');
+    setBusy(true);
+    try {
+      await post(`/clients/${client.id}/guard-words`, { word: w, kind, note: '' });
+      setWord('');
+      await refresh('guard-words');
+      notify(`「${w}」已加入防串牌黑名单`);
+    } catch (e) {
+      notify((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id: string, w: string) => {
+    try {
+      await request(`/clients/${client.id}/guard-words/${id}`, { method: 'DELETE' });
+      await refresh('guard-words');
+      notify(`「${w}」已移出黑名单`);
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
   return (
-    <section className="kb-panel kb-graph" aria-label="知识图谱">
-      <div className="kb-title-row">
-        <h2>知识图谱</h2>
-        <span className="kb-count">点一个节点看它连着哪些知识</span>
+    <section className="bl-notes" aria-label="防串牌黑名单">
+      <div className="bl-notes-head">
+        <span className="bl-label">
+          <I n="ban" size="sm" />
+          <span>防串牌黑名单</span>
+        </span>
+        <span className="muted">分镜和出片词里出现会被标成「防串牌」· 按知识层级分签</span>
       </div>
-      <div className="kb-graph-body">
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {EDGES.map(([a, b]) => (
-            <line
-              key={a + b}
-              x1={at(a).x}
-              y1={at(a).y}
-              x2={at(b).x}
-              y2={at(b).y}
-              className={a === sel || b === sel ? 'on' : ''}
-            />
-          ))}
-        </svg>
-        {NODES.map((n) => (
-          <button
-            key={n.id}
-            type="button"
-            className={`kb-node${n.main ? ' main' : ''}${n.id === sel ? ' on' : ''}`}
-            style={{ left: `${n.x}%`, top: `${n.y}%`, width: n.r * 2.4, height: n.r * 2.4 }}
-            aria-pressed={n.id === sel}
-            onClick={() => setSel(n.id)}
-          >
-            {n.id}
-          </button>
+      <div className="notes-grid">
+        {items.map((g) => (
+          <div key={g.id} className={`note${NOTE_CLASS[g.kind] ?? ''}`} title={g.note || undefined}>
+            <span className="note-type">
+              <i />
+              {GUARD_KIND[g.kind] ?? g.kind}
+            </span>
+            <p>{g.word}</p>
+            {canEdit && (
+              <button
+                type="button"
+                className="note-x"
+                aria-label={`把 ${g.word} 移出黑名单`}
+                onClick={() => void remove(g.id, g.word)}
+              >
+                ×
+              </button>
+            )}
+          </div>
         ))}
+        {canEdit && (
+          <form
+            className="note is-new"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void add();
+            }}
+          >
+            <select
+              className="note-kind"
+              aria-label="黑名单层级"
+              value={kind}
+              onChange={(e) => setKind(e.target.value as GuardKind)}
+            >
+              {(Object.keys(GUARD_KIND) as GuardKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {GUARD_KIND[k]}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="不能出现的词"
+              placeholder="不能出现的词，回车加入"
+              maxLength={40}
+              value={word}
+              disabled={busy}
+              onChange={(e) => setWord(e.target.value)}
+            />
+          </form>
+        )}
+        {!items.length && !canEdit && <p className="k-none">还没有黑名单词。</p>}
       </div>
     </section>
   );
 }
 
-function ApiView() {
-  return (
-    <>
-      <div className="kb-title-row">
-        <div>
-          <h2>接口服务</h2>
-          <p className="kb-desc">查看应用和 Agent 的调用情况，一次接口请求算一次调用。</p>
-        </div>
-        <div className="kb-inline">
-          <button type="button" className="al-btn">
-            接入说明
-          </button>
-          <button type="button" className="al-btn dark">
-            新增应用
-          </button>
-        </div>
-      </div>
-      <section className="kb-panel">
-        <h3>调用概览</h3>
-        <div className="kb-stats">
-          <div>
-            <span>接口调用次数</span>
-            <strong>0 次</strong>
-            <small>按已查询的应用和时间统计</small>
-          </div>
-          <div>
-            <span>已创建应用</span>
-            <strong>0 个</strong>
-            <small>当前团队创建的全部应用</small>
-          </div>
-        </div>
-      </section>
-      <section className="kb-panel">
-        <h3>调用记录</h3>
-        <p className="kb-desc">每次应用请求的时间和状态</p>
-        <DateFilter
-          extra={<Select label="应用" hideLabel value="全部应用" options={['全部应用']} />}
-        />
-        <div className="al-tablewrap flat">
-          <table className="al-table">
-            <thead>
-              <tr>
-                <th>调用时间</th>
-                <th>应用名称</th>
-                <th>调用状态</th>
-              </tr>
-            </thead>
-          </table>
-          <Empty title="还没有调用记录" />
-        </div>
-      </section>
-      <section className="kb-panel">
-        <h3>应用管理</h3>
-        <p className="kb-desc">已创建的应用和密钥状态</p>
-        <div className="al-tablewrap flat">
-          <table className="al-table">
-            <thead>
-              <tr>
-                <th>应用名称</th>
-                <th>密钥状态</th>
-                <th>操作</th>
-              </tr>
-            </thead>
-          </table>
-          <Empty title="还没有应用" hint="新增应用后即可调用。" />
-        </div>
-      </section>
-    </>
-  );
-}
-
-function DateFilter({ extra }: { extra?: React.ReactNode }) {
-  return (
-    <div className="kb-datefilter">
-      {extra}
-      <div className="lc-dates kb-dates">
-        <input type="date" aria-label="开始时间" />
-        <span>—</span>
-        <input type="date" aria-label="结束时间" />
-      </div>
-      <button type="button" className="al-btn dark">
-        查询
-      </button>
-      <button type="button" className="al-btn">
-        重置
-      </button>
-    </div>
-  );
-}
-
-function LogsView() {
-  return (
-    <>
-      <div className="kb-title-row">
-        <div>
-          <h2>问答记录</h2>
-          <p className="kb-desc">每次提问记一条，看团队成员问了什么、AI 怎么答、引用了哪份资料。</p>
-        </div>
-      </div>
-      <section className="kb-panel">
-        <div className="kb-title-row">
-          <h3>成员问答</h3>
-          <span className="kb-count">{LOGS.length} 条问答</span>
-        </div>
-        <DateFilter />
-        <div className="al-tablewrap flat">
-          <table className="al-table kb-logtable">
-            <thead>
-              <tr>
-                <th>提问时间</th>
-                <th>成员</th>
-                <th>问题与回答</th>
-                <th>知识来源</th>
-                <th>状态</th>
-              </tr>
-            </thead>
-            <tbody>
-              {LOGS.map((l) => (
-                <tr key={l.time}>
-                  <td className="nw">{l.time}</td>
-                  <td className="nw">{l.user}</td>
-                  <td>
-                    <b className="ink">{l.q}</b>
-                    <p className="kb-answer">{l.a}</p>
-                    <button type="button" className="al-link">
-                      查看详情 →
-                    </button>
-                  </td>
-                  <td>{l.source}</td>
-                  <td>
-                    <span className="al-status ok">
-                      <i aria-hidden="true" />
-                      已回答
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
-  );
-}
-
-function Chat({ onClose }: { onClose: () => void }) {
-  const [msgs, setMsgs] = useState<{ me: boolean; text: string }[]>([]);
-  const [text, setText] = useState('');
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
-  const send = (t: string) => {
-    if (!t.trim()) return;
-    setMsgs((m) => [
-      ...m,
-      { me: true, text: t },
-      { me: false, text: '（示例）根据知识库里的资料，回答会显示在这里，并列出引用的文档。' },
-    ]);
-    setText('');
+/** 创作规则：名字、内容、是否启用；启用的规则写脚本和出片时会带上 */
+function RuleDialog({
+  rule,
+  canEdit,
+  onClose,
+  onSaved,
+}: {
+  rule: Preset | null;
+  canEdit: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const { client, notify } = useWorkspace();
+  const [name, setName] = useState(rule?.name ?? '');
+  const [content, setContent] = useState(rule?.content ?? '');
+  const [enabled, setEnabled] = useState(rule?.enabled ?? true);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async () => {
+    if (!name.trim() || !content.trim()) return setErr('名字和内容都要写');
+    setBusy(true);
+    setErr('');
+    const body = { name: name.trim(), kind: 'RULE', content: content.trim(), enabled };
+    try {
+      if (rule) await put(`/clients/${client.id}/presets/${rule.id}`, body);
+      else await post(`/clients/${client.id}/presets`, body);
+      onSaved();
+      notify(rule ? '规则已保存' : '已新建规则');
+      onClose();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
   return (
-    <div className="al-overlay" onClick={onClose}>
-      <div
-        className="kb-chat"
-        role="dialog"
-        aria-modal="true"
-        aria-label="AI 知识问答"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header>
-          <div>
-            <h2>
-              AI 知识问答 <Tip text="仅基于团队知识库作答，无依据时会明确说明。" />
-            </h2>
-            <div className="kb-chat-sub">
-              轻羽·服饰内容组 <span className="al-tag">知识问答</span>
-            </div>
-          </div>
-          <div className="kb-inline">
-            <button type="button" className="al-link" onClick={() => setMsgs([])}>
-              新对话
-            </button>
-            <button type="button" className="al-close static" aria-label="关闭" onClick={onClose}>
-              <X size={15} aria-hidden="true" />
-            </button>
-          </div>
-        </header>
-        <div className="kb-chat-body">
-          {msgs.length === 0 ? (
-            <>
-              <h3>想了解哪一类知识？</h3>
-              <div className="kb-chips">
-                {QUICK.map((q) => (
-                  <button key={q} type="button" className="al-chip" onClick={() => send(q)}>
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </>
-          ) : (
-            msgs.map((m, i) => (
-              <div key={i} className={`kb-msg${m.me ? ' me' : ''}`}>
-                {m.text}
-              </div>
-            ))
-          )}
-        </div>
-        <form
-          className="kb-chat-foot"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(text);
-          }}
-        >
-          <div className="kb-chips sm">
-            {['拍摄风格', '面料参数', '素材复盘'].map((q) => (
-              <button key={q} type="button" className="kb-mini" onClick={() => setText(q)}>
-                {q}
-              </button>
-            ))}
-          </div>
-          <textarea
-            placeholder="向团队知识库提问，支持连续追问"
-            aria-label="提问"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={3}
+    <Dialog
+      title={!canEdit ? '创作规则' : rule ? '修改创作规则' : '新建创作规则'}
+      onClose={onClose}
+      width={620}
+      footer={
+        canEdit ? (
+          <>
+            <Btn onClick={onClose}>取消</Btn>
+            <Btn variant="primary" busy={busy} onClick={() => void save()}>
+              保存
+            </Btn>
+          </>
+        ) : (
+          <Btn onClick={onClose}>关闭</Btn>
+        )
+      }
+    >
+      <div className="gy-memes-form">
+        <label>
+          <span>规则名称</span>
+          <input
+            maxLength={100}
+            value={name}
+            disabled={!canEdit}
+            onChange={(e) => setName(e.target.value)}
           />
-          <button type="submit" className="al-btn dark">
-            发送
-          </button>
-        </form>
+        </label>
+        <label>
+          <span>规则内容</span>
+          <textarea
+            rows={8}
+            maxLength={10000}
+            value={content}
+            disabled={!canEdit}
+            onChange={(e) => setContent(e.target.value)}
+          />
+        </label>
+        <label className="gy-check">
+          <input
+            type="checkbox"
+            checked={enabled}
+            disabled={!canEdit}
+            onChange={(e) => setEnabled(e.target.checked)}
+          />
+          <span>启用（写脚本和出片时带上这条规则）</span>
+        </label>
+        {err && (
+          <p className="gy-memes-err" role="alert">
+            {err}
+          </p>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }

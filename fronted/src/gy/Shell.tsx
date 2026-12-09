@@ -1,7 +1,10 @@
-import GySelect from './Select';
 import { useEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { LogOut, PanelLeft, Plus, Receipt } from 'lucide-react';
+import { PanelLeft } from 'lucide-react';
+import '../dz/dz.css';
+import '../dz/shell.css';
+import '../dz/extra.css';
+import { I } from '../dz/Icon';
 import type { Client } from '../types';
 import ProductSidebar from '../pages/products/Sidebar';
 import ReferenceSidebar from '../pages/references/Sidebar';
@@ -73,6 +76,23 @@ const matchOf = (pathname: string) => {
 };
 export const sectionOf = (pathname: string) => matchOf(pathname) ?? SECTIONS[1];
 
+/**
+ * 已按设计稿「光影云-前端」一比一重做的页面：左栏和内容区由页面自己按稿渲染（.dz-view），
+ * 内容区在顶栏下面单独滚动，和稿一致。其余旧页面仍用下面的旧框架左栏。
+ */
+const DZ_PAGES: ((p: string) => boolean)[] = [
+  (p) => p === '/home',
+  (p) => p === '/',
+  (p) => p === '/products' || p === '/products/',
+  (p) => p === '/references' || p === '/references/',
+  (p) => p === '/asset-library',
+  (p) => p === '/products/new',
+  (p) => p === '/knowledge',
+  (p) => ['/team', '/team/new', '/team/roles', '/team/workload'].includes(p),
+  (p) => p.startsWith('/p/') && p !== '/p/new' && !p.slice(3).includes('/'),
+];
+export const isDzPage = (pathname: string) => DZ_PAGES.some((t) => t(pathname));
+
 function readCollapsed() {
   try {
     return localStorage.getItem('gy-side-collapsed') === '1';
@@ -111,6 +131,7 @@ export default function Shell({
   /** 费用明细等不属于任何栏目的页面，顶部不高亮 */
   const activeKey = matchOf(pathname)?.key;
   /** 这些页面自带左侧分类，不显示框架左栏 */
+  const dz = isDzPage(pathname);
   const bare =
     ['/asset-library', '/knowledge', '/billing', '/create'].some((p) => pathname.startsWith(p)) ||
     pathname === '/products' ||
@@ -126,27 +147,38 @@ export default function Shell({
   };
   return (
     <div
-      className={`gy gy-app${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}
+      className={`dz gy gy-app${dz ? ' dz-fixed' : ''}${collapsed ? ' gy-collapsed' : ''}${bare ? ' gy-bare' : ''}`}
       data-section={section.key}
     >
-      <header className="gy-top gy-new">
-        <Link to="/home" className="gy-wordmark" aria-label="光影云首页">
-          <span className="gy-mark" aria-hidden="true" />
-          <span>
-            光影<em>云</em>
-          </span>
-        </Link>
-        <nav className="gy-tnav" aria-label="主栏目">
-          {SECTIONS.map((s) => (
-            <Link key={s.key} to={s.home} aria-current={s.key === activeKey ? 'page' : undefined}>
-              {s.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="gy-top-right">
-          <span className="gy-client">
-            客户
-            <GySelect
+      <header className="shell-top">
+        <div className="st-left">
+          <Link to="/home" className="brand" aria-label="光影云首页">
+            <img className="brand-logo" src="/logo.svg" alt="" />
+            <span>光影云</span>
+          </Link>
+          <nav className="tnav" aria-label="主栏目">
+            {SECTIONS.map((s) => (
+              <Link
+                key={s.key}
+                to={s.home}
+                className={`tnav-item${s.key === activeKey ? ' is-active' : ''}`}
+                aria-current={s.key === activeKey ? 'page' : undefined}
+              >
+                {s.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="st-right">
+          <Link className="queue-entry" to="/queue" aria-label="任务队列" title="任务队列">
+            <I n="layers" size="sm" />
+          </Link>
+          <label className="client-switch" title="切换客户">
+            <span className="client-label">客户</span>
+            <span className="client-name">{client.name}</span>
+            <I n="chev-d" size="sm" />
+            <select
+              className="client-select"
               aria-label="切换客户"
               value={client.id}
               onChange={(e) => onSwitch(e.target.value)}
@@ -156,90 +188,89 @@ export default function Shell({
                   {c.name}
                 </option>
               ))}
-            </GySelect>
-            {canCreateClient && (
-              <button
-                type="button"
-                className="gy-icon-btn"
-                aria-label="新建客户"
-                title="新建客户"
-                onClick={onCreateClient}
-              >
-                <Plus size={14} />
-              </button>
-            )}
-          </span>
+            </select>
+          </label>
           <UserMenu
             name={displayName ?? username}
             username={username}
             roleLabel={roleLabel}
             team={client.name}
+            canCreateClient={canCreateClient}
+            onCreateClient={onCreateClient}
             onLogout={onLogout}
           />
         </div>
       </header>
-      <div className="gy-body">
-        {!bare && (
-          <aside className="gy-side gy-new" aria-label={`${section.label}导航`}>
-            <div className="gy-side-toggle">
-              <button
-                type="button"
-                aria-label={collapsed ? '展开左栏' : '收起左栏'}
-                aria-expanded={!collapsed}
-                onClick={toggle}
-              >
-                <PanelLeft size={16} />
-              </button>
-            </div>
-            {section.key === 'home' ? (
-              <HomeSidebar />
-            ) : section.key === 'proj' ? (
-              <ProjectSidebar />
-            ) : section.key === 'goods' ? (
-              <ProductSidebar />
-            ) : section.key === 'refs' ? (
-              <ReferenceSidebar />
-            ) : section.key === 'assets' ? (
-              <LibrarySidebar />
-            ) : section.key === 'launch' ? (
-              <LaunchSidebar />
-            ) : section.key === 'team' ? (
-              <TeamSidebar />
-            ) : (
-              <>
-                <nav className="gy-snav" aria-label={`${section.label}子页面`}>
-                  {section.groups?.map(([group, items]) => (
-                    <div key={group} style={{ display: 'contents' }}>
-                      <div className="g">{group}</div>
-                      {items.map((it) => {
-                        const active = [it.to, ...(it.also ?? [])].some((p) => within(pathname, p));
-                        return (
-                          <Link
-                            key={it.to}
-                            to={it.to}
-                            title={it.label}
-                            aria-current={active ? 'page' : undefined}
-                          >
-                            <it.icon size={16} aria-hidden="true" />
-                            <span className="lbl">{it.label}</span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  ))}
-                </nav>
-                <div className="gy-side-foot">
-                  <b>{client.name}</b>
-                  {client.category}
-                </div>
-              </>
-            )}
-          </aside>
-        )}
-        <main className={`gy-main${pathname === '/home' ? ' gy-main-home' : ''}`} key={client.id}>
+      {dz ? (
+        <div className="shell-main" key={client.id}>
           {children}
-        </main>
-      </div>
+        </div>
+      ) : (
+        <div className="gy-body">
+          {!bare && (
+            <aside className="gy-side gy-new" aria-label={`${section.label}导航`}>
+              <div className="gy-side-toggle">
+                <button
+                  type="button"
+                  aria-label={collapsed ? '展开左栏' : '收起左栏'}
+                  aria-expanded={!collapsed}
+                  onClick={toggle}
+                >
+                  <PanelLeft size={16} />
+                </button>
+              </div>
+              {section.key === 'home' ? (
+                <HomeSidebar />
+              ) : section.key === 'proj' ? (
+                <ProjectSidebar />
+              ) : section.key === 'goods' ? (
+                <ProductSidebar />
+              ) : section.key === 'refs' ? (
+                <ReferenceSidebar />
+              ) : section.key === 'assets' ? (
+                <LibrarySidebar />
+              ) : section.key === 'launch' ? (
+                <LaunchSidebar />
+              ) : section.key === 'team' ? (
+                <TeamSidebar />
+              ) : (
+                <>
+                  <nav className="gy-snav" aria-label={`${section.label}子页面`}>
+                    {section.groups?.map(([group, items]) => (
+                      <div key={group} style={{ display: 'contents' }}>
+                        <div className="g">{group}</div>
+                        {items.map((it) => {
+                          const active = [it.to, ...(it.also ?? [])].some((p) =>
+                            within(pathname, p),
+                          );
+                          return (
+                            <Link
+                              key={it.to}
+                              to={it.to}
+                              title={it.label}
+                              aria-current={active ? 'page' : undefined}
+                            >
+                              <it.icon size={16} aria-hidden="true" />
+                              <span className="lbl">{it.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </nav>
+                  <div className="gy-side-foot">
+                    <b>{client.name}</b>
+                    {client.category}
+                  </div>
+                </>
+              )}
+            </aside>
+          )}
+          <main className={`gy-main${pathname === '/home' ? ' gy-main-home' : ''}`} key={client.id}>
+            {children}
+          </main>
+        </div>
+      )}
     </div>
   );
 }
@@ -249,18 +280,22 @@ export function Legacy({ page }: { page: ReactNode }) {
   return <div className="gy-legacy">{page}</div>;
 }
 
-/** 头像菜单（参考 Wellflow）：姓名 · 角色、所属客户、费用明细、退出登录 */
+/** 头像菜单（设计稿 .ume）：姓名、角色 · 客户、费用明细、新建客户（管理员）、退出登录 */
 function UserMenu({
   name,
   username,
   roleLabel,
   team,
+  canCreateClient,
+  onCreateClient,
   onLogout,
 }: {
   name: string;
   username: string;
   roleLabel?: string;
   team: string;
+  canCreateClient: boolean;
+  onCreateClient: () => void;
   onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -279,32 +314,45 @@ function UserMenu({
     };
   }, [open]);
   return (
-    <div className="gy-user" ref={ref}>
+    <div className={`ume${open ? ' is-open' : ''}`} ref={ref}>
       <button
         type="button"
-        className="gy-avatar"
+        className="ume-btn"
         aria-label={`账号菜单：${name}`}
         aria-haspopup="menu"
         aria-expanded={open}
         title={`登录账号 ${username}`}
         onClick={() => setOpen(!open)}
       >
-        {name.slice(0, 1).toUpperCase()}
+        {name.slice(0, 2).toUpperCase()}
       </button>
       {open && (
-        <div className="gy-user-pop" role="menu">
-          <div className="gy-user-h">
+        <div className="ume-pop" role="menu">
+          <div className="ume-head">
             <b>{name}</b>
-            {roleLabel && <span>{roleLabel}</span>}
-            <small>{team}</small>
+            <span>{[roleLabel, team].filter(Boolean).join(' · ')}</span>
           </div>
-          <Link to="/billing" role="menuitem" onClick={() => setOpen(false)}>
-            <Receipt size={15} aria-hidden="true" />
-            费用明细
+          <Link className="ume-item" to="/billing" role="menuitem" onClick={() => setOpen(false)}>
+            <I n="wallet" />
+            <span>费用明细</span>
           </Link>
-          <button type="button" role="menuitem" onClick={onLogout}>
-            <LogOut size={15} aria-hidden="true" />
-            退出登录
+          {canCreateClient && (
+            <button
+              type="button"
+              className="ume-item"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onCreateClient();
+              }}
+            >
+              <I n="plus" />
+              <span>新建客户</span>
+            </button>
+          )}
+          <button type="button" className="ume-item is-danger" role="menuitem" onClick={onLogout}>
+            <I n="chev-l" />
+            <span>退出登录</span>
           </button>
         </div>
       )}

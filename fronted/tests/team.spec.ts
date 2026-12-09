@@ -142,7 +142,7 @@ test.describe('团队管理（本机开发后端）', () => {
     await shot(page, '01-members-real.png');
 
     // 新增成员：确认按钮在顶部操作条
-    await page.locator('.gy-ph').getByRole('button', { name: '新增成员' }).click();
+    await page.locator('.page-head').getByRole('button', { name: '新增成员' }).click();
     await expect(page).toHaveURL(/\/team\/new$/);
     const bar = page.getByRole('toolbar', { name: '这一步的操作' });
     await expect(bar.getByRole('button', { name: '开通账号' })).toBeDisabled();
@@ -204,8 +204,8 @@ test.describe('团队管理（本机开发后端）', () => {
     await login(page, username, pw);
     // 姓名和角色在头像菜单里
     await page.getByRole('button', { name: /^账号菜单/ }).click();
-    await expect(page.locator('.gy-user-h')).toContainText(name);
-    await expect(page.locator('.gy-user-h')).toContainText('投手');
+    await expect(page.locator('.ume-head')).toContainText(name);
+    await expect(page.locator('.ume-head')).toContainText('投手');
     await page.keyboard.press('Escape');
     const options = await page.getByLabel('切换客户').locator('option').allTextContents();
     expect(options.sort()).toEqual([allClients[0].name, allClients[1].name].sort());

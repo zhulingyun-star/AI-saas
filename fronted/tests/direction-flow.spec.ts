@@ -64,7 +64,9 @@ test('框架模式四步：出方向、改格子、多选两个方向、两份�
   await bar(page).getByRole('button', { name: '出 3 套方向' }).click();
   const picks = page.getByRole('button', { name: /^选择方向「/ });
   await expect(picks).toHaveCount(3);
-  await expect(page.locator('.gy-dircard .srcs i.local', { hasText: '模板' }).first()).toBeVisible();
+  await expect(
+    page.locator('.gy-dircard .srcs i.local', { hasText: '模板' }).first(),
+  ).toBeVisible();
   await expect(page.getByText('这些方向不是 AI 写的')).toHaveCount(0);
   await expect(page.getByText(/本地模板/)).toHaveCount(0);
   // 改第 1 套的格子：开头类型和开口第一句；极限词实时标出来
@@ -139,8 +141,12 @@ test('框架模式四步：出方向、改格子、多选两个方向、两份�
   // 列表里的进度
   await page.goto('/');
   await expect(
-    page.getByRole('row', { name: new RegExp(`打开项目 框架验收`) }).first(),
-  ).toContainText('1 个版本');
+    page
+      .getByRole('row', { name: new RegExp(`打开项目 框架验收`) })
+      .first()
+      .getByRole('cell')
+      .nth(5),
+  ).toHaveText('1');
 });
 
 test('简易：新建只建项目；设置 → 自动写方向和分镜 → 出片，每版记下设置', async ({ page }) => {

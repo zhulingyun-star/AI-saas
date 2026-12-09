@@ -104,9 +104,7 @@ export function UnderstandingCard({ anchor }: { anchor: string }) {
         </Btn>
       </CardHead>
       <span className="gy-fine">开头钩子和镜头任务按这里写。点标签改字，回车添加。</span>
-      {!u.hasAnalysis && (
-        <Notice>还没有商品分析，可以手动添加。</Notice>
-      )}
+      {!u.hasAnalysis && <Notice>还没有商品分析，可以手动添加。</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
       <div className={`gy-ukgrid${extracting ? ' busy' : ''}`}>
         {SECTIONS.map(([k, label, hint]) => (

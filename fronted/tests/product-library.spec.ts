@@ -205,6 +205,14 @@ async function mockLibrary(page: Page) {
         state.placement[group] = ((body as Json).folderId as string) ?? null;
         return json({ groupId: group });
       }
+      if (p.endsWith('/spec')) {
+        const b = (body ?? {}) as Json;
+        return json(
+          m === 'PUT'
+            ? { spec: b.spec, revision: Number(b.revision) + 1 }
+            : { spec: {}, revision: 0 },
+        );
+      }
       if (p.endsWith('/review')) {
         state.reviewed[group] = !!(body as Json).reviewed;
         return json(body);
@@ -311,7 +319,7 @@ test('new frame keeps old routes and opens 项目 by default', async ({ page }) 
     '团队管理',
   ]);
   await expect(top.getByRole('link', { name: '项目' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('.gy-wordmark')).toHaveText('光影云');
+  await expect(page.locator('.shell-top .brand')).toHaveText('光影云');
   await expect(page.getByLabel('切换客户')).toHaveValue('c');
   for (const [section, path] of [
     ['参考视频', '/references'],
@@ -343,7 +351,7 @@ test('folders: create two levels, rename, move a product and filter the list', a
   await expect(page.getByRole('row', { name: '查看商品 灰色运动鞋' })).toBeVisible();
   await expect(page.getByRole('row', { name: '查看商品 白T恤' })).toBeVisible();
   const side = page.getByRole('navigation', { name: '商品文件夹' });
-  await side.getByRole('button', { name: '+ 新建文件夹' }).click();
+  await side.getByRole('button', { name: '新建文件夹', exact: true }).click();
   await page.getByLabel('新文件夹名称').fill('鞋靴');
   await page.keyboard.press('Enter');
   await expect(side.getByTitle('鞋靴', { exact: true })).toBeVisible();
@@ -396,13 +404,34 @@ test('new product: fill, upload and analyze, then review and save', async ({ pag
       ['one.png', 'two.png'].map((name) => ({ name, mimeType: 'image/png', buffer: PNG })),
     );
   await page.getByLabel('商品名称').fill('新鞋子');
-  await page.getByLabel('SKU').fill('NEW-1');
+  await page.getByLabel('系列 / SPU 编号').fill('NEW-1');
+  // 设计稿里的档案字段：品牌、品类、性别、一行规格、卖点，提交时一起存
+  await page.getByRole('textbox', { name: /^品牌/ }).fill('新百伦');
+  await page.getByRole('group', { name: '品类' }).getByRole('button', { name: '鞋子' }).click();
+  await page.getByRole('group', { name: '性别' }).getByRole('button', { name: '男女同款' }).click();
+  await page.getByLabel('规格 1 规格名').fill('灰白 · 42 码');
+  await page.getByLabel('规格 1 日常价').fill('599');
+  await page.getByLabel(/商品介绍/).fill('复古廓形，翻毛皮拼接网布，日常通勤都适用');
+  await page.getByRole('button', { name: '拆成短句' }).click();
+  await page.getByRole('button', { name: '翻毛皮拼接网布' }).click();
+  await expect(page.getByLabel('核心卖点 1')).toHaveValue('翻毛皮拼接网布');
   await page.getByRole('button', { name: '把图片2设为封面' }).click();
   await expect(page.getByText('授权')).toHaveCount(0);
-  await expect(page.locator('main')).not.toContainText(/费用|价格|充值|预计/);
+  await expect(page.locator('main')).not.toContainText(/费用|充值|预计/);
   await page.getByRole('button', { name: '分析商品信息' }).click();
   await expect(page).toHaveURL(/\/products\/n1\/review$/, { timeout: 15000 });
   expect(state.uploads).toBe(2);
+  expect(state.writes.find((w) => w.path.endsWith('/product-groups/n1/spec'))?.body).toMatchObject({
+    revision: 0,
+    spec: {
+      brand: '新百伦',
+      spuCode: 'NEW-1',
+      category: '鞋子',
+      gender: '男女同款',
+      skus: [{ spec: '灰白 · 42 码', price: '599', stock: '现货' }],
+      points: ['翻毛皮拼接网布'],
+    },
+  });
   expect(
     state.writes.some(
       (w) => w.path.endsWith('/product-groups/n1/cover') && (w.body as Json).assetId === 'n2',
@@ -497,8 +526,8 @@ test('商品翻页后返回同一筛选和滚动位置，且保留未保存的�
       .or(page.getByRole('textbox', { name: '搜索商品' })),
   ).toHaveValue('分页样本');
   await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
-    'aria-current',
-    'page',
+    'aria-pressed',
+    'true',
   );
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
   await page.goto('/products/a1');

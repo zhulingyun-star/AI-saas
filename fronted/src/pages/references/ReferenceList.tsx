@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Pencil, Play, Plus } from 'lucide-react';
-import { put, request } from '../../api';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { fileUrl, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
-import { Btn, Card, Dialog, EmptyState, Notice, PageHead, SearchBox } from '../../gy/ui';
-import { ListPages, useListNavigation, useListPage } from '../../gy/listNavigation';
-import { folderPath, InlineName } from '../../gy/folders';
+import { Btn, Dialog, Notice } from '../../gy/ui';
+import { useListNavigation, useListPage } from '../../gy/listNavigation';
+import { DzFolderGroup, folderPath, InlineName } from '../../gy/folders';
+import { I } from '../../dz/Icon';
+import { A } from '../../dz/Pager';
+import { useSideCollapse } from '../../dz/useSide';
 import {
-  boardSummary,
+  boardLabel,
+  coverAt,
+  thumbUrl,
   inFolder,
   uploadReference,
   usedText,
@@ -15,8 +19,11 @@ import {
   useRefreshReferences,
   type RefItem,
 } from './data';
-import { RefCover, UploadFields, type UploadDraft } from './parts';
+import { UploadFields, type UploadDraft } from './parts';
 import HotMemes from './HotMemes';
+
+const RANKS = ['带货爆款', '近期飙升', '点赞榜', '抖音', '蝉妈妈'];
+const SIZES = [12, 24];
 
 export default function ReferenceList() {
   const { client, notify } = useWorkspace();
@@ -24,40 +31,59 @@ export default function ReferenceList() {
   const [params, setParams] = useSearchParams();
   const { folders, refs, analysisEnabled, isPending, error } = useReferenceLibrary();
   const refresh = useRefreshReferences();
+  const [collapsed, toggleSide] = useSideCollapse('references');
   const query = params.get('q') ?? '';
-  const setQuery = (value: string) => {
+  const set = (changes: Record<string, string | null>, replace = true) => {
     const next = new URLSearchParams(params);
     next.delete('page');
-    if (value) next.set('q', value);
-    else next.delete('q');
-    setParams(next, { replace: true });
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    setParams(next, { replace });
   };
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [rank, setRank] = useState(RANKS[0]);
+  const [dropFile, setDropFile] = useState<File | null>(null);
+  const [over, setOver] = useState(false);
   const folder = params.get('folder') ?? 'all';
   const folderObj = folders.find((f) => f.id === folder);
+  // 默认是稿里的「爆款选片」；选了文件夹、搜索或点「我的参考视频」就是自己的参考库
+  const mine = params.get('view') === 'mine' || folder !== 'all';
   const inView = inFolder(refs, folders, folder);
   const q = query.trim().toLowerCase();
-  const rows = inView.filter((r) => !q || `${r.name} ${r.fileName}`.toLowerCase().includes(q));
-  const page = useListPage(rows, 10);
+  const rows = inView.filter(
+    (r) => !q || `${r.name} ${r.fileName} ${r.hook ?? ''}`.toLowerCase().includes(q),
+  );
+  const size = SIZES.includes(Number(params.get('size'))) ? Number(params.get('size')) : SIZES[0];
+  const page = useListPage(rows, size);
   const list = useListNavigation(!isPending);
-  const title = folderObj
-    ? folderPath(folders, folderObj.id)
-    : folder === 'unfiled'
-      ? '未分类'
-      : '全部参考视频';
+  const title = !mine
+    ? '爆款选片'
+    : folderObj
+      ? folderPath(folders, folderObj.id)
+      : folder === 'unfiled'
+        ? '未分类'
+        : '我的参考视频';
   const uploading = params.get('upload') === '1';
-  const openUpload = () =>
+  const openUpload = (file: File | null = null) => {
+    setDropFile(file);
     setParams((p) => {
       const next = new URLSearchParams(p);
       next.set('upload', '1');
       return next;
     });
+  };
   const closeUpload = () =>
     setParams((p) => {
       const next = new URLSearchParams(p);
       next.delete('upload');
       return next;
     });
+  const open = (r: RefItem) => {
+    list.remember();
+    navigate(`/references/${r.assetId}`, { state: list.state });
+  };
 
   const rename = async (r: RefItem, value: string | null) => {
     setRenaming(null);
@@ -73,109 +99,315 @@ export default function ReferenceList() {
       notify((e as Error).message);
     }
   };
-
-  return (
-    <div className="gy-page gy-new gy-reference-list">
-      <PageHead
-        title={
-          <>
-            {title}
-            <span className="gy-ph-count" aria-hidden="true">
-              {inView.length}
-            </span>
-          </>
-        }
+  const stPill = (r: RefItem) => {
+    const b = r.storyboard;
+    const [label, tone] = boardLabel(b);
+    if (b.hasReport) return <span className="st-pill st-done">已拆解 · {b.shotCount ?? 0} 镜</span>;
+    return (
+      <span
+        className={`st-pill ${tone === 'check' ? 'st-doing' : tone === 'bad' ? 'st-bad' : 'st-todo'}`}
       >
-        <Btn variant="primary" onClick={openUpload}>
-          <Plus size={14} aria-hidden="true" />
-          上传参考视频
-        </Btn>
-      </PageHead>
-      <div className="gy-toolbar">
-        <span className="gy-muted">
-          {q ? `找到 ${rows.length} 条` : `${inView.length} 条`}
-          {folderObj ? ` · 文件夹「${folderObj.name}」` : ''}
-        </span>
-        <SearchBox
-          label="搜索参考视频"
-          placeholder="搜索参考视频名称"
-          value={query}
-          onChange={setQuery}
-        />
+        {label}
+      </span>
+    );
+  };
+  const empty = error
+    ? `参考视频库加载失败：${(error as Error).message}`
+    : isPending
+      ? '正在加载参考视频…'
+      : !refs.length
+        ? '还没有参考视频，点左上「上传参考视频」'
+        : q
+          ? `没有找到“${query.trim()}”`
+          : '这个文件夹还没有参考视频';
+
+  const table = (
+    <div className="ref-table" role="list" aria-label="参考视频">
+      <div className="ref-row head" aria-hidden="true">
+        <span className="ref-cell">参考视频</span>
+        <span className="ref-cell">文件夹</span>
+        <span className="ref-cell">时长</span>
+        <span className="ref-cell">拆解状态</span>
+        <span className="ref-cell">已用项目</span>
+        <span className="ref-cell">操作</span>
       </div>
-      {error ? (
-        <Notice tone="error" title="参考视频库加载失败">
-          {(error as Error).message}
-        </Notice>
-      ) : isPending ? (
-        <Card pad>
-          <span className="gy-muted">正在加载参考视频…</span>
-        </Card>
-      ) : !refs.length ? (
-        <Card>
-          <EmptyState title="还没有参考视频" icon={<Play size={22} />}>
-            <Btn variant="primary" onClick={openUpload}>
-              <Plus size={14} aria-hidden="true" />
-              上传参考视频
-            </Btn>
-          </EmptyState>
-        </Card>
-      ) : (
-        <div className="gy-rgrid" role="list" aria-label="参考视频">
-          {page.rows.map((r) => (
-            <div className="gy-rcard" role="listitem" key={r.assetId}>
+      {page.rows.map((r) => (
+        <div className="ref-row" role="listitem" key={r.assetId}>
+          <span className="ref-cell file">
+            <RefThumb item={r} />
+            {renaming === r.assetId ? (
+              <InlineName
+                label="参考视频名称"
+                initial={r.name}
+                maxLength={60}
+                className="side-rename"
+                onDone={(v) => void rename(r, v)}
+              />
+            ) : (
               <button
                 type="button"
-                className="gy-rcard-open"
+                className="ref-open"
                 aria-label={`查看参考视频 ${r.name}`}
-                onClick={() => {
-                  list.remember();
-                  navigate(`/references/${r.assetId}`, { state: list.state });
-                }}
+                title={`${r.name}\n${r.fileName}`}
+                onClick={() => open(r)}
               >
-                <RefCover item={r} />
-                {renaming !== r.assetId && (
-                  <span style={{ minWidth: 0 }}>
-                    <b title={r.name}>{r.name}</b>
-                    <small>
-                      {boardSummary(r)} · {folderPath(folders, r.folderId)}
-                    </small>
-                    <small className={r.usedBy.length ? 'use' : ''}>{usedText(r)}</small>
-                  </span>
-                )}
+                {r.name}
               </button>
-              {renaming === r.assetId ? (
-                <InlineName
-                  label="参考视频名称"
-                  initial={r.name}
-                  maxLength={60}
-                  onDone={(v) => void rename(r, v)}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className="gy-rn"
-                  aria-label={`重命名 ${r.name}`}
-                  title="重命名"
-                  onClick={() => setRenaming(r.assetId)}
-                >
-                  <Pencil size={14} />
-                </button>
-              )}
-            </div>
-          ))}
-          {!rows.length && (
-            <span className="gy-muted" style={{ gridColumn: '1 / -1', padding: '12px 0' }}>
-              {q ? `没有找到“${query.trim()}”` : '这个文件夹还没有参考视频'}
-            </span>
-          )}
+            )}
+            {renaming !== r.assetId && (
+              <button
+                type="button"
+                className="ref-rn"
+                aria-label={`重命名 ${r.name}`}
+                title="重命名"
+                onClick={() => setRenaming(r.assetId)}
+              >
+                <I n="edit" size="xs" />
+              </button>
+            )}
+          </span>
+          <span className="ref-cell">{folderPath(folders, r.folderId)}</span>
+          <span className="ref-cell num">
+            {r.storyboard.duration ? `${Math.round(r.storyboard.duration)}s` : '—'}
+          </span>
+          <span className="ref-cell">{stPill(r)}</span>
+          <span className="ref-cell num" title={usedText(r)}>
+            {r.usedBy.length}
+          </span>
+          <span className="ref-cell">
+            <Link className="act-link" to={`/p/new?mode=remake&reference=${r.assetId}`}>
+              去复刻
+              <I n="chev-r" size="xs" />
+            </Link>
+          </span>
         </div>
-      )}
-      <ListPages {...page} />
-      {!folderObj && !q && <HotMemes />}
+      ))}
+      {!page.rows.length && <div className="ref-row is-empty">{empty}</div>}
+    </div>
+  );
+  const pager = !!rows.length && (
+    <nav className="pager" aria-label="翻页">
+      <span className="pager-total num">
+        共 {page.count} 条 · 第 {page.start + 1}–{page.end} 条
+      </span>
+      <div className="pager-pages">
+        <A
+          className="pg-item pg-nav"
+          label="上一页"
+          disabled={page.page <= 1}
+          onClick={() => page.go(page.page - 1)}
+        >
+          <I n="chev-l" size="sm" />
+        </A>
+        {Array.from({ length: page.pages }, (_, i) => i + 1)
+          .filter((n) => n === 1 || n === page.pages || Math.abs(n - page.page) <= 1)
+          .map((n, i, arr) => (
+            <span key={n} style={{ display: 'contents' }}>
+              {i > 0 && n - arr[i - 1] > 1 && <span className="pg-ellipsis">…</span>}
+              <A
+                className={`pg-item num${n === page.page ? ' is-active' : ''}`}
+                label={`第 ${n} 页`}
+                pressed={n === page.page}
+                onClick={() => page.go(n)}
+              >
+                {n}
+              </A>
+            </span>
+          ))}
+        <A
+          className="pg-item pg-nav"
+          label="下一页"
+          disabled={page.page >= page.pages}
+          onClick={() => page.go(page.page + 1)}
+        >
+          <I n="chev-r" size="sm" />
+        </A>
+      </div>
+      <div className="pager-size" role="group" aria-label="每页条数">
+        {SIZES.map((n) => (
+          <A
+            key={n}
+            className={`ps-item num${n === size ? ' is-active' : ''}`}
+            pressed={n === size}
+            onClick={() => set({ size: n === SIZES[0] ? null : String(n) })}
+          >
+            {n}
+          </A>
+        ))}
+        <span className="ps-label">条/页</span>
+      </div>
+    </nav>
+  );
+
+  return (
+    <section className="dz-view view-references">
+      <div className={`body-frame${collapsed ? ' is-collapsed' : ''}`}>
+        <aside className="sidebar">
+          <div className="side-head">
+            <button
+              type="button"
+              className="side-tool"
+              aria-label={collapsed ? '展开左栏' : '收起左栏'}
+              aria-expanded={!collapsed}
+              onClick={toggleSide}
+            >
+              <I n={collapsed ? 'chev-r' : 'chev-l'} />
+            </button>
+            <span className="side-tool is-pinned" title="左栏已固定">
+              <I n="pin" />
+            </span>
+          </div>
+          <button type="button" className="upload-btn" onClick={() => openUpload()}>
+            <I n="plus" size="sm" />
+            <span>上传参考视频</span>
+          </button>
+          <label
+            className={`dropzone${over ? ' is-over' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setOver(true);
+            }}
+            onDragLeave={() => setOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setOver(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) openUpload(f);
+            }}
+          >
+            <I n="upload" />
+            <span className="dz-title">拖拽上传参考视频</span>
+            <span className="dz-meta">mp4 / mov / webm</span>
+            <input
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              className="sr-only"
+              aria-label="拖拽或选择参考视频"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (f) openUpload(f);
+              }}
+            />
+          </label>
+          <div className="side-divider" />
+          <div className="side-sec">
+            <div className="side-sec-head">
+              <I n="chev-d" size="xs" />
+              <span>视频来源</span>
+            </div>
+            <button
+              type="button"
+              className={`side-item${!mine ? ' is-active' : ''}`}
+              aria-current={!mine ? 'true' : undefined}
+              onClick={() => set({ view: null, folder: null })}
+            >
+              <I n="flame" />
+              <span className="lbl">爆款选片</span>
+              <span className="cnt num">0</span>
+            </button>
+            <button
+              type="button"
+              className={`side-item${mine && folder === 'all' ? ' is-active' : ''}`}
+              aria-current={mine && folder === 'all' ? 'true' : undefined}
+              onClick={() => set({ view: 'mine', folder: null })}
+            >
+              <I n="film" />
+              <span className="lbl">我的参考视频</span>
+              <span className="cnt num">{refs.length}</span>
+            </button>
+          </div>
+          <nav aria-label="参考视频文件夹">
+            <DzFolderGroup
+              title="参考文件夹"
+              folders={folders}
+              current={folder}
+              onSelect={(f) => set({ view: 'mine', folder: f === 'all' ? null : f })}
+              count={(id) => inFolder(refs, folders, id).length}
+              unfiled={refs.filter((r) => !r.folderId).length}
+              endpoint={`/clients/${client.id}/reference-folders`}
+              onChanged={refresh}
+            />
+          </nav>
+        </aside>
+
+        <main className="stage">
+          <div className="stage-head">
+            <h1 className="stage-title">
+              {title}{' '}
+              <span className="cnt num" aria-hidden="true">
+                {mine ? inView.length : 0}
+              </span>
+            </h1>
+            <div className="view-switch" role="group" aria-label="视图">
+              <A
+                className={`vs-item${!mine ? ' is-active' : ''}`}
+                pressed={!mine}
+                onClick={() => set({ view: null, folder: null })}
+              >
+                爆款选片
+              </A>
+              <A
+                className={`vs-item${mine ? ' is-active' : ''}`}
+                pressed={mine}
+                onClick={() => set({ view: 'mine' })}
+              >
+                我的参考库
+              </A>
+            </div>
+          </div>
+          <div className="rank-bar">
+            {!mine &&
+              RANKS.map((r) => (
+                <A
+                  key={r}
+                  className={`rank-pill${rank === r ? ' is-active' : ''}`}
+                  pressed={rank === r}
+                  onClick={() => setRank(r)}
+                >
+                  {r}
+                </A>
+              ))}
+            <label className="refs-search">
+              <I n="search" size="sm" />
+              <input
+                aria-label="搜索参考视频"
+                placeholder="搜索参考视频或钩子"
+                value={query}
+                onChange={(e) =>
+                  set({ q: e.target.value, view: e.target.value ? 'mine' : params.get('view') })
+                }
+              />
+            </label>
+          </div>
+
+          {!mine && (
+            <>
+              <HotMemes />
+              <div className="hot-empty">
+                <I n="flame" />
+                <b>「{rank}」还没有数据</b>
+                <span>
+                  爆款选片要接入抖音 / 蝉妈妈的带货榜单，目前还没接入。先用自己上传的参考视频。
+                </span>
+              </div>
+              <section className="mine-sec">
+                <div className="mine-head">
+                  <b className="mine-title">我的参考视频</b>
+                  <span className="mine-cnt num">共 {refs.length} 条</span>
+                </div>
+                {table}
+              </section>
+            </>
+          )}
+          {mine && table}
+          {pager}
+        </main>
+      </div>
       {uploading && (
         <UploadDialog
           defaultFolder={folderObj?.id ?? ''}
+          initialFile={dropFile}
           onClose={closeUpload}
           onDone={(id) => {
             closeUpload();
@@ -185,7 +417,24 @@ export default function ReferenceList() {
           analysisEnabled={analysisEnabled}
         />
       )}
-    </div>
+    </section>
+  );
+}
+
+/** 表格里的小封面：拆解过就取镜头里的一帧，没拆解就用视频第 0.5 秒 */
+function RefThumb({ item }: { item: RefItem }) {
+  const { client } = useWorkspace();
+  const at = coverAt(item.storyboard);
+  return at !== null ? (
+    <img className="ref-thumb" src={thumbUrl(client.id, item.assetId, at)} alt="" loading="lazy" />
+  ) : (
+    <video
+      className="ref-thumb"
+      src={`${fileUrl(client.id, item.assetId)}#t=0.5`}
+      preload="metadata"
+      muted
+      playsInline
+    />
   );
 }
 
@@ -197,11 +446,13 @@ async function fetchRevision(clientId: string, assetId: string) {
 /** 上传参考视频弹窗：上传后进详情页看拆解进度。 */
 function UploadDialog({
   defaultFolder,
+  initialFile,
   onClose,
   onDone,
   analysisEnabled,
 }: {
   defaultFolder: string;
+  initialFile?: File | null;
   onClose: () => void;
   onDone: (assetId: string) => void;
   analysisEnabled: boolean;
@@ -209,7 +460,7 @@ function UploadDialog({
   const { client, notify } = useWorkspace();
   const { folders } = useReferenceLibrary();
   const [draft, setDraft] = useState<UploadDraft>({
-    file: null,
+    file: initialFile ?? null,
     name: '',
     folderId: defaultFolder,
   });

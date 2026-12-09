@@ -609,9 +609,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
                     <dd>{s.camera || <em>还没写</em>}</dd>
                     <dt>画面</dt>
                     <dd>
-                      {s.visual || (
-                        <em className="miss">未填写：点击「编辑分镜」补充本镜画面</em>
-                      )}
+                      {s.visual || <em className="miss">未填写：点击「编辑分镜」补充本镜画面</em>}
                     </dd>
                     <dt>新台词</dt>
                     <dd className="nl">

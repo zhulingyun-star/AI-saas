@@ -83,7 +83,9 @@ export default function MemberNew() {
           </>
         }
       >
-        {problems.length ? `待补充：${problems.join('、')}` : `开通一个「${roleOf(role).label}」账号`}
+        {problems.length
+          ? `待补充：${problems.join('、')}`
+          : `开通一个「${roleOf(role).label}」账号`}
       </TopBar>
       {err && <Notice tone="error">{err}</Notice>}
       <div className="gy-tm-newgrid">

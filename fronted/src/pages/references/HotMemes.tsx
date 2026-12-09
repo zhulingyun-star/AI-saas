@@ -1,74 +1,104 @@
 import { useState } from 'react';
-import { Flame, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Trash2 } from 'lucide-react';
+import { I } from '../../dz/Icon';
 import { post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Dialog } from '../../gy/ui';
 import { useCanEditKnowledge, useMemes, useRefreshLists, type Meme } from '../knowledge/lists';
 
 /**
- * 热梗 TOP 10（设计稿参考视频页右侧那块）。
- * 没有接任何外部热榜：团队自己维护当下的热梗、梗是什么意思、适合什么商品，排在前面的靠前。
+ * 抖音热梗 TOP 10（设计稿 .meme-section）：两列可展开的卡片，展开看梗解释、爆点与适配、标签。
+ * 没有接任何外部热榜，热度和涨幅没有数据来源所以不显示；团队自己维护，排在前面的靠前。
  */
 export default function HotMemes() {
   const q = useMemes();
   const canEdit = useCanEditKnowledge();
   const [editing, setEditing] = useState<Meme | 'new' | null>(null);
   const items = (q.data ?? []).slice(0, 10);
+  const latest = items
+    .map((m) => m.updatedAt)
+    .sort()
+    .pop();
   return (
-    <section className="gy-memes" aria-label="热梗">
-      <header>
-        <Flame size={15} aria-hidden="true" />
-        <h2>热梗 TOP 10</h2>
-        <span className="gy-muted">团队手动维护 · 没有接抖音热榜</span>
+    <section className="meme-section" aria-label="热梗">
+      <div className="meme-head">
+        <h2 className="card-title">
+          <I n="flame" size="sm" className="meme-flame" />
+          抖音热梗 TOP 10
+        </h2>
+        <small>团队手动维护 · 点击条目展开梗解释与适配建议</small>
+        <span className="meme-updated num">
+          {latest ? `${shortDate(latest)} 更新` : '没有接抖音热榜'}
+        </span>
         {canEdit && (
-          <Btn onClick={() => setEditing('new')}>
-            <Plus size={14} aria-hidden="true" />
+          <button type="button" className="meme-add" onClick={() => setEditing('new')}>
+            <I n="plus" size="xs" />
             加一条热梗
-          </Btn>
+          </button>
         )}
-      </header>
+      </div>
       {q.error ? (
-        <p className="gy-muted">热梗加载失败：{(q.error as Error).message}</p>
+        <p className="meme-empty">热梗加载失败：{(q.error as Error).message}</p>
       ) : items.length ? (
-        <ol className="gy-memes-list">
+        <div className="meme-grid">
           {items.map((m, i) => (
-            <li key={m.id}>
-              <span className="gy-memes-no num" data-top={i < 3 || undefined}>
-                {i + 1}
-              </span>
-              <div>
-                <b>{m.name}</b>
-                {m.meaning && <p>{m.meaning}</p>}
+            <details
+              key={m.id}
+              className={`meme-card${i < 3 ? ' is-top3' : ''}`}
+              open={i === 0 || undefined}
+            >
+              <summary>
+                <span className="meme-rank num">{i + 1}</span>
+                <span className="meme-name">{m.name}</span>
+                <I n="chev-d" size="sm" className="meme-chev" />
+              </summary>
+              <div className="meme-body">
+                {m.meaning && (
+                  <p className="meme-desc">
+                    <b>梗解释：</b>
+                    {m.meaning}
+                  </p>
+                )}
                 {m.fit && (
-                  <p className="fit">
-                    <em>适合</em>
+                  <p className="meme-desc">
+                    <b>爆点与适配：</b>
                     {m.fit}
                   </p>
                 )}
                 {!!m.tags.length && (
-                  <span className="gy-memes-tags">
+                  <div className="meme-tags">
                     {m.tags.map((t) => (
-                      <i key={t}>{t}</i>
+                      <span key={t} className="meme-tag">
+                        {t}
+                      </span>
                     ))}
-                  </span>
+                  </div>
                 )}
+                <div className="meme-foot">
+                  {canEdit ? (
+                    <button
+                      type="button"
+                      className="meme-rel"
+                      aria-label={`修改热梗 ${m.name}`}
+                      onClick={() => setEditing(m)}
+                    >
+                      修改
+                    </button>
+                  ) : (
+                    <span className="meme-rel">{m.createdBy}</span>
+                  )}
+                  <Link className="meme-link" to="/p/new?mode=remake">
+                    去复刻 ›
+                  </Link>
+                </div>
               </div>
-              {canEdit && (
-                <button
-                  type="button"
-                  className="gy-icon-btn"
-                  aria-label={`修改热梗 ${m.name}`}
-                  onClick={() => setEditing(m)}
-                >
-                  <Pencil size={14} />
-                </button>
-              )}
-            </li>
+            </details>
           ))}
-        </ol>
+        </div>
       ) : (
         !q.isPending && (
-          <p className="gy-muted">
+          <p className="meme-empty">
             还没有热梗。{canEdit ? '把最近刷到的热梗记下来，写脚本时一起参考。' : ''}
           </p>
         )
@@ -80,7 +110,12 @@ export default function HotMemes() {
   );
 }
 
-function MemeDialog({ meme, onClose }: { meme: Meme | null; onClose: () => void }) {
+const shortDate = (v: string) => {
+  const d = new Date(/[zZ]|[+-]dd:?dd$/.test(v) ? v : v + 'Z');
+  return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}月${d.getDate()}日`;
+};
+
+export function MemeDialog({ meme, onClose }: { meme: Meme | null; onClose: () => void }) {
   const { client, notify } = useWorkspace();
   const refresh = useRefreshLists();
   const [name, setName] = useState(meme?.name ?? '');
@@ -97,7 +132,10 @@ function MemeDialog({ meme, onClose }: { meme: Meme | null; onClose: () => void 
       name: name.trim(),
       meaning,
       fit,
-      tags: tags.split(/[\s,，、]+/).filter(Boolean).slice(0, 8),
+      tags: tags
+        .split(/[\s,，、]+/)
+        .filter(Boolean)
+        .slice(0, 8),
       revision: meme?.revision ?? 0,
     };
     try {
@@ -165,7 +203,11 @@ function MemeDialog({ meme, onClose }: { meme: Meme | null; onClose: () => void 
         </label>
         <label>
           <span>标签（空格隔开）</span>
-          <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="反差 剧情 口播" />
+          <input
+            value={tags}
+            onChange={(e) => setTags(e.target.value)}
+            placeholder="反差 剧情 口播"
+          />
         </label>
         {err && (
           <p className="gy-memes-err" role="alert">

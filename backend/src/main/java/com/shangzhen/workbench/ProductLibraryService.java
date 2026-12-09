@@ -26,7 +26,7 @@ public class ProductLibraryService {
     public ProductLibraryService(Store s,MediaService media,ProductAnalysisService analysis,AiService ai){this.s=s;this.media=media;this.analysis=analysis;this.ai=ai;this.folderRules=new LibraryFolders(s,"product_folders","product_profiles","商品",RESERVED);}
 
     public record Persona(String id,String name,String pain,String want,String tone,String scene,String worry,List<String> hooks,int revision) {}
-    private final RowMapper<Map<String,Object>> profileRows=(r,n)->{Map<String,Object> m=new HashMap<>();m.put("group_id",r.getString("group_id"));m.put("folder_id",r.getString("folder_id"));m.put("confirmed_json",r.getString("confirmed_json"));m.put("reviewed_analysis_at",r.getString("reviewed_analysis_at"));m.put("personas_initialized",r.getBoolean("personas_initialized"));return m;};
+    private final RowMapper<Map<String,Object>> profileRows=(r,n)->{Map<String,Object> m=new HashMap<>();m.put("group_id",r.getString("group_id"));m.put("folder_id",r.getString("folder_id"));m.put("confirmed_json",r.getString("confirmed_json"));m.put("reviewed_analysis_at",r.getString("reviewed_analysis_at"));m.put("personas_initialized",r.getBoolean("personas_initialized"));m.put("spec_json",r.getString("spec_json"));m.put("spec_revision",r.getInt("spec_revision"));return m;};
     private final RowMapper<Map<String,Object>> understandingRows=(r,n)->Map.of("content_json",r.getString("content_json"),"source",r.getString("source"),"edited_count",r.getInt("edited_count"),"revision",r.getInt("revision"));
     private final RowMapper<Persona> personas=this::persona;
     private Persona persona(java.sql.ResultSet r,int n) throws java.sql.SQLException {
@@ -69,6 +69,7 @@ public class ProductLibraryService {
             item.put("understandingSaved",understood.contains(group));
             item.put("personaCount",personaCounts.getOrDefault(group,0));
             item.put("projectCount",projects.getOrDefault(entry.getKey(),Set.of()).size());
+            item.put("spec",profile==null?Map.of():s.read(profile.get("spec_json").toString(),SPEC_MAP));
             products.put(entry.getKey(),item);
         }
         return Map.of("folders",fs,"products",products);
@@ -81,7 +82,7 @@ public class ProductLibraryService {
             Map<String,Object> r=(Map<String,Object>)report;
             List<Map<String,String>> provable=rows(r,"provable_points");
             long unverified=provable.stream().filter(p->Objects.toString(p.get("evidence"),"").contains("待验证")).count();
-            out.put("hasReport",true);out.put("category",str(r,"category"));
+            out.put("hasReport",true);out.put("category",str(r,"category"));out.put("audience",str(r,"audience"));
             out.put("confirmCount",strings(r,"confirm").stream().filter(x->!x.endsWith(DONE)).count());out.put("unverifiedCount",unverified);
             out.put("provableCount",provable.size()-unverified);out.put("riskCount",rows(r,"exaggeration_risks").size());
         } else out.put("hasReport",false);
@@ -118,6 +119,52 @@ public class ProductLibraryService {
         String at=reviewed?Objects.toString(current.get("analyzedAt"),""):null;
         s.db.update("UPDATE product_profiles SET confirmed_json=?,reviewed_analysis_at=?,updated_at=? WHERE client_id=? AND group_id=?",s.write(clean),at,Store.now(),client,group);
         return Map.of("confirmed",clean,"reviewed",reviewed);
+    }
+
+    // ---------- 商品档案（新建商品 SPU 时人工填写的字段） ----------
+    private static final TypeReference<Map<String,Object>> SPEC_MAP=new TypeReference<>(){};
+    private static final Set<String> SPEC_TEXT=Set.of("brand","spuCode","category","gender","barcode","painScene","intro","rule");
+    private static final Set<String> SPEC_STOCK=Set.of("现货","预售","缺货");
+    public Map<String,Object> spec(String client,String anchor) {
+        String group=media.ensureProductGroup(client,anchor);
+        Map<String,Object> p=profile(client,group);
+        return Map.of("spec",p==null?Map.of():s.read(p.get("spec_json").toString(),SPEC_MAP),"revision",p==null?0:(Integer)p.get("spec_revision"));
+    }
+    @Transactional
+    public Map<String,Object> saveSpec(String client,String user,String anchor,Map<String,Object> raw,int revision) {
+        if(raw==null) throw Store.bad("商品档案不能为空");
+        Map<String,Object> clean=new LinkedHashMap<>();
+        for(var e:raw.entrySet()) {
+            String k=e.getKey();Object v=e.getValue();
+            if(SPEC_TEXT.contains(k)) clean.put(k,text(v,k.equals("intro")?3000:200));
+            else if(k.equals("points")||k.equals("tones")) {
+                List<String> list=new ArrayList<>();
+                if(v instanceof List<?> l) for(Object x:l) { String t=text(x,200);if(!t.isBlank()) list.add(t); }
+                if(list.size()>(k.equals("points")?3:8)) throw Store.bad(k.equals("points")?"核心卖点最多 3 条":"调性标签最多 8 个");
+                clean.put(k,list);
+            } else if(k.equals("skus")) {
+                List<Map<String,String>> rows=new ArrayList<>();
+                if(v instanceof List<?> l) for(Object x:l) if(x instanceof Map<?,?> m) {
+                    Map<String,String> row=new LinkedHashMap<>();
+                    for(String f:List.of("spec","sku","price","promoPrice","promoEnd")) row.put(f,text(m.get(f),60));
+                    String stock=text(m.get("stock"),10);row.put("stock",SPEC_STOCK.contains(stock)?stock:"现货");
+                    rows.add(row);
+                }
+                if(rows.size()>50) throw Store.bad("规格最多 50 行");
+                clean.put("skus",rows);
+            } else if(k.equals("notify")) clean.put(k,Boolean.TRUE.equals(v));
+            else throw Store.bad("商品档案里有不认识的字段："+k);
+        }
+        String group=media.ensureProductGroup(client,anchor);ensureProfile(client,group);
+        int n=s.db.update("UPDATE product_profiles SET spec_json=?,spec_revision=spec_revision+1,updated_at=? WHERE client_id=? AND group_id=? AND spec_revision=?",s.write(clean),Store.now(),client,group,revision);
+        if(n==0) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"商品档案已被别人改过，刷新后再改");
+        s.audit(client,user,"保存商品档案",Objects.toString(clean.getOrDefault("spuCode",""),""));
+        return Map.of("spec",clean,"revision",revision+1);
+    }
+    private static String text(Object v,int max) {
+        String t=v==null?"":v.toString().trim();
+        if(t.length()>max) throw Store.bad("内容太长（最多 "+max+" 字）");
+        return t;
     }
 
     // ---------- 商品理解 ----------

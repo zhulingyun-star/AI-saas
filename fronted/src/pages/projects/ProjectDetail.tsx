@@ -1,18 +1,19 @@
-import GySelect from '../../gy/Select';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Pencil } from 'lucide-react';
-import { fileUrl, put, request } from '../../api';
+import { put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Chip, Dialog, Notice } from '../../gy/ui';
 import { useListBack } from '../../gy/listNavigation';
-import { folderPath, InlineName, orderedFolders } from '../../gy/folders';
+import { folderPath } from '../../gy/folders';
 import { ReferencePicker } from '../references';
 import { coverAt, HOOK_TYPES, thumbUrl } from '../references/data';
 import ProductPicker from './ProductPicker';
-import { ProductButton, RatioPicker, ReferenceRow, TopBar, type Step } from './parts';
+import { ProductButton, ReferenceRow, TopBar, type Step } from './parts';
 import StepStoryboard from './StepStoryboard';
+import ProjectFrame, { ParamsPanel, PreviewPanels, ProductPanel } from './ProjectFrame';
+import { I } from '../../dz/Icon';
 import StepOutput, { type Lane } from './StepOutput';
 import ModeDetail from './ModeDetail';
 import StoryDetail from './StoryDetail';
@@ -72,7 +73,6 @@ export default function ProjectDetail() {
     cache.setQueryData(key, next);
     void cache.invalidateQueries({ queryKey: [client.id, 'project-library'] });
   };
-  const [renaming, setRenaming] = useState(false);
   const [picker, setPicker] = useState<'product' | 'reference' | null>(null);
   const [pending, setPending] = useState<
     | { kind: 'product'; anchorId: string; name: string }
@@ -185,73 +185,59 @@ export default function ProjectDetail() {
   ];
   const approachText = f.settings.approach || f.legacyApproach?.approach || '';
 
-  const sideRail = (
-    <aside className="gy-card gy-pdrail" aria-label="项目信息">
-      <h3>项目信息</h3>
-      <Link className="lk" to={`/products/${f.product.anchorId}`}>
-        <span className="im">
-          {f.product.coverId && <img src={fileUrl(client.id, f.product.coverId)} alt="" />}
-        </span>
-        <span>
-          <b>{f.product.name}</b>
-          <small>商品 · {f.product.imageIds.length} 张图</small>
-        </span>
-      </Link>
-      <Link className="lk" to={`/references/${ref.assetId}`}>
-        <span className="im ref">
-          {coverAt(ref.storyboard) !== null && (
-            <img src={thumbUrl(client.id, ref.assetId, coverAt(ref.storyboard)!)} alt="" />
-          )}
-        </span>
-        <span>
-          <b>{ref.name}</b>
-          <small>参考视频{report ? ` · ${report.duration.toFixed(1)} 秒` : ''}</small>
-        </span>
-      </Link>
-      <div className="gy-rrrail">
-        <b>画幅和分辨率</b>
-        <RatioPicker
-          ratio={f.settings.ratio}
-          resolution={f.settings.resolution}
-          disabled={busy}
-          onChange={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
-        />
-      </div>
-      <label className="gy-rrrail">
-        <b>文件夹</b>
-        <GySelect
-          className="gy-select"
-          aria-label="项目所在文件夹"
-          value={p.folderId ?? ''}
-          onChange={(e) =>
-            void run(
-              async () => {
-                await put(`/clients/${client.id}/projects/${id}/folder`, {
-                  folderId: e.target.value || null,
-                });
-                await Promise.all([refresh(), q.refetch()]);
-              },
-              `已移到「${folderPath(folders, e.target.value || null)}」`,
-            )
-          }
+  const moveFolder = (folderId: string | null) =>
+    void run(
+      async () => {
+        await put(`/clients/${client.id}/projects/${id}/folder`, { folderId });
+        await Promise.all([refresh(), q.refetch()]);
+      },
+      `已移到「${folderPath(folders, folderId)}」`,
+    );
+  const cover = coverAt(ref.storyboard);
+  const left = (
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <b>参考视频</b>
+          <button type="button" className="head-link" onClick={() => setPicker('reference')}>
+            更换
+          </button>
+        </div>
+        <Link
+          className="ref-cover"
+          to={`/references/${ref.assetId}`}
+          aria-label={`查看参考视频 ${ref.name}`}
         >
-          <option value="">未分类</option>
-          {orderedFolders(folders).map((x) => (
-            <option key={x.id} value={x.id}>
-              {folderPath(folders, x.id)}
-            </option>
-          ))}
-        </GySelect>
-      </label>
-      <dl>
-        <dt>创作方式</dt>
-        <dd>{MODE_LABEL[p.mode]}</dd>
-        <dt>时长</dt>
-        <dd>{f.targetDuration} 秒（跟参考视频走）</dd>
-        <dt>创建</dt>
-        <dd>{shortTime(p.createdAt)}</dd>
-      </dl>
-    </aside>
+          {cover !== null ? (
+            <img src={thumbUrl(client.id, ref.assetId, cover)} alt="" />
+          ) : (
+            <I n="play" />
+          )}
+          {report && <span className="ref-dur num">{report.duration.toFixed(1)}s</span>}
+        </Link>
+        <div className="ref-meta">
+          <b>{ref.name}</b>
+          <span>
+            {report ? `已拆解 ${shots.length} 镜${hook ? ` · 开头：${hook[0]}` : ''}` : '还没拆解'}
+          </span>
+        </div>
+      </section>
+      <ProductPanel product={f.product} onChange={() => setPicker('product')} />
+      <ParamsPanel
+        settings={f.settings}
+        busy={busy}
+        onRatio={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
+        folderId={p.folderId}
+        folders={folders}
+        onFolder={moveFolder}
+        rows={[
+          ['创作方式', MODE_LABEL[p.mode]],
+          ['时长', `${f.targetDuration} 秒（跟参考视频走）`],
+          ['给谁看', f.settings.personaName || '没指定'],
+          ['创建', shortTime(p.createdAt)],
+        ]}
+      />
+    </>
   );
 
   const stepOne = (
@@ -445,94 +431,48 @@ export default function ProjectDetail() {
   );
 
   return (
-    <div className="gy-page gy-new gy-pd">
-      <button type="button" className="gy-backlink" onClick={backToProjects}>
-        <ChevronLeft size={14} aria-hidden="true" />
-        返回项目列表
-      </button>
-      <div className="gy-pdh">
-        <div style={{ minWidth: 0 }}>
-          {renaming ? (
-            <InlineName
-              label="项目名称"
-              initial={p.name}
-              maxLength={150}
-              className="gy-rename"
-              onDone={(v) => {
-                setRenaming(false);
-                const name = v?.trim();
-                if (!name || name === p.name) return;
-                void run(async () => {
-                  await put(`/clients/${client.id}/projects/${id}/name`, {
-                    name,
-                    revision: f.revision,
-                  });
-                  await Promise.all([q.refetch(), refresh()]);
-                }, `已改名为「${name}」`);
-              }}
-            />
-          ) : (
-            <h1>
-              {p.name}
-              <button
-                type="button"
-                className="gy-icon-btn"
-                aria-label="重命名项目"
-                title="重命名"
-                onClick={() => setRenaming(true)}
-              >
-                <Pencil size={14} />
-              </button>
-            </h1>
-          )}
-          <p>
-            {[
-              f.product.name,
-              MODE_LABEL[p.mode],
-              formatRR(f.settings),
-              `${f.targetDuration} 秒`,
-              folderPath(folders, p.folderId),
-            ].join(' · ')}
-          </p>
-        </div>
-      </div>
-      <nav className="gy-uni" aria-label="制作步骤">
-        {steps.map(([t, small, state], i) => (
-          <button
-            key={t}
-            type="button"
-            className={state}
-            aria-label={`第 ${i + 1} 步：${t}，${small}`}
-            aria-current={step === i + 1 ? 'step' : undefined}
-            onClick={() => go((i + 1) as Step)}
-          >
-            <span className="no">{state === 'done' ? '✓' : i + 1}</span>
-            <b>{t}</b>
-            <small>{small}</small>
-          </button>
-        ))}
-      </nav>
-      {err && <Notice tone="error">{err}</Notice>}
-      {!f.product.analysis.hasReport && (
-        <Notice tone="warn" title="商品还没有分析结果">
-          先只查通用的违规说法。
-        </Notice>
+    <ProjectFrame
+      name={p.name}
+      mode={MODE_LABEL[p.mode]}
+      revision={f.revision}
+      projectId={id}
+      steps={steps}
+      step={step}
+      go={go}
+      onRenamed={() => Promise.all([q.refetch(), refresh()])}
+      notices={
+        (err || !f.product.analysis.hasReport) && (
+          <>
+            {err && <Notice tone="error">{err}</Notice>}
+            {!f.product.analysis.hasReport && (
+              <Notice tone="warn" title="商品还没有分析结果">
+                先只查通用的违规说法。
+              </Notice>
+            )}
+          </>
+        )
+      }
+      left={left}
+      preview={
+        <PreviewPanels
+          versions={f.versions}
+          settings={f.settings}
+          duration={f.targetDuration}
+          videoEnabled={f.videoEnabled}
+          aiEnabled={f.aiEnabled}
+          showPreview={step !== 4}
+        />
+      }
+    >
+      {step === 1 ? (
+        stepOne
+      ) : step === 2 ? (
+        stepTwo
+      ) : step === 3 ? (
+        <StepStoryboard flow={f} apply={apply} reload={q.refetch} go={go} />
+      ) : (
+        <StepOutput flow={f} lane={remakeLane(f, go)} reload={q.refetch} go={go} />
       )}
-      <div className="gy-pdgrid">
-        <div className="gy-pjcol">
-          {step === 1 ? (
-            stepOne
-          ) : step === 2 ? (
-            stepTwo
-          ) : step === 3 ? (
-            <StepStoryboard flow={f} apply={apply} reload={q.refetch} go={go} />
-          ) : (
-            <StepOutput flow={f} lane={remakeLane(f, go)} reload={q.refetch} go={go} />
-          )}
-        </div>
-        {sideRail}
-      </div>
-
       {picker === 'product' && (
         <ProductPicker
           selected={f.product.anchorId}
@@ -602,7 +542,7 @@ export default function ProjectDetail() {
           {err && <Notice tone="error">{err}</Notice>}
         </Dialog>
       )}
-    </div>
+    </ProjectFrame>
   );
 }
 

@@ -1,19 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { KeyRound, MoreHorizontal, Plus, Users, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { put } from '../../api';
 import { useWorkspace } from '../../components/UI';
-import {
-  Btn,
-  Card,
-  Chip,
-  Dialog,
-  EmptyState,
-  Field,
-  Notice,
-  PageHead,
-  SearchBox,
-} from '../../gy/ui';
+import { Btn, Card, Dialog, Field, Notice } from '../../gy/ui';
 import {
   ROLES,
   roleOf,
@@ -28,15 +18,9 @@ import {
   type TeamData,
   type TeamOutput,
 } from './data';
-import {
-  Avatar,
-  ClientChips,
-  ClientPicker,
-  PersonCell,
-  RolePicker,
-  RoleTag,
-  StatusDot,
-} from './parts';
+import TeamFrame from './TeamFrame';
+import { I } from '../../dz/Icon';
+import { Avatar, ClientPicker, RolePicker, StatusDot } from './parts';
 
 /** 团队管理 · 成员与权限：成员列表，点一行在右边改角色和负责的客户、停用、重设密码（只有管理员能改，后端也会拦）。 */
 export default function Members() {
@@ -71,136 +55,132 @@ export default function Members() {
   );
   const selected = members.find((m) => m.username === open);
 
+  const STATUS_TEXT = { ACTIVE: '正常', PENDING: '待首次登录', DISABLED: '已停用' } as const;
+  const STATUS_CLS = { ACTIVE: 'is-ok', PENDING: 'is-warn', DISABLED: 'is-off' } as const;
   return (
-    <div className="gy-page gy-new">
-      <PageHead
-        title={
-          <>
-            成员与权限
-            {data && (
-              <span className="gy-ph-count" aria-hidden="true">
-                {members.length}
-              </span>
-            )}
-          </>
-        }
-        description="账号由管理员开通。管理员可访问全部客户，其他成员仅可访问已分配的客户；角色决定其在客户内的操作权限。"
-      >
-        {me.data?.status && (
-          <Btn onClick={() => setOwnPw(true)}>
-            <KeyRound size={14} aria-hidden="true" />
-            改我的密码
-          </Btn>
-        )}
-        {canManage && (
-          <Btn variant="primary" onClick={() => navigate('/team/new')}>
-            <Plus size={14} aria-hidden="true" />
-            新增成员
-          </Btn>
-        )}
-      </PageHead>
+    <TeamFrame>
+      <div className="page-head">
+        <div className="page-title">
+          <h1>成员与权限</h1>
+          {data && (
+            <span className="cnt num" aria-hidden="true">
+              {members.length}
+            </span>
+          )}
+        </div>
+        <div className="tm-actions">
+          {me.data?.status && (
+            <button type="button" className="btn-outline" onClick={() => setOwnPw(true)}>
+              <I n="shield" size="sm" />
+              <span>改我的密码</span>
+            </button>
+          )}
+          {canManage && (
+            <button type="button" className="btn-dark" onClick={() => navigate('/team/new')}>
+              <I n="plus" size="sm" />
+              <span>新增成员</span>
+            </button>
+          )}
+        </div>
+      </div>
       {team.error ? (
-        <Notice tone="error" title="成员列表加载失败">
-          {(team.error as Error).message}
-        </Notice>
+        <p className="tm-note is-bad" role="alert">
+          成员列表加载失败：{(team.error as Error).message}
+        </p>
       ) : !data ? (
-        <Card pad>
-          <span className="gy-muted">正在读取成员…</span>
-        </Card>
+        <p className="tm-note">正在读取成员…</p>
       ) : (
         <>
           {!canManage && (
-            <Notice tone="info">
+            <p className="tm-note">
               你是{roleOf(me.data?.role).label}
               ，可以看团队成员；开通成员、改角色和负责的客户要找管理员。
-            </Notice>
+            </p>
           )}
-          <div className="gy-tm-kpis">
-            <Card className="gy-tm-kpi">
-              <span>成员</span>
-              <b>
-                {members.length}
-                <small>人</small>
-              </b>
-              <span className="s">
-                正常 {count('ACTIVE')} · 待首次登录 {count('PENDING')} · 已停用 {count('DISABLED')}
+          <section className="kpi-grid">
+            <div className="kpi-card">
+              <span className="kpi-label">成员总数</span>
+              <span className="kpi-value num">{members.length}</span>
+              <span className="kpi-meta">
+                正常 {count('ACTIVE')} · 待首次登录 {count('PENDING')} · 停用 {count('DISABLED')}
               </span>
-            </Card>
-            <Card className="gy-tm-kpi">
-              <span>客户</span>
-              <b>
-                {data.clients.length}
-                <small>个</small>
-              </b>
-              <span className="s">
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">客户空间</span>
+              <span className="kpi-value num">{data.clients.length}</span>
+              <span className="kpi-meta">
                 {!data.clients.length
                   ? '还没有客户'
                   : clientsWithoutLead.length
-                    ? `${clientsWithoutLead.length} 个还没有客户负责人，由管理员兼管`
+                    ? `${clientsWithoutLead.length} 个还没有客户负责人`
                     : '都有客户负责人'}
               </span>
-            </Card>
-            <Card className="gy-tm-kpi">
-              <span>最近 7 天登录过</span>
-              <b>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">本周活跃成员</span>
+              <span className="kpi-value num">
                 {active.filter((m) => withinDays(m.lastLoginAt, 7)).length}
-                <small>人</small>
-              </b>
-              <span className="s">在用的账号 {active.length} 个</span>
-            </Card>
-            <Card className="gy-tm-kpi">
-              <span>管理员</span>
-              <b>
+              </span>
+              <span className="kpi-meta">最近 7 天登录过 · 在用账号 {active.length} 个</span>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">管理员</span>
+              <span className="kpi-value num">
                 {active.filter((m) => m.role === 'ADMIN').length}
-                <small>人</small>
-              </b>
-              <span className="s">能开通成员、改角色和新建客户</span>
-            </Card>
-            {data.output && (
-              <Card className="gy-tm-kpi">
-                <span>本周成片</span>
-                <b>
-                  {data.output.week}
-                  <small>条</small>
-                </b>
-                <span className="s">累计 {data.output.total} 条 · 最近 7 天出了片的版本</span>
-              </Card>
-            )}
-          </div>
-          <div className="gy-toolbar">
-            <SearchBox
-              value={query}
-              onChange={setQuery}
-              placeholder="搜索姓名或登录账号"
-              label="搜索成员"
-            />
-            <div className="gy-cats" role="group" aria-label="角色筛选">
-              <Chip pressed={!role} count={members.length} onClick={() => setRole('')}>
-                全部
-              </Chip>
+              </span>
+              <span className="kpi-meta">能开通成员、改角色和新建客户</span>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">本周成片</span>
+              <span className="kpi-value num">{data.output?.week ?? 0}</span>
+              <span className="kpi-meta">累计 {data.output?.total ?? 0} 条</span>
+            </div>
+          </section>
+          <div className="filter-row">
+            <nav className="role-pills" role="group" aria-label="角色筛选">
+              <button
+                type="button"
+                className={`role-pill${!role ? ' is-active' : ''}`}
+                aria-pressed={!role}
+                onClick={() => setRole('')}
+              >
+                全部 <em className="num">{members.length}</em>
+              </button>
               {ROLES.map((r) => (
-                <Chip
+                <button
                   key={r.key}
-                  pressed={role === r.key}
-                  count={members.filter((m) => m.role === r.key).length}
+                  type="button"
+                  className={`role-pill${role === r.key ? ' is-active' : ''}`}
+                  aria-pressed={role === r.key}
                   onClick={() => setRole(role === r.key ? '' : r.key)}
                 >
-                  {r.label}
-                </Chip>
+                  {r.label}{' '}
+                  <em className="num">{members.filter((m) => m.role === r.key).length}</em>
+                </button>
               ))}
-            </div>
+            </nav>
+            <label className="search-box">
+              <I n="search" size="sm" />
+              <input
+                aria-label="搜索成员"
+                placeholder="搜索姓名或登录账号"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
           </div>
-          <Card className="gy-table-wrap">
-            <table className="gy-goods gy-tm-table">
+          <section className="table-card">
+            <table className="member-table">
               <thead>
                 <tr>
                   <th>成员</th>
+                  <th>账号</th>
                   <th>角色</th>
-                  <th>负责的客户</th>
+                  <th>负责客户空间</th>
                   <th className="num">本周成片</th>
                   <th className="num">累计成片</th>
-                  <th>最近登录</th>
                   <th>状态</th>
+                  <th>最近登录</th>
                   <th aria-label="操作" />
                 </tr>
               </thead>
@@ -210,91 +190,99 @@ export default function Members() {
                     key={m.username}
                     tabIndex={0}
                     aria-label={`查看成员 ${m.displayName}`}
-                    className={m.username === open ? 'on' : undefined}
+                    className={m.username === open ? 'is-on' : undefined}
                     onClick={() => setOpen(m.username)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') setOpen(m.username);
                     }}
                   >
                     <td>
-                      <PersonCell m={m} />
+                      <div className="member-cell">
+                        <span className="m-avatar">{m.displayName.slice(0, 1)}</span>
+                        <b>{m.displayName}</b>
+                        {m.you && <span className="m-you">你</span>}
+                      </div>
                     </td>
-                    <td data-label="角色">
-                      <RoleTag role={m.role} />
-                      {m.owner && <small className="gy-muted">团队主账号</small>}
+                    <td>
+                      <span className="acct">{m.username}</span>
                     </td>
-                    <td data-label="负责的客户">
-                      <ClientChips m={m} />
+                    <td>
+                      <span className={`role-tag${m.role === 'ADMIN' ? ' is-admin' : ''}`}>
+                        {roleOf(m.role).label}
+                      </span>
+                      {m.owner && <small className="m-owner">团队主账号</small>}
                     </td>
-                    <td className="num" data-label="本周成片">
-                      {m.outputWeek ?? 0}
+                    <td className="m-clients">
+                      {m.allClients
+                        ? '全部客户空间'
+                        : m.clients.length
+                          ? m.clients.map((c) => c.name).join('、')
+                          : '还没分客户'}
                     </td>
-                    <td className="num gy-muted" data-label="累计成片">
-                      {m.outputTotal ?? 0}
+                    <td className="num">
+                      <b className="cell-strong">{m.outputWeek ?? 0}</b>
                     </td>
-                    <td className="gy-muted" data-label="最近登录">
-                      {when(m.lastLoginAt, '还没登录过')}
+                    <td className="num">{m.outputTotal ?? 0}</td>
+                    <td>
+                      <span className={`st ${STATUS_CLS[m.status]}`}>
+                        <i />
+                        {STATUS_TEXT[m.status]}
+                      </span>
                     </td>
-                    <td data-label="状态">
-                      <StatusDot status={m.status} />
+                    <td>
+                      <span className="acct">{when(m.lastLoginAt, '—')}</span>
                     </td>
-                    <td className="gy-tm-more">
+                    <td className="m-more">
                       <button
                         type="button"
-                        className="gy-icon-btn"
                         aria-label={`${canManage ? '编辑' : '查看'} ${m.displayName}`}
                         onClick={(e) => {
                           e.stopPropagation();
                           setOpen(m.username);
                         }}
                       >
-                        <MoreHorizontal size={16} />
+                        <I n="edit" size="sm" />
                       </button>
                     </td>
                   </tr>
                 ))}
                 {!rows.length && (
                   <tr>
-                    <td
-                      colSpan={8}
-                      className="gy-muted"
-                      style={{ textAlign: 'center', padding: 40 }}
-                    >
+                    <td colSpan={9} className="m-empty">
                       没有找到匹配的成员
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
-          </Card>
-          {data.output && <TeamOutputPanel output={data.output} />}
+          </section>
           {members.length <= 1 && (
-            <Card>
-              <EmptyState title="团队暂无其他成员" icon={<Users size={22} />}>
-                <span>
-                  {canManage
-                    ? '点「新增成员」给同事开通账号，选好角色和负责的客户，对方用你告诉他的初始密码登录。'
-                    : '等管理员开通同事的账号后，会显示在这里。'}
-                </span>
-              </EmptyState>
-            </Card>
+            <p className="tm-note">
+              团队暂无其他成员。
+              {canManage
+                ? '点「新增成员」给同事开通账号，选好角色和负责的客户，对方用你告诉他的初始密码登录。'
+                : '等管理员开通同事的账号后，会显示在这里。'}
+            </p>
           )}
-          {canManage && !!events.data?.length && (
-            <Card className="gy-tm-events">
-              <h3>最近的成员变更</h3>
-              <ul>
-                {events.data.slice(0, 8).map((e, i) => (
-                  <li key={i}>
-                    <span className="gy-muted">{when(e.createdAt)}</span>
-                    <span>
-                      <b>{e.actor}</b> {e.action} <b>{e.target}</b>
-                    </span>
-                    <small className="gy-muted">{e.detail}</small>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+          <div className="gy-new tm-extra">
+            {data.output && <TeamOutputPanel output={data.output} />}
+            {canManage && !!events.data?.length && (
+              <Card className="gy-tm-events">
+                <h3>最近的成员变更</h3>
+                <ul>
+                  {events.data.slice(0, 8).map((e, i) => (
+                    <li key={i}>
+                      <span className="gy-muted">{when(e.createdAt)}</span>
+                      <span>
+                        <b>{e.actor}</b> {e.action} <b>{e.target}</b>
+                      </span>
+                      <small className="gy-muted">{e.detail}</small>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </div>
         </>
       )}
       {selected && data && (
@@ -306,7 +294,7 @@ export default function Members() {
         />
       )}
       {ownPw && <OwnPassword onClose={() => setOwnPw(false)} />}
-    </div>
+    </TeamFrame>
   );
 }
 

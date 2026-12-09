@@ -45,6 +45,7 @@ const ImportPage = lazy(() => import('./pages/library/ImportPage'));
 const DataBoard = lazy(() => import('./pages/library/DataBoard'));
 const Suggestions = lazy(() => import('./pages/library/Suggestions'));
 const Members = lazy(() => import('./pages/team/Members'));
+const TeamFrame = lazy(() => import('./pages/team/TeamFrame'));
 const MemberNew = lazy(() => import('./pages/team/MemberNew'));
 const Roles = lazy(() => import('./pages/team/Roles'));
 const Workload = lazy(() => import('./pages/team/Workload'));
@@ -209,9 +210,30 @@ export default function App() {
             <Route path="/gallery" element={<Legacy page={<Gallery />} />} />
             {/* 团队管理：成员与权限、新增成员、角色与权限、工作负荷；以前的分工联系人挪到 /team/contacts */}
             <Route path="/team" element={<Members />} />
-            <Route path="/team/new" element={<MemberNew />} />
-            <Route path="/team/roles" element={<Roles />} />
-            <Route path="/team/workload" element={<Workload />} />
+            <Route
+              path="/team/new"
+              element={
+                <TeamFrame>
+                  <MemberNew />
+                </TeamFrame>
+              }
+            />
+            <Route
+              path="/team/roles"
+              element={
+                <TeamFrame>
+                  <Roles />
+                </TeamFrame>
+              }
+            />
+            <Route
+              path="/team/workload"
+              element={
+                <TeamFrame>
+                  <Workload />
+                </TeamFrame>
+              }
+            />
             <Route path="/team/contacts" element={<Legacy page={<Team />} />} />
             <Route path="/studio" element={<Legacy page={<Studio />} />} />
             <Route path="/studio/:id" element={<Legacy page={<Studio />} />} />

@@ -40,18 +40,18 @@ test('参考视频在搜索结果内分页，从详情返回原页', async ({ pa
   }
   await page.goto('/references?q=参考样本');
   const cards = page.getByRole('list', { name: '参考视频' }).getByRole('listitem');
-  await expect(cards).toHaveCount(10);
+  await expect(cards).toHaveCount(12);
   await page.getByRole('button', { name: '第 2 页' }).click();
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(2);
   await cards
     .last()
     .getByRole('button', { name: /查看参考视频/ })
     .click();
   await page.getByRole('button', { name: '返回参考视频库' }).click();
-  await expect(cards).toHaveCount(4);
+  await expect(cards).toHaveCount(2);
   await expect(page.getByRole('button', { name: '第 2 页' })).toHaveAttribute(
-    'aria-current',
-    'page',
+    'aria-pressed',
+    'true',
   );
 });
 
@@ -257,14 +257,16 @@ test('old /reference opens the new library; list shows cards with real counts on
   await expect(
     page.getByRole('navigation', { name: '主栏目' }).getByRole('link', { name: '参考视频' }),
   ).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { name: '全部参考视频' })).toBeVisible();
+  // 默认是稿里的「爆款选片」：没接抖音 / 蝉妈妈榜单时写明，下面是自己的参考视频表
+  await expect(page.getByRole('heading', { name: /^爆款选片/ })).toBeVisible();
+  await expect(page.getByText('「带货爆款」还没有数据')).toBeVisible();
   const done = page.getByRole('listitem').filter({ hasText: '1cff1056.mp4' });
-  await expect(done).toContainText('3 个镜头 · 3 句台词');
-  await expect(done).toContainText('用在 1 个项目');
-  await expect(done).toContainText('0:19');
+  await expect(done).toContainText('已拆解 · 3 镜');
+  await expect(done).toContainText('19s');
+  await expect(done.getByTitle('用在 1 个项目')).toHaveText('1');
   const fresh = page.getByRole('listitem').filter({ hasText: 'outfit.mp4' });
   await expect(fresh).toContainText('还没拆解');
-  await expect(fresh).toContainText('还没用过');
+  await expect(fresh.getByTitle('还没用过')).toHaveText('0');
   await page.getByLabel('搜索参考视频').fill('outfit');
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await page.getByLabel('搜索参考视频').fill('不存在');
@@ -278,7 +280,7 @@ test('folders: two levels, rename, move a video, fixed items cannot be renamed',
   const state = await mockRefs(page);
   await page.goto('/references');
   const side = page.getByRole('navigation', { name: '参考视频文件夹' });
-  await side.getByRole('button', { name: '+ 新建文件夹' }).click();
+  await side.getByRole('button', { name: '新建文件夹', exact: true }).click();
   await page.getByLabel('新文件夹名称').fill('美妆护肤');
   await page.getByLabel('新文件夹名称').press('Enter');
   await expect(page).toHaveURL(/folder=f1/);

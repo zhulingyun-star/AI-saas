@@ -538,9 +538,10 @@ test('项目列表：文件夹、搜索、改名、移动，旧流程的框架�
   await page.goto('/');
   await expect(page.getByRole('heading', { name: '全部项目' })).toBeVisible();
   await expect(page.getByRole('row')).toHaveCount(3);
-  await expect(page.getByRole('row', { name: '打开项目 新百伦 · 视频二创' })).toContainText(
-    '2 个版本 · 1 版待审片',
-  );
+  // 流程进度按方式分四步；成片列是版本数
+  const remakeRow = page.getByRole('row', { name: '打开项目 新百伦 · 视频二创' });
+  await expect(remakeRow).toContainText('选品参考片改编出片');
+  await expect(remakeRow.getByRole('cell').nth(5)).toHaveText('2');
   const side = page.getByRole('navigation', { name: '项目文件夹' });
   await side.getByRole('button', { name: /^11 月上新\s*\d*$/ }).click();
   await expect(page).toHaveURL(/\?folder=f1$/);
@@ -560,7 +561,7 @@ test('项目列表：文件夹、搜索、改名、移动，旧流程的框架�
   await page.getByRole('dialog', { name: '移动到文件夹' }).getByLabel(/放进/).selectOption('f1');
   await page.getByRole('dialog').getByRole('button', { name: '移动' }).click();
   await expect.poll(() => state.projects.find((x: Any) => x.id === 'p2').folderId).toBe('f1');
-  await side.getByRole('button', { name: '+ 新建文件夹' }).click();
+  await side.getByRole('button', { name: '新建文件夹', exact: true }).click();
   await page.getByLabel('新文件夹名称').fill('日常测试');
   await page.getByLabel('新文件夹名称').press('Enter');
   await expect(side.getByRole('button', { name: /^日常测试\s*\d*$/ })).toBeVisible();
@@ -675,7 +676,7 @@ test('视频二创四步：方向选人群、分镜编辑保存、广告用语�
   await expect(
     page.getByRole('navigation', { name: '制作步骤' }).getByRole('button', { name: /^第 2 步/ }),
   ).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByText('痛点型')).toBeVisible();
+  await expect(page.getByText('痛点型', { exact: true })).toBeVisible();
   await page
     .getByRole('group', { name: '给谁看' })
     .getByRole('button', { name: '通勤上班族' })
@@ -812,9 +813,7 @@ test('多版本：单独审片（差必填原因）、改这一版再出、AI �
   // 接力：换价格说法没价格时不可用
   await expect(cards.first().getByRole('button', { name: '换价格说法' })).toBeDisabled();
   await cards.first().getByRole('button', { name: '换开头' }).click();
-  await expect(cards.first().getByLabel('修改要求')).toHaveValue(
-    /开头从「痛点型」换成「对比型」/,
-  );
+  await expect(cards.first().getByLabel('修改要求')).toHaveValue(/开头从「痛点型」换成「对比型」/);
   await expect(cards.first()).toContainText('接力 · 换开头 · 基于「第 2 版」');
   await expect(cards.first().getByRole('button', { name: '按这句改' })).toBeDisabled();
   // 按段改，再出

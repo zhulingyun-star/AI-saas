@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Folder as FolderIcon, FolderPlus, Pencil, Trash2 } from 'lucide-react';
 import { post, put, request } from '../api';
 import { useWorkspace } from '../components/UI';
+import { I, type IconName } from '../dz/Icon';
 
 /**
  * 库文件夹（商品库、参考视频库共用）：最多两层，一条东西只在一个文件夹里，
@@ -255,5 +256,237 @@ export function FolderGroup({
           </button>
         ))}
     </>
+  );
+}
+
+/**
+ * 设计稿版的文件夹分组（.side-sec / .side-item）：功能同 FolderGroup——
+ * 全部、各文件夹（悬停出现改名 / 新建子文件夹 / 删除空文件夹）、未分类，标题右边的 + 新建文件夹。
+ */
+export function DzFolderGroup({
+  title,
+  folders,
+  current,
+  onSelect,
+  all,
+  count,
+  unfiled,
+  endpoint,
+  onChanged,
+  itemClass = 'side-item',
+  variant = 'side',
+}: {
+  title: string;
+  folders: Folder[];
+  current: string;
+  onSelect: (key: string) => void;
+  all?: { label: string; icon?: IconName; count: number };
+  count: (folderId: string) => number;
+  unfiled?: number;
+  endpoint?: string;
+  onChanged?: () => Promise<unknown>;
+  itemClass?: string;
+  /** gnav：商品库那种「商品导航」——全部、未分类在前，父文件夹带展开箭头，子文件夹是小方块 */
+  variant?: 'side' | 'gnav';
+}) {
+  const { notify } = useWorkspace();
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [creating, setCreating] = useState<{ parentId: string | null } | null>(null);
+  const [shut, setShut] = useState<Set<string>>(new Set());
+  const top = folders.filter((f) => !f.parentId);
+  const editable = !!endpoint;
+  const gnav = variant === 'gnav';
+  if (gnav) itemClass = 'gnav-item';
+
+  const finishRename = async (f: Folder, value: string | null) => {
+    setRenaming(null);
+    const name = value?.trim();
+    if (!name || name === f.name) return;
+    try {
+      await put(`${endpoint}/${f.id}`, { name, revision: f.revision });
+      await onChanged?.();
+      notify(`文件夹已改名为「${name}」`);
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
+  const finishCreate = async (value: string | null) => {
+    const parentId = creating?.parentId ?? null;
+    setCreating(null);
+    const name = value?.trim();
+    if (!name) return;
+    try {
+      const f = await post<Folder>(endpoint!, { name, parentId });
+      await onChanged?.();
+      notify(`已新建文件夹「${name}」`);
+      onSelect(f.id);
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
+  const remove = async (f: Folder) => {
+    try {
+      await request(`${endpoint}/${f.id}`, { method: 'DELETE' });
+      await onChanged?.();
+      notify(`已删除文件夹「${f.name}」`);
+      if (current === f.id) onSelect('all');
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
+  const input = (label: string, initial: string, done: (v: string | null) => void, sub = false) => (
+    <div className={`${itemClass} is-input${sub ? ' is-sub' : ''}`}>
+      <I n="folder" />
+      <InlineName label={label} initial={initial} onDone={done} className="side-rename" />
+    </div>
+  );
+  const kids = (f: Folder) => folders.some((x) => x.parentId === f.id);
+  const row = (f: Folder, sub: boolean) => {
+    if (renaming === f.id)
+      return (
+        <div key={f.id}>{input('文件夹名称', f.name, (v) => void finishRename(f, v), sub)}</div>
+      );
+    const empty = count(f.id) === 0 && !folders.some((x) => x.parentId === f.id);
+    return (
+      <div key={f.id} className="side-fwrap">
+        <button
+          type="button"
+          className={`${itemClass}${sub ? (gnav ? ' is-leaf' : ' is-sub') : ''}${current === f.id ? ' is-active' : ''}`}
+          aria-current={current === f.id ? 'true' : undefined}
+          title={f.name}
+          onClick={() => onSelect(f.id)}
+        >
+          {gnav && sub ? (
+            <span className="gnav-square" />
+          ) : gnav && kids(f) ? (
+            <span
+              className="gnav-toggle"
+              role="button"
+              aria-label={shut.has(f.id) ? `展开 ${f.name}` : `收起 ${f.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShut((x) => {
+                  const n = new Set(x);
+                  if (n.has(f.id)) n.delete(f.id);
+                  else n.add(f.id);
+                  return n;
+                });
+              }}
+            >
+              <I n={shut.has(f.id) ? 'chev-r' : 'chev-d'} size="xs" className="gnav-chev" />
+            </span>
+          ) : (
+            <I n="folder" size={gnav ? 'sm' : undefined} />
+          )}
+          <span className="lbl">{f.name}</span>
+          <span className="cnt num">{count(f.id)}</span>
+        </button>
+        {editable && (
+          <span className="side-ftools">
+            <button
+              type="button"
+              aria-label={`重命名文件夹 ${f.name}`}
+              title="重命名"
+              onClick={() => setRenaming(f.id)}
+            >
+              <I n="edit" size="xs" />
+            </button>
+            {!sub && (
+              <button
+                type="button"
+                aria-label={`在 ${f.name} 里新建子文件夹`}
+                title="新建子文件夹"
+                onClick={() => setCreating({ parentId: f.id })}
+              >
+                <I n="plus" size="xs" />
+              </button>
+            )}
+            {empty && (
+              <button
+                type="button"
+                aria-label={`删除文件夹 ${f.name}`}
+                title="删除空文件夹"
+                onClick={() => void remove(f)}
+              >
+                <I n="trash" size="xs" />
+              </button>
+            )}
+          </span>
+        )}
+        {creating?.parentId === f.id &&
+          input('子文件夹名称', '', (v) => void finishCreate(v), true)}
+      </div>
+    );
+  };
+  const addBtn = editable && (
+    <button
+      type="button"
+      className="side-sec-add"
+      aria-label="新建文件夹"
+      title="新建文件夹"
+      onClick={() => setCreating({ parentId: null })}
+    >
+      <I n="plus" size="xs" />
+    </button>
+  );
+  const allRow = all && (
+    <button
+      type="button"
+      className={`${itemClass}${current === 'all' ? ' is-active' : ''}`}
+      aria-current={current === 'all' ? 'true' : undefined}
+      title={all.label}
+      onClick={() => onSelect('all')}
+    >
+      <I n={all.icon ?? 'folder'} size={gnav ? 'sm' : undefined} />
+      <span className="lbl">{all.label}</span>
+      <span className="cnt num">{all.count}</span>
+    </button>
+  );
+  const unfiledRow = unfiled !== undefined && (
+    <button
+      type="button"
+      className={`${itemClass}${current === 'unfiled' ? ' is-active' : ''}`}
+      aria-current={current === 'unfiled' ? 'true' : undefined}
+      title="未分类"
+      onClick={() => onSelect('unfiled')}
+    >
+      <I n="inbox" size={gnav ? 'sm' : undefined} />
+      <span className="lbl">未分类</span>
+      <span className="cnt num">{unfiled}</span>
+    </button>
+  );
+  const tree = top.map((f) => (
+    <div key={f.id}>
+      {row(f, false)}
+      {!shut.has(f.id) && folders.filter((c) => c.parentId === f.id).map((c) => row(c, true))}
+    </div>
+  ));
+  const newRow =
+    creating?.parentId === null && input('新文件夹名称', '', (v) => void finishCreate(v));
+  if (gnav)
+    return (
+      <>
+        <p className="gnav-label">
+          {title}
+          {addBtn}
+        </p>
+        {allRow}
+        {unfiledRow}
+        {tree}
+        {newRow}
+      </>
+    );
+  return (
+    <div className="side-sec">
+      <div className="side-sec-head">
+        <I n="chev-d" size="xs" />
+        <span>{title}</span>
+        {addBtn}
+      </div>
+      {allRow}
+      {tree}
+      {unfiledRow}
+      {newRow}
+    </div>
   );
 }

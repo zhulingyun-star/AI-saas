@@ -18,6 +18,7 @@ public class ProductLibraryController {
     public record Review(@NotNull @Size(max=300) List<String> confirmed,boolean reviewed) {}
     public record UnderstandingInput(@NotNull Map<String,Object> understanding,@Min(0) int revision) {}
     public record Extract(@Min(0) int revision) {}
+    public record SpecInput(@NotNull Map<String,Object> spec,@Min(0) int revision) {}
     public record PersonaEdit(@NotNull @Valid ProductLibraryService.PersonaInput persona,@Min(0) int revision) {}
 
     @GetMapping("/product-library") Map<String,Object> library(Principal u,@PathVariable String client){s.access(client,u.getName());return library.library(client);}
@@ -26,6 +27,8 @@ public class ProductLibraryController {
     @DeleteMapping("/product-folders/{id}") ResponseEntity<Void> deleteFolder(Principal u,@PathVariable String client,@PathVariable String id){s.access(client,u.getName());library.deleteFolder(client,u.getName(),id);return ResponseEntity.noContent().build();}
     @PutMapping("/product-groups/{anchor}/folder") Map<String,Object> move(Principal u,@PathVariable String client,@PathVariable String anchor,@Valid @RequestBody Placement body){s.access(client,u.getName());return library.move(client,u.getName(),anchor,body.folderId());}
     @PutMapping("/product-groups/{anchor}/review") Map<String,Object> review(Principal u,@PathVariable String client,@PathVariable String anchor,@Valid @RequestBody Review body){s.access(client,u.getName());return library.review(client,anchor,body.confirmed(),body.reviewed());}
+    @GetMapping("/product-groups/{anchor}/spec") Map<String,Object> spec(Principal u,@PathVariable String client,@PathVariable String anchor){s.access(client,u.getName());return library.spec(client,anchor);}
+    @PutMapping("/product-groups/{anchor}/spec") Map<String,Object> saveSpec(Principal u,@PathVariable String client,@PathVariable String anchor,@Valid @RequestBody SpecInput body){s.access(client,u.getName());return library.saveSpec(client,u.getName(),anchor,body.spec(),body.revision());}
     @GetMapping("/product-groups/{anchor}/understanding") Map<String,Object> understanding(Principal u,@PathVariable String client,@PathVariable String anchor){s.access(client,u.getName());return library.understanding(client,anchor);}
     @PutMapping("/product-groups/{anchor}/understanding") Map<String,Object> saveUnderstanding(Principal u,@PathVariable String client,@PathVariable String anchor,@Valid @RequestBody UnderstandingInput body){s.access(client,u.getName());return library.saveUnderstanding(client,anchor,body.understanding(),body.revision());}
     @PostMapping("/product-groups/{anchor}/understanding/extract") Map<String,Object> extract(Principal u,@PathVariable String client,@PathVariable String anchor,@Valid @RequestBody Extract body){s.access(client,u.getName());return library.extract(client,anchor,body.revision());}

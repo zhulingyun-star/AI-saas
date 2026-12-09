@@ -1,17 +1,16 @@
 import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, Pencil } from 'lucide-react';
-import { fileUrl, jobUrl, post, put } from '../../api';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { jobUrl, post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Notice } from '../../gy/ui';
-import { useListBack } from '../../gy/listNavigation';
-import { folderPath, InlineName, orderedFolders, type Folder } from '../../gy/folders';
+import { folderPath, type Folder } from '../../gy/folders';
 import { adCheck, AD_CAT_LABEL, type AdContext } from '../../adcheck';
 import ProductPicker from './ProductPicker';
-import { ProductButton, RatioPicker, TopBar, type Step } from './parts';
+import { ProductButton, TopBar, type Step } from './parts';
 import StepDirections, { DirectionCard, DirectionForm, cleanData } from './StepDirections';
 import StepDirBoard, { DirTabs } from './StepDirBoard';
+import ProjectFrame, { ParamsPanel, PreviewPanels, ProductPanel } from './ProjectFrame';
 import StepOutput, { type Lane } from './StepOutput';
 import {
   formatRR,
@@ -66,7 +65,6 @@ export default function ModeDetail({
 }) {
   const { client, notify } = useWorkspace();
   const { state } = useLocation();
-  const backToProjects = useListBack('/', true);
   const refresh = useRefreshProjects();
   const [params, setParams] = useSearchParams();
   const p = f.project;
@@ -90,7 +88,6 @@ export default function ModeDetail({
     next.set('dir', d);
     setParams(next, { replace: true, state });
   };
-  const [renaming, setRenaming] = useState(false);
   const [picker, setPicker] = useState(false);
   const [pending, setPending] = useState<{ anchorId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -203,95 +200,58 @@ export default function ModeDetail({
       ];
 
   // ---------- 右侧项目信息 ----------
-  const sideRail = (
-    <aside className="gy-card gy-pdrail" aria-label="项目信息">
-      <h3>项目信息</h3>
-      <Link className="lk" to={`/products/${f.product.anchorId}`}>
-        <span className="im">
-          {f.product.coverId && <img src={fileUrl(client.id, f.product.coverId)} alt="" />}
-        </span>
-        <span>
-          <b>{f.product.name}</b>
-          <small>商品 · {f.product.imageIds.length} 张图</small>
-        </span>
-      </Link>
-      <div className="gy-rrrail">
-        <b>画幅和分辨率</b>
-        <RatioPicker
-          ratio={f.settings.ratio}
-          resolution={f.settings.resolution}
-          disabled={busy}
-          onChange={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
-        />
-      </div>
-      <label className="gy-rrrail">
-        <b>文件夹</b>
-        <GySelect
-          className="gy-select"
-          aria-label="项目所在文件夹"
-          value={p.folderId ?? ''}
-          onChange={(e) =>
-            void run(
-              async () => {
-                await put(`/clients/${client.id}/projects/${id}/folder`, {
-                  folderId: e.target.value || null,
-                });
-                await Promise.all([refresh(), reload()]);
-              },
-              `已移到「${folderPath(folders, e.target.value || null)}」`,
-            )
-          }
-        >
-          <option value="">未分类</option>
-          {orderedFolders(folders).map((x) => (
-            <option key={x.id} value={x.id}>
-              {folderPath(folders, x.id)}
-            </option>
-          ))}
-        </GySelect>
-      </label>
-      <dl>
-        <dt>创作方式</dt>
-        <dd>{MODE_LABEL[p.mode]}</dd>
-        <dt>方向</dt>
-        <dd>
-          {picked.length
-            ? picked
-                .map((d, k) => `${picked.length > 1 ? LETTERS[k] + ' ' : ''}${d.data.title}`)
-                .join('、')
-            : oneClick
-              ? '出片时自动写'
-              : '还没选'}
-        </dd>
-        <dt>时长</dt>
-        <dd>
-          {oneClick
-            ? `${oc.duration} 秒`
-            : picked.length
-              ? [...new Set(picked.map((d) => `${d.data.duration} 秒`))].join(' / ')
-              : `${f.settings.duration} 秒（出方向时选）`}
-        </dd>
-        <dt>已出</dt>
-        <dd>
-          {f.versions.length} 版 · 可投放{' '}
-          {f.versions.filter((v) => v.verdict?.use === 'USABLE').length}
-        </dd>
-        <dt>创建</dt>
-        <dd>{shortTime(p.createdAt)}</dd>
-      </dl>
-      <div className="gy-next">
-        <b>现在要做</b>
-        {oneClick
-          ? f.versions.length
-            ? '审片'
-            : '填设置，开始出片'
-          : step === 2
-            ? '出方向、选方向'
-            : step === 3
-              ? '确认分镜'
-              : '等出片'}
-      </div>
-    </aside>
+  const moveFolder = (folderId: string | null) =>
+    void run(
+      async () => {
+        await put(`/clients/${client.id}/projects/${id}/folder`, { folderId });
+        await Promise.all([refresh(), reload()]);
+      },
+      `已移到「${folderPath(folders, folderId)}」`,
+    );
+  const durationText = oneClick
+    ? `${oc.duration} 秒`
+    : picked.length
+      ? [...new Set(picked.map((d) => `${d.data.duration} 秒`))].join(' / ')
+      : `${f.settings.duration} 秒（出方向时选）`;
+  const left = (
+    <>
+      <ProductPanel product={f.product} onChange={() => setPicker(true)} />
+      <ParamsPanel
+        settings={f.settings}
+        busy={busy}
+        onRatio={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
+        folderId={p.folderId}
+        folders={folders}
+        onFolder={moveFolder}
+        rows={[
+          ['创作方式', MODE_LABEL[p.mode]],
+          [
+            '方向',
+            picked.length
+              ? picked
+                  .map((d, k) => `${picked.length > 1 ? LETTERS[k] + ' ' : ''}${d.data.title}`)
+                  .join('、')
+              : oneClick
+                ? '出片时自动写'
+                : '还没选',
+          ],
+          ['时长', durationText],
+          [
+            '现在要做',
+            oneClick
+              ? f.versions.length
+                ? '审片'
+                : '填设置，开始出片'
+              : step === 2
+                ? '出方向、选方向'
+                : step === 3
+                  ? '确认分镜'
+                  : '等出片',
+          ],
+          ['创建', shortTime(p.createdAt)],
+        ]}
+      />
+    </>
   );
 
   // ---------- 第 1 步 商品 ----------
@@ -579,82 +539,40 @@ export default function ModeDetail({
   }
 
   return (
-    <div className="gy-page gy-new gy-pd">
-      <button type="button" className="gy-backlink" onClick={backToProjects}>
-        <ChevronLeft size={14} aria-hidden="true" />
-        返回项目列表
-      </button>
-      <div className="gy-pdh">
-        <div style={{ minWidth: 0 }}>
-          {renaming ? (
-            <InlineName
-              label="项目名称"
-              initial={p.name}
-              maxLength={150}
-              className="gy-rename"
-              onDone={(v) => {
-                setRenaming(false);
-                const name = v?.trim();
-                if (!name || name === p.name) return;
-                void run(async () => {
-                  await put(`/clients/${client.id}/projects/${id}/name`, {
-                    name,
-                    revision: f.revision,
-                  });
-                  await Promise.all([reload(), refresh()]);
-                }, `已改名为「${name}」`);
-              }}
-            />
-          ) : (
-            <h1>
-              {p.name}
-              <button
-                type="button"
-                className="gy-icon-btn"
-                aria-label="重命名项目"
-                title="重命名"
-                onClick={() => setRenaming(true)}
-              >
-                <Pencil size={14} />
-              </button>
-            </h1>
-          )}
-          <p>
-            {[
-              f.product.name,
-              MODE_LABEL[p.mode],
-              formatRR(f.settings),
-              folderPath(folders, p.folderId),
-            ].join(' · ')}
-          </p>
-        </div>
-      </div>
-      <nav className="gy-uni" aria-label="制作步骤">
-        {steps.map(([t, small, state], i) => (
-          <button
-            key={t}
-            type="button"
-            className={state}
-            aria-label={`第 ${i + 1} 步：${t}，${small}`}
-            aria-current={step === i + 1 ? 'step' : undefined}
-            onClick={() => go((i + 1) as Step)}
-          >
-            <span className="no">{state === 'done' ? '✓' : i + 1}</span>
-            <b>{t}</b>
-            <small>{small}</small>
-          </button>
-        ))}
-      </nav>
-      {err && <Notice tone="error">{err}</Notice>}
-      {!f.product.analysis.hasReport && (
-        <Notice tone="warn" title="商品还没有分析结果">
-          先只查通用的违规说法。
-        </Notice>
-      )}
-      <div className="gy-pdgrid">
-        <div className="gy-pjcol">{body}</div>
-        {sideRail}
-      </div>
+    <ProjectFrame
+      name={p.name}
+      mode={MODE_LABEL[p.mode]}
+      revision={f.revision}
+      projectId={id}
+      steps={steps}
+      step={step}
+      go={go}
+      onRenamed={() => Promise.all([reload(), refresh()])}
+      notices={
+        (err || !f.product.analysis.hasReport) && (
+          <>
+            {err && <Notice tone="error">{err}</Notice>}
+            {!f.product.analysis.hasReport && (
+              <Notice tone="warn" title="商品还没有分析结果">
+                先只查通用的违规说法。
+              </Notice>
+            )}
+          </>
+        )
+      }
+      left={left}
+      preview={
+        <PreviewPanels
+          versions={f.versions}
+          settings={f.settings}
+          duration={oneClick ? oc.duration : (picked[0]?.data.duration ?? f.settings.duration)}
+          videoEnabled={f.videoEnabled}
+          aiEnabled={f.aiEnabled}
+          showPreview={step !== 4}
+        />
+      }
+    >
+      {body}
       {picker && (
         <ProductPicker
           selected={f.product.anchorId}
@@ -705,7 +623,7 @@ export default function ModeDetail({
           {err && <Notice tone="error">{err}</Notice>}
         </Dialog>
       )}
-    </div>
+    </ProjectFrame>
   );
 }
 

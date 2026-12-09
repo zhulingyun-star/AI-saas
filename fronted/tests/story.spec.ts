@@ -652,9 +652,7 @@ test('故事模式本地模式（真后端，AI_MODE=local）：对话框禁用�
   await expect(page.getByText('没有发出').first()).toBeVisible();
   // 资产库筛选认得「故事」（这一版没有成片，所以只检查项目列表的创作方式）
   await page.goto('/');
-  await expect(
-    page.locator('td[data-label="创作方式"]', { hasText: '短剧' }).first(),
-  ).toBeVisible();
+  await expect(page.locator('.mode-tag', { hasText: '短剧' }).first()).toBeVisible();
 });
 
 // ---------- 照参考视频改编：讨论优先、快捷回复、风格、活动、每镜文案和参考图、纯净版 ----------
