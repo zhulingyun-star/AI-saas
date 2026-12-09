@@ -401,6 +401,16 @@ const addDays = (iso: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
+/**
+ * 演示库的成片上可能已经有别的投放记录（比如「示例数据」），日期不能和它们重叠：
+ * 从生成那天起往后找第一个空着的日子（不晚于今天）。
+ */
+function freeDay(made: string, ...recordLists: { from: string; to: string }[][]) {
+  const today = new Date().toISOString().slice(0, 10);
+  for (let day = made; day <= today; day = addDays(day, 1))
+    if (!recordLists.flat().some((r) => r.from <= day && day <= r.to)) return day;
+  return null;
+}
 
 test.describe('资产库（本机开发后端）', () => {
   test.beforeEach(async ({ page }) => login(page));
@@ -420,10 +430,17 @@ test.describe('资产库（本机开发后端）', () => {
     await shot(page, '08-detail-real.png');
     await card.getByRole('button', { name: /^填数据$|再填一条/ }).click();
     const form = page.getByRole('group', { name: '填一条投放数据' });
-    // 开发库里的成片都是今天出的，投放日期只能是今天（不能早于生成那天，也不能晚于今天）
-    const day = d.madeOn;
-    await form.getByLabel('开始日期').fill(addDays(day, -1));
-    await form.getByLabel('结束日期').fill(addDays(day, -1));
+    // 投放日期不能早于生成那天、不能晚于今天，也不能和这条成片已有的记录（比如示例数据）重叠
+    const made = d.madeOn as string;
+    const free = freeDay(made, d.records);
+    test.skip(!free, '这条成片从生成到今天每天都有投放记录了');
+    const day = free!;
+    // 我们这一条在明细表里的那一行（日期只有它一个），汇总数会把已有记录一起算进去
+    const ours = card.locator('tbody tr').filter({ hasText: day.slice(5) });
+    const sum = (k: string) =>
+      (d.records as Any[]).reduce((n: number, r: Any) => n + (Number(r[k]) || 0), 0);
+    await form.getByLabel('开始日期').fill(addDays(made, -1));
+    await form.getByLabel('结束日期').fill(addDays(made, -1));
     await form.getByLabel('曝光', { exact: true }).fill('500');
     await form.getByLabel('点击', { exact: true }).fill('9');
     await form.getByRole('button', { name: '保存这一条' }).click();
@@ -442,9 +459,12 @@ test.describe('资产库（本机开发后端）', () => {
     await expect(form).toContainText('2.50%'); // 转化率自动算
     await shot(page, '09-perf-form-real.png');
     await form.getByRole('button', { name: '保存这一条' }).click();
-    await expect(card.locator('.gy-pftiles')).toContainText('12,000');
-    await expect(card.locator('.gy-pftiles')).toContainText('3.00%');
-    await expect(card).toContainText('至少要 3 条有曝光的记录');
+    await expect(ours).toContainText('12,000');
+    await expect(ours).toContainText('3.00%');
+    await expect(card.locator('.gy-pftiles')).toContainText(
+      (sum('impressions') + 12000).toLocaleString('en-US'),
+    );
+    if (d.records.length + 1 < 3) await expect(card).toContainText('至少要 3 条有曝光的记录');
     // 同一天再填一条：日期重叠，不收
     await card.getByRole('button', { name: '再填一条' }).click();
     const again = page.getByRole('group', { name: '填一条投放数据' });
@@ -460,12 +480,14 @@ test.describe('资产库（本机开发后端）', () => {
     const edit = page.getByRole('group', { name: '改这条投放数据' });
     await edit.getByLabel('点击', { exact: true }).fill('240');
     await edit.getByRole('button', { name: '保存这一条' }).click();
-    await expect(card.locator('.gy-pftiles')).toContainText('2.00%');
-    // 资产库列表里能看到这条的点击率
+    await expect(ours).toContainText('2.00%');
+    // 资产库列表里能看到这条成片的点击率（全部记录的点击 ÷ 曝光）
+    const ctr = ((sum('clicks') + 240) * 100) / (sum('impressions') + 12000);
     await page.goto('/library');
     await expect(
-      page.getByRole('link', { name: new RegExp(`第 ${v.no} 版`) }).first(),
-    ).toContainText('2.0%');
+      // 两条成片可能都是「第 1 版」，按链接地址找这一条
+      page.locator(`a[href="/library/${v.id}"]`).first(),
+    ).toContainText(`${ctr.toFixed(1)}%`);
     await shot(page, '08b-list-real-with-record.png');
     // 删
     await page.goto(`/library/${v.id}`);
@@ -483,8 +505,12 @@ test.describe('资产库（本机开发后端）', () => {
     test.skip(videos.length < 2, '要两条成片才能测按编号对上');
     const [v, w] = videos;
     const d = await api(page, 'GET', `/clients/${client.id}/video-library/${v.id}`);
-    // 开发库里的成片都是今天出的，日期只能是今天
-    const today = d.madeOn as string;
+    const dw = await api(page, 'GET', `/clients/${client.id}/video-library/${w.id}`);
+    // 日期要在两条成片生成以后、不晚于今天，并且不和它们已有的记录（比如示例数据）重叠
+    const made = d.madeOn as string;
+    const free = freeDay([made, dw.madeOn as string].sort().at(-1)!, d.records, dw.records);
+    test.skip(!free, '两条成片从生成到今天找不到同一个空着的日子');
+    const today = free!;
     const csv = [
       '素材名称,视频编号,日期,展示数,点击数,3秒播放率,成交订单数,消耗回报率,负反馈率,点击率,备注',
       `${v.adName},,${today},"10,000",300,40%,5,2.1,0.4%,3%,${MARK}`,
@@ -493,7 +519,7 @@ test.describe('资产库（本机开发后端）', () => {
       `${v.adName},,${today},abc,10,,,,,,${MARK}`,
       `${v.adName},,${today},100,10,,,,,,${MARK}`,
       `${v.adName},,11/15,100,10,,,,,,${MARK}`,
-      `${v.adName},,${addDays(today, -1)},100,10,,,,,,${MARK}`,
+      `${v.adName},,${addDays(made, -1)},100,10,,,,,,${MARK}`,
     ].join('\n');
     await page.goto('/library');
     await page.getByRole('button', { name: '导入投放表格' }).click();
@@ -535,7 +561,7 @@ test.describe('资产库（本机开发后端）', () => {
     await expect(confirm).toBeEnabled();
     await page
       .getByRole('group', { name: '显示哪些行' })
-      .getByRole('button', { name: /有问题/ })
+      .getByRole('button', { name: /^异常、未匹配与已跳过/ })
       .click();
     await expect(page.locator('.gy-imptbl tbody tr')).toHaveCount(5);
     await confirm.click();
@@ -550,8 +576,10 @@ test.describe('资产库（本机开发后端）', () => {
     await page.goto(`/library/${v.id}`);
     const card = page.locator('#perf');
     await expect(card.locator('tbody tr').filter({ hasText: '表格导入' })).toHaveCount(1);
-    await expect(card.locator('.gy-pftiles')).toContainText('10,000');
-    await expect(card.locator('.gy-pftiles')).toContainText('2.10');
+    // 导入的那一行（日期只有它一个）；已有的示例记录会一起算进汇总，所以看行不看汇总
+    const imported = card.locator('tbody tr').filter({ hasText: today.slice(5) });
+    await expect(imported).toContainText('10,000');
+    await expect(imported).toContainText('2.10');
     await shot(page, '12-detail-imported-real.png');
     // 效果对比（旧地址跳到投流看板里）：按真实数据分组，有一句话的结论
     await page.goto('/library/win');

@@ -574,6 +574,11 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
                     })}
                   </div>
                   <span className="gy-row end">
+                    {v.hasOutput && (
+                      <Link className="gy-link" to={`/library/${v.id}`}>
+                        在资产库打开
+                      </Link>
+                    )}
                     <Btn
                       size="xs"
                       variant="ghost"

@@ -11,17 +11,22 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: '全部项目', exact: true })).toBeVisible();
 });
 
-test('delivery project → work → shot edit → MP4 → review and fixed delivery count', async ({
+// 这条走的是最早的交付流程：交付项目 →「在此项目做视频」直接进旧作品页 → 出 MP4 → 审片交付。
+// 2026-11-13 起「在此项目做视频」要先关联商品、再选制作模式（进复刻 / 框架页），不再进旧作品页；
+// 后半段还要真出一条 MP4，本机演示没配视频供应商出不来。流程要按新入口重写，先标 fixme。
+test.fixme('delivery project → work → shot edit → MP4 → review and fixed delivery count', async ({
   page,
 }) => {
   const title = '新版验收作品 ' + Date.now(),
     campaign = '新版交付项目 ' + Date.now();
   await page.goto('/assets');
-  await page.getByRole('button', { name: '上传素材', exact: true }).first().click();
+  // 素材页的上传入口叫「新建商品素材组」，弹窗里选文件和分类后「上传 N 份素材」
+  await page.getByRole('button', { name: '新建商品素材组', exact: true }).click();
   let dialog = page.getByRole('dialog');
   await dialog.locator('input[type=file]').setInputFiles(path.resolve('public/demo/shirt.jpg'));
-  await dialog.getByRole('button', { name: '上传到客户空间' }).click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByLabel('商品名称').fill('E2E 白T ' + Date.now());
+  await dialog.getByRole('button', { name: /^上传 \d+ 份素材$/ }).click();
+  await expect(dialog).toBeHidden({ timeout: 30000 });
   await page.goto('/campaigns');
   await page.getByRole('button', { name: '新建交付项目', exact: true }).first().click();
   dialog = page.getByRole('dialog');
@@ -40,7 +45,7 @@ test('delivery project → work → shot edit → MP4 → review and fixed deliv
     .getByLabel('本条要讲的已确认卖点')
     .fill('白色基础T恤，展示商品外观与版型，面料成分待确认。');
   await page.getByText('商品资料与参考授权已核对', { exact: true }).click();
-  await page.getByRole('button', { name: '看本条方案', exact: true }).click();
+  await page.getByRole('button', { name: '生成本条分镜方案', exact: true }).click();
   await expect(page.locator('.plan-shots article')).toHaveCount(5);
   await page.getByLabel('默认画面素材').selectOption({ label: 'shirt.jpg' });
   const unchanged = await page.locator('.plan-shots article').nth(1).innerText();
@@ -97,7 +102,7 @@ test('sample gallery filter favorite and replace product without inheriting fact
   await page.getByLabel('作品名称').fill('样片套用验收 ' + Date.now());
   await page.getByLabel('本条要讲的已确认卖点').fill('展示真实包装，质地需要实拍，功效待确认。');
   await page.getByLabel('商品资料与参考授权已核对').check();
-  await page.getByRole('button', { name: '看本条方案' }).click();
+  await page.getByRole('button', { name: '查看已有方案', exact: true }).click();
   await expect(page.locator('.plan-shots article')).toHaveCount(4);
   await expect(page.locator('.plan-shots')).toContainText('实拍质地');
 });
@@ -201,48 +206,9 @@ test('CSV import and customer rules', async ({ page }) => {
   await expect(page.getByLabel('启用 ' + rule)).not.toBeChecked();
 });
 
-test('reference extraction and manual breakdown persist', async ({ page }) => {
-  await page.goto('/assets');
-  await page.getByRole('button', { name: '上传素材', exact: true }).first().click();
-  const dialog = page.getByRole('dialog');
-  await dialog
-    .locator('input[type=file]')
-    .setInputFiles(path.resolve('../production-workbench/真实本地粗剪示例.webm'));
-  await dialog.locator('select[name=kind]').selectOption('REFERENCE');
-  await dialog.getByRole('button', { name: '上传到客户空间' }).click();
-  await expect(dialog).toBeHidden();
-  await page.goto('/reference');
-  await page.getByLabel('选择客户视频').selectOption({ label: '真实本地粗剪示例.webm' });
-  await expect
-    .poll(() => page.locator('video').evaluate((v) => (v as HTMLVideoElement).readyState))
-    .toBeGreaterThanOrEqual(2);
-  await page.getByRole('button', { name: '抽取当前帧' }).click();
-  await expect(page.getByAltText('从真实参考视频抽取的当前帧')).toBeVisible();
-  await page.getByRole('button', { name: '标记当前切点' }).click();
-  await page.getByLabel('画面 / 商品职责').fill('商品特写');
-  await page.getByLabel('当前商品如何改编').fill('替换为自有商品，保留短镜头结构');
-  await page.getByRole('button', { name: '保存拆解' }).click();
-  await expect(page.getByRole('status')).toHaveText('参考拆解已保存到真实素材');
-  await page.reload();
-  await page.getByLabel('选择客户视频').selectOption({ label: '真实本地粗剪示例.webm' });
-  await expect(page.getByLabel('当前商品如何改编')).toHaveValue('替换为自有商品，保留短镜头结构');
-  const clientId = await page.getByLabel('切换客户').inputValue();
-  const works = await (await page.request.get(`/api/clients/${clientId}/projects`)).json();
-  const source = works.find(
-    (p: { shots: { locked: boolean }[] }) => p.shots.length > 1 && !p.shots[0].locked,
-  );
-  expect(source).toBeTruthy();
-  await page.getByLabel('带入已有作品').selectOption(source.id);
-  await page.getByLabel('改编方式').selectOption('single');
-  await page.getByRole('button', { name: '替换目标这一镜' }).click();
-  await expect(page.getByRole('status')).toHaveText('本镜改编已保存，其他镜头与台词保持原样');
-  const after = await (
-    await page.request.get(`/api/clients/${clientId}/projects/${source.id}`)
-  ).json();
-  expect(after.shots.slice(1)).toEqual(source.shots.slice(1));
-  expect(after.shots[0]).toEqual({ ...source.shots[0], visual: '替换为自有商品，保留短镜头结构' });
-  expect(after.config.referenceLinks.at(-1).source.time).toBe(0);
-});
+// 「参考拆解」原来是单独的 /reference 页（选客户视频、抽帧、标切点、带入已有作品替换一镜）。
+// 2026-11-22 起参考视频改成参考视频库，/reference 跳到 /references，拆解挪进项目的复刻页；
+// 这条用例对着的页面已经没有了，由 reference-library / reference-storyboard / project-video-flow 覆盖。
 
 test('scene variants create drafts without adding generation jobs', async ({ page }) => {
   await page.goto('/content');
