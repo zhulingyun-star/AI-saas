@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FolderInput, LayoutDashboard, Pencil, Plus } from 'lucide-react';
 import { fileUrl, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
-import { Btn, Card, Dialog, EmptyState, Field, Notice, PageHead, SearchBox } from '../../gy/ui';
+import { Btn, Card, Chip, Dialog, EmptyState, Field, Notice, PageHead, SearchBox } from '../../gy/ui';
 import { folderPath, InlineName, orderedFolders } from '../../gy/folders';
 import { useListNavigation } from '../../gy/listNavigation';
 import {
@@ -16,6 +16,7 @@ import {
   shortTime,
   useProjectLibrary,
   useRefreshProjects,
+  type Mode,
   type ProjectItem,
 } from './data';
 
@@ -43,12 +44,22 @@ export default function ProjectList() {
   const folderObj = folders.find((f) => f.id === folder);
   const inView = inFolder(projects, folders, folderObj ? folderObj.id : folder);
   const q = query.trim().toLowerCase();
+  const modes = (Object.keys(MODE_LABEL) as Mode[]).filter((m) => inView.some((p) => p.mode === m));
+  const modeParam = params.get('mode') as Mode | null;
+  const mode = modeParam && modes.includes(modeParam) ? modeParam : null;
+  const setMode = (m: Mode | null) => {
+    const next = new URLSearchParams(params);
+    if (m) next.set('mode', m);
+    else next.delete('mode');
+    setParams(next, { replace: true });
+  };
   const rows = inView.filter(
     (p) =>
-      !q ||
+      (!mode || p.mode === mode) &&
+      (!q ||
       `${p.name} ${p.product?.name ?? ''} ${p.reference?.name ?? ''} ${MODE_LABEL[p.mode]}`
         .toLowerCase()
-        .includes(q),
+        .includes(q)),
   );
   const title = folderObj
     ? folderPath(folders, folderObj.id)
@@ -92,7 +103,14 @@ export default function ProjectList() {
   return (
     <div className="gy-page gy-new">
       <PageHead
-        title={title}
+        title={
+          <>
+            {title}
+            <span className="gy-ph-count" aria-hidden="true">
+              {inView.length}
+            </span>
+          </>
+        }
         description={<>{folderObj ? `文件夹 · ${inView.length} 个项目` : ''}</>}
       >
         <Btn variant="primary" onClick={() => navigate(newLink)}>
@@ -101,7 +119,27 @@ export default function ProjectList() {
         </Btn>
       </PageHead>
       <div className="gy-toolbar">
-        <span className="gy-muted">{q ? `找到 ${rows.length} 个` : `${inView.length} 个项目`}</span>
+        {modes.length > 1 ? (
+          <div className="gy-chips gy-pj-modes" role="group" aria-label="按创作方式筛选">
+            <span className="gy-chips-k">方式</span>
+            <Chip pressed={!mode} count={inView.length} onClick={() => setMode(null)}>
+              全部
+            </Chip>
+            {modes.map((m) => (
+              <Chip
+                key={m}
+                pressed={mode === m}
+                count={inView.filter((p) => p.mode === m).length}
+                onClick={() => setMode(m)}
+              >
+                {MODE_LABEL[m]}
+              </Chip>
+            ))}
+          </div>
+        ) : (
+          <span className="gy-muted">{`${inView.length} 个项目`}</span>
+        )}
+        {(q || mode) && <span className="gy-muted">找到 {rows.length} 个</span>}
         <SearchBox
           label="搜索项目"
           placeholder="搜索项目名、商品或参考视频"

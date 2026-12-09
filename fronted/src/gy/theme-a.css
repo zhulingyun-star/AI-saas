@@ -1,8 +1,8 @@
 /* 全站主题：极简浅色。白底、深墨色文字和按钮、顶部一层很淡的桃/紫/薄荷极光，
    顶部栏目选中是深色胶囊；卡片白底细边，悬停才出投影。数值来自 design-tokens.css。 */
 .gy {
-  --gy-font: 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
-  --gy-ground: #ffffff;
+  --gy-font: 'Inter', 'Segoe UI', 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  --gy-ground: #fbfbfc;
   --gy-sunken: #f5f5f7;
   --gy-ink: #0f0f24;
   --gy-text: #0f0f24;
@@ -20,7 +20,7 @@
   --gy-selected: rgba(15, 15, 36, 0.06);
   --gy-selected-line: rgba(15, 15, 36, 0.2);
   --gy-glass-nav: rgba(255, 255, 255, 0.9);
-  --gy-glass-side: #ffffff;
+  --gy-glass-side: transparent;
   --gy-glass-1: #ffffff;
   --gy-glass-2: rgba(15, 15, 36, 0.04);
   --gy-shadow-lift: 0 8px 24px rgba(15, 15, 36, 0.06);
@@ -30,26 +30,53 @@
   --gy-focus: 0 0 0 3px rgba(15, 15, 36, 0.1);
   --gy-r-xl: 12px;
   --gy-card: #ffffff;
-  --gy-top-h: 60px;
+  --gy-top-h: 56px;
+}
+.gy-app {
+  grid-template-rows: 56px 1fr;
+  background: var(--gy-ground);
 }
 .gy-app::before {
-  height: 320px;
+  height: 560px;
   opacity: 1;
   filter: none;
   background:
-    radial-gradient(500px 260px at 16% 0%, rgba(255, 214, 194, 0.36), transparent 72%),
-    radial-gradient(520px 280px at 50% -4%, rgba(218, 212, 255, 0.3), transparent 74%),
-    radial-gradient(520px 260px at 86% 2%, rgba(196, 240, 224, 0.34), transparent 72%);
+    radial-gradient(760px 430px at 16% -90px, rgba(255, 214, 194, 0.36), transparent 72%),
+    radial-gradient(820px 460px at 50% -110px, rgba(218, 212, 255, 0.3), transparent 74%),
+    radial-gradient(720px 420px at 86% -80px, rgba(196, 240, 224, 0.34), transparent 72%);
 }
 .gy-app:has(.gy-main-home)::before {
-  height: 420px;
+  height: 560px;
 }
+/* 顶栏和左栏都不画边线、不铺底色，直接坐在页面底色和顶部极光上 */
 .gy-top {
-  border-bottom: 1px solid var(--gy-hair);
+  padding: 0 48px 0 24px;
+  background: transparent;
+  backdrop-filter: none;
+  border-bottom: 0;
 }
 .gy-side {
+  top: 56px;
+  height: calc(100vh - 56px);
+  padding: 14px 16px 18px 24px;
   border-radius: 0;
-  border-right: 1px solid var(--gy-hair);
+  border-right: 0;
+  backdrop-filter: none;
+}
+.gy-wordmark {
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.gy-wordmark em {
+  color: inherit;
+}
+.gy-new .gy-tnav {
+  gap: 4px;
+}
+.gy-new .gy-snav a,
+.gy-new .gy-snav button {
+  font-size: 13.5px;
 }
 .gy-new .gy-tnav a {
   height: 32px;
@@ -77,11 +104,6 @@
 .gy .gy-card {
   border-color: transparent;
   transition: box-shadow 0.15s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.gy-new .gy-ph h1 {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
 }
 .gy-pdtop {
   background: rgba(255, 255, 255, 0.92);
@@ -283,9 +305,9 @@ select.gy-dd-native {
 
 /* 标志「影格」：一格画面里照进来的光 */
 .gy-mark {
-  width: 26px;
-  height: 26px;
-  border-radius: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
   background: url('/logo.svg') center / contain no-repeat;
 }
 
@@ -324,4 +346,71 @@ select.gy-dd-native {
 .gy-pjmode small {
   font-size: var(--gy-fs-sm);
   color: var(--gy-sec);
+}
+
+/* 设计稿「光影云-前端」：左栏顶部的新建按钮是深色实心胶囊（首页保持轻按钮，投放台是橙色描边） */
+.gy-app:not([data-section='home']) .gy-new .gy-side-new {
+  justify-content: center;
+  height: 38px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: var(--gy-ink);
+  color: #fff;
+  font-weight: 500;
+  font-size: 13.5px;
+}
+.gy-app:not([data-section='home']) .gy-new .gy-side-new:hover {
+  background: var(--gy-action-hover);
+}
+.gy-app:not([data-section='home']) .gy-side-new svg {
+  color: currentColor;
+}
+.gy-app[data-section='launch'] .gy-new .gy-side-new,
+.gy-app[data-section='launch'] .gy-new .gy-side-new:hover {
+  background: transparent;
+  color: #ffa717;
+  box-shadow: inset 0 0 0 1px #ffa717;
+}
+.gy-app[data-section='launch'] .gy-new .gy-side-new:hover {
+  background: rgba(255, 167, 23, 0.08);
+}
+/* 页面标题 20px，层级靠字号和墨色，不堆字重 */
+.gy-new .gy-ph h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+/* 标题后面的数量：淡墨小字，跟在标题后面 */
+.gy-ph-count {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--gy-meta);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.gy-chips-k {
+  margin-right: 6px;
+  font-size: 12.5px;
+  color: var(--gy-meta);
+}
+/* 筛选胶囊：白底细边，选中是深墨实心、白字 */
+.gy-new .gy-chip {
+  height: 28px;
+  padding: 0 12px;
+  background: #fff;
+  border-color: rgba(15, 15, 36, 0.1);
+  color: var(--gy-sec);
+  font-size: 12.5px;
+}
+.gy-new .gy-chip:hover {
+  color: var(--gy-ink);
+}
+.gy-new .gy-chip[aria-pressed='true'] {
+  background: var(--gy-ink);
+  border-color: var(--gy-ink);
+  color: #fff;
+}
+.gy-new .gy-chip[aria-pressed='true'] .n {
+  color: rgba(255, 255, 255, 0.7);
 }
