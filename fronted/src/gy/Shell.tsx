@@ -84,9 +84,13 @@ const DZ_PAGES: ((p: string) => boolean)[] = [
   (p) => p === '/home',
   (p) => p === '/',
   (p) => p === '/products' || p === '/products/',
+  (p) => p.startsWith('/products/') && p !== '/products/new',
   (p) => p === '/references' || p === '/references/',
+  (p) => p.startsWith('/references/'),
   (p) => p === '/asset-library',
   (p) => p === '/products/new',
+  (p) => p.startsWith('/library/data'),
+  (p) => p === '/p/new',
   (p) => p === '/knowledge',
   (p) => ['/team', '/team/new', '/team/roles', '/team/workload'].includes(p),
   (p) => p.startsWith('/p/') && p !== '/p/new' && !p.slice(3).includes('/'),
@@ -170,9 +174,6 @@ export default function Shell({
           </nav>
         </div>
         <div className="st-right">
-          <Link className="queue-entry" to="/queue" aria-label="任务队列" title="任务队列">
-            <I n="layers" size="sm" />
-          </Link>
           <label className="client-switch" title="切换客户">
             <span className="client-label">客户</span>
             <span className="client-name">{client.name}</span>

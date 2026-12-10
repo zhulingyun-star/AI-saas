@@ -7,6 +7,7 @@ import { Workspace, Loading, ErrorState, Modal, Field } from './components/UI';
 import type { Client } from './types';
 import { categories } from './types';
 import Shell, { Legacy } from './gy/Shell';
+import DetailFrame from './components/DetailFrame';
 import Login from './pages/login/Login';
 import type { Me } from './pages/team/data';
 // 各页面按需加载：首屏只下载外壳和当前页面，不再一次下载全部页面
@@ -43,6 +44,7 @@ const VideoList = lazy(() => import('./pages/library/VideoList'));
 const VideoDetail = lazy(() => import('./pages/library/VideoDetail'));
 const ImportPage = lazy(() => import('./pages/library/ImportPage'));
 const DataBoard = lazy(() => import('./pages/library/DataBoard'));
+const LaunchFrame = lazy(() => import('./pages/library/LaunchFrame'));
 const Suggestions = lazy(() => import('./pages/library/Suggestions'));
 const Members = lazy(() => import('./pages/team/Members'));
 const TeamFrame = lazy(() => import('./pages/team/TeamFrame'));
@@ -137,6 +139,11 @@ export default function App() {
             onClick={async () => {
               await request('/auth/logout', { method: 'POST' });
               resetCsrf();
+              try {
+                localStorage.removeItem('shangzhen-client');
+              } catch {
+                /* 存储不可用时忽略 */
+              }
               cache.clear();
               me.refetch();
             }}
@@ -182,6 +189,11 @@ export default function App() {
         onLogout={async () => {
           await request('/auth/logout', { method: 'POST' });
           resetCsrf();
+          try {
+            localStorage.removeItem('shangzhen-client');
+          } catch {
+            /* 存储不可用时忽略 */
+          }
           cache.clear();
           navigate('/');
           me.refetch();
@@ -242,20 +254,76 @@ export default function App() {
             <Route path="/review" element={<Legacy page={<Queue reviewOnly />} />} />
             <Route path="/products" element={<ProductList />} />
             <Route path="/products/new" element={<ProductNew />} />
-            <Route path="/products/:id" element={<ProductDetail />} />
-            <Route path="/products/:id/review" element={<ProductReview />} />
+            <Route
+              path="/products/:id"
+              element={
+                <DetailFrame>
+                  <ProductDetail />
+                </DetailFrame>
+              }
+            />
+            <Route
+              path="/products/:id/review"
+              element={
+                <DetailFrame>
+                  <ProductReview />
+                </DetailFrame>
+              }
+            />
             {/* 资产库：项目出好的成片；数据组 = 投流看板（素材 / 商品 / 账户 / 效果对比）、数据导入、投放建议（含素材衰退） */}
             <Route path="/library" element={<VideoList />} />
             <Route
               path="/library/data"
               element={<Navigate to="/library/data/materials" replace />}
             />
-            <Route path="/library/data/materials" element={<DataBoard tab="materials" />} />
-            <Route path="/library/data/products" element={<DataBoard tab="products" />} />
-            <Route path="/library/data/accounts" element={<DataBoard tab="accounts" />} />
-            <Route path="/library/data/win" element={<DataBoard tab="win" />} />
-            <Route path="/library/data/import" element={<ImportPage />} />
-            <Route path="/library/data/suggestions" element={<Suggestions />} />
+            <Route
+              path="/library/data/materials"
+              element={
+                <LaunchFrame>
+                  <DataBoard tab="materials" />
+                </LaunchFrame>
+              }
+            />
+            <Route
+              path="/library/data/products"
+              element={
+                <LaunchFrame>
+                  <DataBoard tab="products" />
+                </LaunchFrame>
+              }
+            />
+            <Route
+              path="/library/data/accounts"
+              element={
+                <LaunchFrame>
+                  <DataBoard tab="accounts" />
+                </LaunchFrame>
+              }
+            />
+            <Route
+              path="/library/data/win"
+              element={
+                <LaunchFrame>
+                  <DataBoard tab="win" />
+                </LaunchFrame>
+              }
+            />
+            <Route
+              path="/library/data/import"
+              element={
+                <LaunchFrame>
+                  <ImportPage />
+                </LaunchFrame>
+              }
+            />
+            <Route
+              path="/library/data/suggestions"
+              element={
+                <LaunchFrame>
+                  <Suggestions />
+                </LaunchFrame>
+              }
+            />
             {/* 以前的地址：跳到新位置（带上查询参数） */}
             <Route path="/library/import" element={<Moved to="/library/data/import" />} />
             <Route path="/library/win" element={<Moved to="/library/data/win" />} />
@@ -278,7 +346,14 @@ export default function App() {
               element={<Legacy page={<Assets key="voices" kind="VOICE" />} />}
             />
             <Route path="/references" element={<ReferenceList />} />
-            <Route path="/references/:id" element={<ReferenceDetail />} />
+            <Route
+              path="/references/:id"
+              element={
+                <DetailFrame>
+                  <ReferenceDetail />
+                </DetailFrame>
+              }
+            />
             {/* 旧的参考片拆解页地址，跳到新的参考视频库 */}
             <Route path="/reference" element={<Navigate to="/references" replace />} />
             <Route path="/analytics" element={<Legacy page={<Analytics />} />} />

@@ -118,7 +118,7 @@ export function RatioPicker({
   );
 }
 
-export type Step = 1 | 2 | 3 | 4;
+export type Step = 1 | 2 | 3 | 4 | 5;
 export interface StepProps {
   flow: Flow;
   /** 用接口返回的新详情替换当前数据 */

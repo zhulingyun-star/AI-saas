@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { I, type IconName } from '../../dz/Icon';
+import ChatNodeRail from '../../components/ChatNodeRail';
 import { useLibrary } from '../products/data';
 import { useProjectLibrary } from '../projects/data';
 import { useReferenceLibrary } from '../references/data';
@@ -39,6 +40,12 @@ interface Hit {
   kind: string;
   name: string;
   to: string;
+}
+interface Msg {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  hits: Hit[];
 }
 
 /** 底部工具栏的下拉：点外面或按 Esc 收起 */
@@ -96,15 +103,19 @@ export default function Assistant() {
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [skill, setSkill] = useState<string | null>(null);
-  const [asked, setAsked] = useState('');
   const [open, setOpen] = useState<'' | 'agent' | 'spu' | 'skill' | 'at'>('');
+  /** 多轮消息流：回复内容 = 本地三库真实检索结果（不伪造 AI） */
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const threadRef = useRef<HTMLDivElement>(null);
+  const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const seq = useRef(0);
   const { products } = useLibrary();
   const { projects } = useProjectLibrary();
   const { refs } = useReferenceLibrary();
   const area = useRef<HTMLTextAreaElement>(null);
   const opener = (k: typeof open) => (v: boolean) => setOpen(v ? k : '');
 
-  const hits = useMemo<Hit[]>(() => {
+  const search = (asked: string): Hit[] => {
     const words = asked
       .replace(/@\S+/g, ' ')
       .split(/[\s,，。？?、]+/)
@@ -127,7 +138,7 @@ export default function Assistant() {
         .filter((r) => match(r.name))
         .map((r) => ({ kind: '参考视频', name: r.name, to: `/references/${r.assetId}` })),
     ].slice(0, 8);
-  }, [asked, products, projects, refs]);
+  };
 
   const current = SKILLS.find((x) => x.key === skill);
   const submit = () => {
@@ -140,8 +151,27 @@ export default function Assistant() {
       return;
     }
     if (!t) return;
-    setAsked(t);
+    const found = search(t);
+    seq.current += 2;
+    setMessages((m) => [
+      ...m,
+      { id: `u${seq.current - 1}`, role: 'user', text: t, hits: [] },
+      {
+        id: `a${seq.current}`,
+        role: 'assistant',
+        text: found.length
+          ? `在近 7 天的商品、项目和参考视频里找到 ${found.length} 条相关内容：`
+          : `没在商品、项目和参考视频里找到「${t}」。可以换个关键词，或者选一个技能。`,
+        hits: found,
+      },
+    ]);
+    setText('');
   };
+  // 新消息自动滚到底
+  useEffect(() => {
+    const t = threadRef.current;
+    if (t) t.scrollTop = t.scrollHeight;
+  }, [messages.length]);
   const mention = (name: string) => {
     setText((cur) => {
       const base = cur.replace(/@$/, '').trimEnd();
@@ -168,6 +198,51 @@ export default function Assistant() {
 
   return (
     <>
+      {messages.length > 0 && (
+        <div className="chat-thread-wrap">
+          <div className="chat-thread" ref={threadRef} aria-live="polite" aria-label="对话记录">
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                ref={(el) => {
+                  msgRefs.current[m.id] = el;
+                }}
+                className={`msg ${m.role === 'user' ? 'is-user' : 'is-ai'}`}
+              >
+                {m.role === 'user' ? (
+                  <div className="msg-bubble">{m.text}</div>
+                ) : (
+                  <div className="msg-ai-body">
+                    <p>{m.text}</p>
+                    {m.hits.length > 0 && (
+                      <ul className="ast-hits-list">
+                        {m.hits.map((hit) => (
+                          <li key={hit.kind + hit.to}>
+                            <button type="button" onClick={() => navigate(hit.to)}>
+                              <small>{hit.kind}</small>
+                              <span>{hit.name}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+          <ChatNodeRail
+            items={messages.map((m) => ({
+              id: m.id,
+              role: m.role,
+              senderLabel: m.role === 'user' ? '你' : '数据助手',
+              preview: m.text,
+            }))}
+            scrollContainerRef={threadRef}
+            getMessageElement={(id) => msgRefs.current[id] || null}
+          />
+        </div>
+      )}
       <form
         className="composer"
         aria-label="光影电商数据助手"
@@ -303,25 +378,6 @@ export default function Assistant() {
           </div>
         </div>
       </form>
-
-      {asked && !current && (
-        <div className="ast-hits" aria-live="polite">
-          {hits.length ? (
-            <ul>
-              {hits.map((h) => (
-                <li key={h.kind + h.to}>
-                  <button type="button" onClick={() => navigate(h.to)}>
-                    <small>{h.kind}</small>
-                    <span>{h.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>没在商品、项目和参考视频里找到「{asked}」。可以换个关键词，或者选一个技能。</p>
-          )}
-        </div>
-      )}
 
       <div className="quick-pills" aria-label="技能">
         {SKILLS.map((s) => (

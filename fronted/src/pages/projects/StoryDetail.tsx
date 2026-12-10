@@ -8,9 +8,9 @@ import ProductPicker from './ProductPicker';
 import { ProductButton, TopBar, type Step } from './parts';
 import ProjectFrame, { ParamsPanel, PreviewPanels, ProductPanel } from './ProjectFrame';
 import StepOutput, { type Lane } from './StepOutput';
+import StorySetupStep from './StorySetup';
 import StoryScriptStep from './StoryScript';
 import StoryBoardStep from './StoryBoard';
-import { Thumb } from './StoryParts';
 import {
   formatRR,
   MODE_LABEL,
@@ -29,8 +29,9 @@ export interface StoryStepProps {
 }
 
 function defaultStep(f: StoryFlow): Step {
-  if (f.versions.length || (f.board.confirmed && !f.board.stale)) return 4;
-  if (f.script.confirmed) return 3;
+  if (f.versions.length || (f.board.confirmed && !f.board.stale)) return 5;
+  if (f.script.confirmed) return 4;
+  if (f.script.saved) return 3;
   return 2;
 }
 /** 分镜确认了、而且是按现在的剧本拆的，才能出片 */
@@ -56,7 +57,7 @@ export default function StoryDetail({
   const p = f.project;
   const id = p.id;
   const stepParam = Number(params.get('step'));
-  const step: Step = [1, 2, 3, 4].includes(stepParam) ? (stepParam as Step) : defaultStep(f);
+  const step: Step = [1, 2, 3, 4, 5].includes(stepParam) ? (stepParam as Step) : defaultStep(f);
   const go = (s: Step) => {
     const next = new URLSearchParams(params);
     next.set('step', String(s));
@@ -67,7 +68,6 @@ export default function StoryDetail({
   const [pending, setPending] = useState<{ anchorId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [labels, setLabels] = useState<Record<string, string> | null>(null);
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setErr('');
@@ -98,6 +98,15 @@ export default function StoryDetail({
   const ready = storyReady(f);
   const steps: [string, string, 'done' | 'now' | 'wait'][] = [
     ['商品', `${f.product.name} · 事实已核对`, 'done'],
+    [
+      '设定',
+      sc.saved
+        ? `${sc.data.characters.length} 人物 · ${sc.data.places.length} 场景 · ${sc.data.props.length} 道具`
+        : f.setup.references.length || f.setup.promo
+          ? '参考与活动已设置'
+          : '参考、活动与商品图规格',
+      sc.saved ? 'done' : 'now',
+    ],
     [
       '剧本',
       sc.confirmed
@@ -171,7 +180,7 @@ export default function StoryDetail({
       <TopBar
         actions={
           <Btn variant="primary" onClick={() => go(2)}>
-            下一步：剧本
+            下一步：设定
           </Btn>
         }
       >
@@ -196,53 +205,6 @@ export default function StoryDetail({
           <p>{f.settings.facts}</p>
         </details>
       </Card>
-      <Card className="gy-pjs">
-        <h3>
-          商品图<small>同一商品有几种包装时标一下，分镜里每镜可以指定用哪张</small>
-        </h3>
-        <div className="gy-splabels">
-          {f.product.imageIds.map((id, i) => (
-            <label key={id} className="gy-splabel">
-              <Thumb id={id} label={`图${i + 1}`} />
-              <input
-                className="gy-input"
-                maxLength={20}
-                aria-label={`图${i + 1} 的规格`}
-                placeholder="规格（可空）"
-                value={(labels ?? f.setup.imageLabels)[id] ?? ''}
-                onChange={(e) =>
-                  setLabels({ ...(labels ?? f.setup.imageLabels), [id]: e.target.value })
-                }
-              />
-            </label>
-          ))}
-        </div>
-        {labels && (
-          <span className="gy-row">
-            <Btn size="xs" variant="ghost" disabled={busy} onClick={() => setLabels(null)}>
-              取消
-            </Btn>
-            <Btn
-              size="xs"
-              variant="primary"
-              busy={busy}
-              onClick={() =>
-                void run(async () => {
-                  apply(
-                    await put<StoryFlow>(`/clients/${client.id}/projects/${id}/story/setup`, {
-                      revision: f.revision,
-                      imageLabels: labels,
-                    }),
-                  );
-                  setLabels(null);
-                }, '商品图的规格已保存')
-              }
-            >
-              保存规格
-            </Btn>
-          </span>
-        )}
-      </Card>
     </>
   );
 
@@ -258,7 +220,7 @@ export default function StoryDetail({
       ? {
           msg: '剧本待确认。',
           actions: (
-            <Btn variant="primary" onClick={() => go(2)}>
+            <Btn variant="primary" onClick={() => go(3)}>
               去确认剧本
             </Btn>
           ),
@@ -266,7 +228,7 @@ export default function StoryDetail({
       : {
           msg: b.stale ? '剧本改过了，分镜要重拆。' : '分镜待确认。',
           actions: (
-            <Btn variant="primary" onClick={() => go(3)}>
+            <Btn variant="primary" onClick={() => go(4)}>
               去确认分镜
             </Btn>
           ),
@@ -276,8 +238,10 @@ export default function StoryDetail({
   let body: React.ReactNode;
   if (step === 1) body = stepOne;
   else if (step === 2)
-    body = <StoryScriptStep key={id} flow={f} apply={apply} go={go} reload={reload} />;
+    body = <StorySetupStep key={id} flow={f} apply={apply} go={go} reload={reload} />;
   else if (step === 3)
+    body = <StoryScriptStep key={id} flow={f} apply={apply} go={go} reload={reload} />;
+  else if (step === 4)
     body = <StoryBoardStep key={id} flow={f} apply={apply} go={go} reload={reload} />;
   else body = <StepOutput key={id} flow={f} lane={lane} reload={reload} go={go} />;
 
@@ -304,7 +268,7 @@ export default function StoryDetail({
         )
       }
       left={left}
-      wide={step === 2}
+      wide={step === 3}
       preview={
         <PreviewPanels
           versions={f.versions}
@@ -312,7 +276,7 @@ export default function StoryDetail({
           duration={sc.data.duration}
           videoEnabled={f.videoEnabled}
           aiEnabled={f.aiEnabled}
-          showPreview={step !== 4}
+          showPreview={step !== 5}
         />
       }
     >

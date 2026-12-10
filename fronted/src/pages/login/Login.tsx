@@ -1,13 +1,22 @@
 import { useState } from 'react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
-import { post } from '../../api';
+import { post, resetCsrf } from '../../api';
 import './login.css';
 
-/** 登录页（布局参考 Wellflow 登录：浅底 + 顶部光晕 + 毛玻璃登录卡；右侧加三张版本卡示意）。 */
+/** 登录页（光影云视觉规范：顶部三色极光 + 居中纯白圆角卡 + 黑底主按钮；账号体系为用户名，非邮箱）。 */
 export default function Login({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [caps, setCaps] = useState(false);
+
+  /** 登录后回跳：只允许站内路径（单个 / 开头，且不是 // 或 /login），其余回首页 */
+  const redirectTarget = () => {
+    const raw = new URLSearchParams(window.location.search).get('redirect') ?? '';
+    return /^\/(?!\/)(?!login\b)/.test(raw) ? raw : '';
+  };
+  const capsOf = (e: React.KeyboardEvent) => e.getModifierState?.('CapsLock') ?? false;
+
   return (
     <div className="gy lg">
       <header className="lg-top">
@@ -31,17 +40,31 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
               const fd = new FormData(e.currentTarget);
               try {
                 await post('/auth/login', Object.fromEntries(fd));
-                onLogin();
+                // 登录后 session 已轮换：清掉旧 CSRF token 与上一个账号的客户空间缓存
+                resetCsrf();
+                try {
+                  localStorage.removeItem('shangzhen-client');
+                } catch {
+                  /* 存储不可用时忽略 */
+                }
+                const target = redirectTarget();
+                if (target) window.location.assign(target);
+                else onLogin();
               } catch (err) {
                 setError((err as Error).message);
-              } finally {
                 setBusy(false);
               }
             }}
           >
             <label className="lg-field">
               <span>账号</span>
-              <input name="username" autoComplete="username" placeholder="邮箱或用户名" required />
+              <input
+                name="username"
+                autoComplete="username"
+                placeholder="请输入账号"
+                maxLength={100}
+                required
+              />
             </label>
             <label className="lg-field">
               <span>密码</span>
@@ -51,7 +74,11 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                   type={show ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="输入密码"
+                  maxLength={200}
                   required
+                  onKeyDown={(e) => setCaps(capsOf(e))}
+                  onKeyUp={(e) => setCaps(capsOf(e))}
+                  onBlur={() => setCaps(false)}
                 />
                 <button
                   type="button"
@@ -62,12 +89,11 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
                 </button>
               </span>
             </label>
-            <div className="lg-row">
-              <label className="lg-remember">
-                <input type="checkbox" name="remember" defaultChecked />7 天内自动登录
-              </label>
-              <span className="lg-forgot">忘记密码请找管理员</span>
-            </div>
+            {caps && (
+              <p className="lg-caps" role="status">
+                大写锁定（Caps Lock）已打开
+              </p>
+            )}
             {error && (
               <p className="lg-error" role="alert">
                 {error}
@@ -78,32 +104,10 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
               {!busy && <ArrowRight size={16} aria-hidden="true" />}
             </button>
           </form>
-          <p className="lg-help">账号由团队管理员开通。没有账号或登录不了，请找管理员。</p>
+          <p className="lg-help">账号或密码有疑问？请联系团队管理员。</p>
         </section>
-        <aside className="lg-side" aria-hidden="true">
-          <div className="lg-shot a">
-            <img src="/demo/outfit.jpg" alt="" />
-            <span className="lg-cap">
-              <b>V1</b>已评差
-            </span>
-          </div>
-          <div className="lg-shot b">
-            <img src="/demo/fashion.jpg" alt="" />
-            <span className="lg-badge ok">可投放</span>
-            <span className="lg-cap">
-              <b>V3</b>换了开头 3 秒
-            </span>
-          </div>
-          <div className="lg-shot c">
-            <img src="/demo/model-lin.jpg" alt="" />
-            <span className="lg-badge run">出片中</span>
-            <span className="lg-cap">
-              <b>V4</b>排队中
-            </span>
-          </div>
-        </aside>
       </main>
-      <footer className="lg-foot">光影云 · 商品测试与出片工作台 · 示例图片不代表生成效果</footer>
+      <footer className="lg-foot">光影云 · 商品测试与出片工作台</footer>
     </div>
   );
 }

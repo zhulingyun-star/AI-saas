@@ -54,7 +54,7 @@ export default function ProjectFrame({
   const { client, notify } = useWorkspace();
   const back = useListBack('/', true);
   const [renaming, setRenaming] = useState(false);
-  const output = step === 4;
+  const output = step === steps.length;
   return (
     <section className={`dz-view view-studio${output ? ' is-output' : ''}`}>
       <div className="proj-head">

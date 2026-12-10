@@ -1,4 +1,4 @@
-/* 登录页（布局参考 Wellflow 登录页；颜色用光影云 token） */
+/* 登录页（光影云视觉规范：顶部三色极光 + 居中纯白圆角卡 + 黑底主按钮） */
 .gy.lg {
   position: relative;
   min-height: 100vh;
@@ -28,24 +28,22 @@
   position: relative;
   flex: 1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 72px;
   padding: 24px 32px 48px;
 }
+/* 正中纯白圆角卡：16px 圆角 + 浅投影 */
 .lg-card {
   width: 400px;
   max-width: 100%;
   box-sizing: border-box;
   padding: 36px 32px 28px;
-  border-radius: var(--gy-r-modal);
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(15, 15, 36, 0.06);
   box-shadow:
-    inset 0 1px 0 #fff,
-    0 32px 80px -28px rgba(15, 15, 36, 0.4);
-  backdrop-filter: blur(32px) saturate(1.4);
+    0 8px 24px rgba(15, 15, 36, 0.06),
+    0 24px 64px -32px rgba(15, 15, 36, 0.18);
 }
 .lg-eyebrow {
   font-size: 11px;
@@ -81,10 +79,37 @@
   padding: 0 14px;
   border-radius: 10px;
   border: 1px solid var(--gy-hair2);
-  background: rgba(255, 255, 255, 0.75);
+  background: #fff;
   font: inherit;
   font-weight: 400;
   width: 100%;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+/* 焦点高亮统一由外层 :focus-within 驱动 */
+.gy-new .lg-field input:focus {
+  outline: none;
+}
+.gy-new .lg-field:focus-within input {
+  border-color: var(--gy-ink);
+  box-shadow: 0 0 0 3px rgba(15, 15, 36, 0.08);
+}
+/* 浏览器自动填充蓝底覆写（防截断色块） */
+.gy-new .lg-field input:-webkit-autofill,
+.gy-new .lg-field input:-webkit-autofill:hover,
+.gy-new .lg-field input:-webkit-autofill:focus {
+  -webkit-box-shadow: inset 0 0 0 1000px #fff;
+  -webkit-text-fill-color: var(--gy-text);
+  caret-color: var(--gy-text);
+  border-color: var(--gy-hair2);
+  transition: background-color 9999s ease-out;
+}
+.gy-new .lg-field:focus-within input:-webkit-autofill {
+  border-color: var(--gy-ink);
+  box-shadow:
+    inset 0 0 0 1000px #fff,
+    0 0 0 3px rgba(15, 15, 36, 0.08);
 }
 .lg-pw {
   position: relative;
@@ -102,28 +127,14 @@
   justify-content: center;
   color: var(--gy-meta);
 }
-.lg-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+/* Caps Lock 提示 */
+.lg-caps {
+  margin: -4px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 167, 23, 0.12);
+  color: #9a5d00;
   font-size: 12px;
-  color: var(--gy-sec);
-}
-.lg-remember {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  cursor: pointer;
-}
-.lg-remember input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--gy-action);
-}
-.lg-forgot {
-  color: var(--gy-meta);
 }
 .lg-error {
   margin: 0;
@@ -133,6 +144,7 @@
   color: #b4351f;
   font-size: 12px;
 }
+/* 黑底主按钮 */
 .gy-new .lg-submit {
   height: 44px;
   margin-top: 4px;
@@ -142,10 +154,13 @@
   font-weight: 600;
   justify-content: center;
   gap: 8px;
+  transition: opacity 0.12s ease;
 }
-.gy-new .lg-submit:hover {
-  background: #000;
-  color: #fff;
+.gy-new .lg-submit:hover:not(:disabled) {
+  opacity: 0.88;
+}
+.gy-new .lg-submit:disabled {
+  opacity: 0.5;
 }
 .lg-help {
   margin: 20px 0 0;
@@ -155,81 +170,10 @@
   color: var(--gy-meta);
   line-height: 1.6;
 }
-.lg-side {
-  flex: 0 1 520px;
-  min-width: 0;
-  display: flex;
-  gap: 16px;
-  align-items: flex-end;
-}
-.lg-shot {
-  position: relative;
-  flex: 1;
-  aspect-ratio: 9 / 16;
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--gy-sunken);
-  border: 1px solid var(--gy-hair);
-}
-.lg-shot.a {
-  transform: translateY(24px);
-  opacity: 0.85;
-}
-.lg-shot.b {
-  flex: 1.15;
-  box-shadow: var(--gy-shadow-lift);
-}
-.lg-shot.c {
-  transform: translateY(-24px);
-  opacity: 0.9;
-}
-.lg-shot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.lg-cap {
-  position: absolute;
-  inset: auto 10px 10px 10px;
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(10px);
-  font-size: 12px;
-  color: var(--gy-sec);
-}
-.lg-cap b {
-  color: var(--gy-text);
-}
-.lg-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 4px 10px;
-  border-radius: var(--gy-r-pill);
-  font-size: 12px;
-  font-weight: 500;
-}
-.lg-badge.ok {
-  background: #e5f3ec;
-  color: #17704c;
-}
-.lg-badge.run {
-  background: #e7eefd;
-  color: #2f5fd0;
-}
 .lg-foot {
   position: relative;
   text-align: center;
   padding: 0 32px 24px;
   font-size: 12px;
   color: var(--gy-meta);
-}
-@media (max-width: 900px) {
-  .lg-side {
-    display: none;
-  }
 }

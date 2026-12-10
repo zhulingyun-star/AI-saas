@@ -1,6 +1,8 @@
 package com.shangzhen.workbench;
 
 import org.springframework.http.*;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +14,12 @@ import java.util.Map;
 @RestControllerAdvice
 public class ApiErrors {
     @ExceptionHandler(ResponseStatusException.class) ResponseEntity<?> status(ResponseStatusException e) { return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()==null?"请求失败":e.getReason())); }
+    /** 停用账号单独提示（含被 InternalAuthenticationServiceException 包裹的情况），其余登录失败统一口径 */
+    @ExceptionHandler({DisabledException.class, InternalAuthenticationServiceException.class}) ResponseEntity<?> disabled(AuthenticationException e) {
+        Throwable c = e instanceof InternalAuthenticationServiceException && e.getCause() != null ? e.getCause() : e;
+        if (c instanceof DisabledException) return ResponseEntity.status(401).body(Map.of("message", "这个账号已停用，请联系管理员"));
+        return ResponseEntity.status(401).body(Map.of("message", "账号或密码错误"));
+    }
     @ExceptionHandler(AuthenticationException.class) ResponseEntity<?> auth() { return ResponseEntity.status(401).body(Map.of("message","账号或密码错误")); }
     @ExceptionHandler(MethodArgumentNotValidException.class) ResponseEntity<?> validation(MethodArgumentNotValidException e) {
         return ResponseEntity.badRequest().body(Map.of("message",e.getBindingResult().getFieldErrors().stream().map(f->f.getField()+" "+f.getDefaultMessage()).findFirst().orElse("参数不合法")));

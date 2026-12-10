@@ -2,10 +2,10 @@ import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, CircleAlert, Film, MessagesSquare, Sparkles, Users } from 'lucide-react';
-import { post, request } from '../../api';
+import { ChevronLeft, CircleAlert, Film, Sparkles, Users } from 'lucide-react';
+import { post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
-import { Btn, Card, Notice, PageHead } from '../../gy/ui';
+import { Btn, Card, Chip, Notice, PageHead } from '../../gy/ui';
 import { folderPath, orderedFolders } from '../../gy/folders';
 import { ReferencePicker } from '../references';
 import { clock, sec, thumbUrl, useReferenceLibrary } from '../references/data';
@@ -29,13 +29,12 @@ import {
   type ProjectItem,
 } from './data';
 
-/** 新建页能选的：复刻、简易、故事。框架模式不再从这里新建，老的框架模式项目照常打开（ModeDetail）。 */
+/** 新建页能选的：复刻、简易、故事。框架/专业模式彻底不再从这里新建，老的框架模式项目照常打开（ModeDetail）。 */
 type NewMode = Extract<Mode, 'REMAKE' | 'ONE_CLICK' | 'STORY'>;
 /** [key, 标题, 描述, tag, Icon, soon] */
-const MODES: [NewMode | 'PRO', string, string, string, typeof Film, boolean][] = [
+const MODES: [NewMode, string, string, string, typeof Film, boolean][] = [
   ['REMAKE', '复刻', '照参考视频的结构和节奏，换成你的商品。', '主推', Film, false],
   ['ONE_CLICK', '简易', '资料齐了，自动出方向、分镜和成片。', '', Sparkles, false],
-  ['PRO', '专业', '和 AI 对话出方向和分镜，细调镜头数和时长。', '即将开放', MessagesSquare, true],
   ['STORY', '短剧', '剧情化带货，从人物设定生成完整剧本与分镜。', '', Users, false],
 ];
 const MODE_PARAM: Record<string, NewMode> = {
@@ -44,13 +43,23 @@ const MODE_PARAM: Record<string, NewMode> = {
   'one-click': 'ONE_CLICK',
   story: 'STORY',
 };
-const SELECTABLE_MODES = MODES.flatMap(([key, , , , , disabled]) =>
-  disabled ? [] : [key as NewMode],
-);
+/** 复刻衍生方向（可选）：选定后作为「改编思路」预填进项目（settings.approach），方向步可继续编辑 */
+const DERIVE_OPTIONS = [
+  ['scene', '换场景', '商品与模特不变，替换拍摄场景'],
+  ['action', '换动作', '商品与场景不变，替换人物动作'],
+  ['hook', '换开场', '替换前 3 秒钩子，主线不变'],
+] as const;
+type Derive = (typeof DERIVE_OPTIONS)[number][0];
+const deriveHint = (d: Derive) => {
+  const opt = DERIVE_OPTIONS.find(([k]) => k === d)!;
+  return `衍生方向：${opt[1]}（${opt[2]}）`;
+};
+const SELECTABLE_MODES = MODES.map(([key]) => key);
 type NewDraft = {
   mode: NewMode;
   productKey: string | null;
   refId: string | null;
+  derive: Derive | '';
   storyRefs: string[];
   rr: { ratio: string; resolution: string };
   folderId: string;
@@ -107,7 +116,11 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
   const ModeIcon = modeInfo[4];
   const [productKey, setProductKey] = useState<string | null>(draft?.productKey ?? null);
   const [picked, setPicked] = useState<ProductItem | null>(null);
-  const [refId, setRefId] = useState<string | null>(draft?.refId ?? params.get('reference'));
+  const [refId, setRefId] = useState<string | null>(
+    draft?.refId ?? params.get('reference') ?? params.get('refId'),
+  );
+  /** 复刻衍生方向（可选） */
+  const [derive, setDerive] = useState<Derive | ''>(draft?.derive ?? '');
   /** 故事：可选的参考视频（0 到 2 条） */
   const [storyRefs, setStoryRefs] = useState<string[]>(draft?.storyRefs ?? []);
   const [rr, setRR] = useState(draft?.rr ?? { ratio: '9:16', resolution: '720p' });
@@ -126,6 +139,7 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
         mode,
         productKey,
         refId,
+        derive,
         storyRefs,
         rr,
         folderId,
@@ -138,12 +152,25 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
     } catch {
       // The form still works if the browser disables session storage.
     }
-  }, [draftKey, mode, productKey, refId, storyRefs, rr, folderId, name, facts, factsFor, factsOk]);
+  }, [
+    draftKey,
+    mode,
+    productKey,
+    refId,
+    derive,
+    storyRefs,
+    rr,
+    folderId,
+    name,
+    facts,
+    factsFor,
+    factsOk,
+  ]);
 
   // 只有一个商品时直接选上；带着 ?product= 来的选那个
   useEffect(() => {
     if (productKey || productsPending) return;
-    const want = params.get('product');
+    const want = params.get('product') ?? params.get('productId');
     const hit = want
       ? products.find((p) => p.group.assets.some((a) => a.id === want))
       : products.length === 1
@@ -235,6 +262,17 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
         refresh(),
         cache.invalidateQueries({ queryKey: [client.id, 'projects'] }),
       ]);
+      if (mode === 'REMAKE' && derive && item.flow) {
+        // 契约：创建接口不收衍生方向，落地为方向步的「改编思路」预填
+        try {
+          await put(`/clients/${client.id}/projects/${item.id}/settings`, {
+            revision: item.revision,
+            approach: deriveHint(derive),
+          });
+        } catch {
+          notify(`项目已创建，衍生方向请到「方向」步手动补写`);
+        }
+      }
       notify(`项目「${item.name}」已创建`);
       try {
         sessionStorage.removeItem(draftKey);
@@ -390,6 +428,26 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                 </div>
               )}
               {report?.summary && <span className="gy-fine">结构：{report.summary}</span>}
+              {ref && (
+                <div className="gy-set2" style={{ marginTop: 8 }}>
+                  <span>
+                    衍生方向<small className="gy-muted">（可选，商品与模特不变）</small>
+                  </span>
+                  <span className="gy-rrline" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {DERIVE_OPTIONS.map(([key, label, desc]) => (
+                      <Chip
+                        key={key}
+                        pressed={derive === key}
+                        disabled={busy}
+                        title={desc}
+                        onClick={() => setDerive((cur) => (cur === key ? '' : key))}
+                      >
+                        {label}
+                      </Chip>
+                    ))}
+                  </span>
+                </div>
+              )}
             </Card>
           ) : mode === 'STORY' ? (
             <Card className="gy-pjs">
@@ -520,6 +578,8 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                     ? `${ref.name}${ref.storyboard.hasReport ? ` · ${ref.storyboard.shotCount ?? 0} 个镜头` : ' · 还不能用'}`
                     : '还没选'}
                 </dd>
+                <dt>衍生</dt>
+                <dd>{derive ? DERIVE_OPTIONS.find(([k]) => k === derive)![1] : '不衍生'}</dd>
               </>
             )}
             {mode === 'STORY' && (
