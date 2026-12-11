@@ -23,14 +23,14 @@ import java.util.*;
 @Component
 @ConditionalOnProperty(name = "app.demo.seed", havingValue = "true")
 public class DemoDataSeeder implements CommandLineRunner {
-    private final Store s; private final PasswordEncoder encoder; private final NamingService naming;
+    private final Store s; private final PasswordEncoder encoder;
     private final String username; private final String password; private final Path storage; private final Path mediaSrc;
-    public DemoDataSeeder(Store s, PasswordEncoder encoder, NamingService naming,
+    public DemoDataSeeder(Store s, PasswordEncoder encoder,
                           @Value("${app.demo.username}") String username,
                           @Value("${app.demo.password}") String password,
                           @Value("${app.storage}") String storage,
                           @Value("${app.demo.media:../demo-data/media}") String mediaDir) {
-        this.s = s; this.encoder = encoder; this.naming = naming; this.username = username; this.password = password;
+        this.s = s; this.encoder = encoder; this.username = username; this.password = password;
         this.storage = Path.of(storage).toAbsolutePath().normalize();
         this.mediaSrc = Path.of(mediaDir).toAbsolutePath().normalize();
     }
@@ -151,9 +151,14 @@ public class DemoDataSeeder implements CommandLineRunner {
                 {"Dri-FIT 速干T · 健身房实测", "DV9840", "简易", "ONE_CLICK", 2, "wei", 2},
                 {"Dunk Low Retro · 开箱", "553558", "专业", "FRAMEWORK", 0, "kaitlyn", 2},
         };
+        Map<String, String> displayName = new HashMap<>();
+        for (Object[] m : members) displayName.put((String) m[0], (String) m[1]);
         String[] demoVideos = {"58446ecf-66e9-4b25-860a-b3ad6f6036cb.mp4", "64b0e75c-0b31-4541-8284-90a78ca23b76.mp4", "8c96dc45-c7f2-4396-80f1-b6af2517d1ca.mp4"};
         String[] demoSrts = {"58446ecf-66e9-4b25-860a-b3ad6f6036cb.srt", "64b0e75c-0b31-4541-8284-90a78ca23b76.srt", null};
         int vi = 0;
+        LocalDate jobDay = LocalDate.now().minusDays(3);
+        String jobDate = jobDay.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd"));
+        Map<String, Integer> nameSeq = new HashMap<>();
         Map<String, List<String>> jobsBySku = new LinkedHashMap<>();
         for (Object[] pj : projects) {
             String sku = (String) pj[1];
@@ -193,6 +198,15 @@ public class DemoDataSeeder implements CommandLineRunner {
                 snap.put("shots", "[]");
                 s.db.update("INSERT INTO jobs(id,client_id,project_id,name,provider,status,progress,snapshot,message,output_name,revision,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         jobId, client, projId, pj[0] + " V" + j, "LOCAL", "DELIVERED", 100, s.write(snap), "本地粗剪完成", out, j, Store.now().minusDays(3), Store.now(), pj[5]);
+                // 显式写标准命名（ensure 的自动命名要求创作者名 ≥2 字，蔚这类单字名会落空；这里直接写全）
+                String creatorUser = (String) pj[5];
+                String creatorName = displayName.getOrDefault(creatorUser, creatorUser);
+                String shortName = NamingService.part(nameOf.get(sku));
+                String seqKey = jobDate + shortName + creatorName;
+                int ver = nameSeq.merge(seqKey, 1, Integer::sum);
+                String standardName = NamingService.compose(jobDate, shortName, "短视频", NamingService.part(creatorName), ver);
+                s.db.update("INSERT INTO job_names(job_id,client_id,standard_name,name_date,product_anchor,product_short,content_form,creator_user,creator_name,version,problem,revision,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,0,?,?)",
+                        jobId, client, standardName, jobDate, anchor, shortName, "短视频", creatorUser, creatorName, ver, "", username, Store.now());
                 jobsBySku.computeIfAbsent(sku, k -> new ArrayList<>()).add(jobId);
             }
         }
@@ -315,7 +329,5 @@ public class DemoDataSeeder implements CommandLineRunner {
         for (Object[] u : usage)
             s.db.update("INSERT INTO usage_records VALUES(?,?,?,?,?,?,?)", Store.id(), client, u[2], (String) u[1], u[3], u[0], Store.now().minusDays((int) u[4]));
         s.db.update("INSERT INTO client_billing_settings VALUES(?,?,?)", client, 500, Store.now());
-        // 出好的成片补齐标准命名（投放台 SKU 卡与素材明细按 job_names 聚合）
-        naming.ensure(client);
     }
 }
