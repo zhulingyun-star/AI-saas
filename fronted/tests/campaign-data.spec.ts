@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
+import { expectClient, switchClient } from './client-switch';
 
 /**
  * 投流数据回流（PRD §8 验收 A1–A8）。
@@ -69,7 +70,7 @@ async function setup(page: Page) {
         revision: acc.revision,
       });
     if (c.id !== (await page.evaluate(() => localStorage.getItem('shangzhen-client'))))
-      await page.getByLabel('切换客户').selectOption(c.id);
+      await switchClient(page, c.id);
     const fresh = await api(page, 'GET', `/clients/${c.id}/video-library`);
     return { client: c, clients, videos: fresh.videos as Any[], account: acc as Any };
   }
@@ -494,14 +495,14 @@ test.describe('投流数据回流（本机开发后端）', () => {
     expect((theirs.options.accounts as Any[]).some((a) => a.advertiserId === E2E_ADV)).toBeFalsy();
     await page.goto('/library/data/materials');
     await page.getByLabel('按客户空间筛选').selectOption(other.id);
-    await expect(page.getByLabel('切换客户')).toHaveValue(other.id);
+    await expectClient(page, other.id);
     if (!theirs.total) {
       await expect(page.getByText('还没有投流数据')).toBeVisible();
       await shot(page, '13-empty-other-client.png', false);
     }
     await page.goto('/library/data/accounts');
     await expect(page.getByText(E2E_ADV)).toHaveCount(0);
-    await page.getByLabel('切换客户').selectOption(client.id);
+    await switchClient(page, client.id);
   });
 
   test('390 宽：看板、导入、建议不横向溢出', async ({ page }) => {

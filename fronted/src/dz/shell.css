@@ -28,12 +28,21 @@
 }
 .dz .shell-top .brand-logo { object-fit: contain; }
 
-.dz .client-switch { position: relative; cursor: pointer; }
-.dz .client-switch .client-select {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  opacity: 0; cursor: pointer; appearance: none; border: 0; min-height: 0; padding: 0;
-}
-.dz .client-switch:focus-within { outline: 2px solid var(--design-primary); outline-offset: 2px; }
+/* 客户空间切换：按钮 + 弹层（和头像菜单同一套 .ume-pop / .ume-item） */
+.dz .client-menu { position: relative; }
+.dz .client-switch { position: relative; cursor: pointer; border: 0; background: transparent; min-height: 0; font: inherit; }
+.dz .client-switch .ic { color: var(--design-text-muted); transition: transform 0.15s var(--ease); }
+.dz .client-menu.is-open .client-switch { background: var(--surface-subtle); }
+.dz .client-menu.is-open .client-switch .ic { transform: rotate(180deg); }
+.dz .client-switch:focus-visible { outline: 2px solid var(--design-primary); outline-offset: 2px; }
+.dz .client-pop { left: auto; right: 0; top: 38px; width: 220px; animation: popIn 0.16s var(--ease) both; }
+.dz .client-pop-label { padding: 6px 10px 4px; font-size: var(--fs-meta); color: var(--design-text-muted); }
+.dz .client-pop .ume-item { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; font: inherit; font-size: var(--fs-td); }
+.dz .client-pop .ume-item:hover { background: var(--surface-subtle); }
+.dz .client-pop .ume-item.is-current { color: var(--design-text); font-weight: 500; }
+.dz .client-pop .ume-item.is-current .ic { color: var(--design-primary); margin-left: auto; }
+.dz .client-pop-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz .client-pop-sep { height: 1px; margin: 4px 2px; background: var(--border-subtle); }
 
 .dz .ume > .ume-btn {
   width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%;

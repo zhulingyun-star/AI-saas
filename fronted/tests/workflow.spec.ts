@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
+import { currentClient, expectClient, listClients, switchClient } from './client-switch';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -169,20 +170,13 @@ test('all sections, responsive layout and customer isolation', async ({ page }) 
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
-  const selector = page.getByLabel('切换客户');
-  const first = await selector.inputValue();
-  const other = await selector
-    .locator('option')
-    .evaluateAll(
-      (options, first) =>
-        options.map((o) => (o as HTMLOptionElement).value).find((v) => v !== first),
-      first,
-    );
-  await selector.selectOption(other!);
+  const first = await currentClient(page);
+  const other = (await listClients(page)).map((c) => c.id).find((v) => v !== first);
+  await switchClient(page, other!);
   await expect(page.locator('main')).not.toContainText('新版交付项目');
   await page.reload();
-  await expect(page.getByLabel('切换客户')).toHaveValue(other!);
-  await page.getByLabel('切换客户').selectOption(first);
+  await expectClient(page, other!);
+  await switchClient(page, first);
   expect(errors).toEqual([]);
   await expect(page.locator('main')).not.toContainText('Invalid Date');
   await page.screenshot({ path: test.info().outputPath('projects.png'), fullPage: true });
@@ -227,7 +221,7 @@ test('real revision conflict preserves local edits and can save a copy', async (
   await page.getByRole('link', { name: '打开作品', exact: true }).first().click();
   await page.locator('.stepper button').first().click();
   const workId = page.url().split('/studio/')[1].split('?')[0];
-  const clientId = await page.getByLabel('切换客户').inputValue();
+  const clientId = await currentClient(page);
   const source = await (
     await page.request.get(`/api/clients/${clientId}/projects/${workId}`)
   ).json();

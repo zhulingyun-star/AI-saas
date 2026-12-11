@@ -174,24 +174,13 @@ export default function Shell({
           </nav>
         </div>
         <div className="st-right">
-          <label className="client-switch" title="切换客户">
-            <span className="client-label">客户</span>
-            <span className="client-name">{client.name}</span>
-            <I n="chev-d" size="sm" />
-            <select
-              className="client-select"
-              aria-label="切换客户"
-              value={client.id}
-              onChange={(e) => (e.target.value === '__new' ? onCreateClient() : onSwitch(e.target.value))}
-            >
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-              {canCreateClient && <option value="__new">＋ 新建客户空间</option>}
-            </select>
-          </label>
+          <ClientMenu
+            current={client}
+            clients={clients}
+            canCreate={canCreateClient}
+            onSwitch={onSwitch}
+            onCreate={onCreateClient}
+          />
           <UserMenu
             name={displayName ?? username}
             username={username}
@@ -278,6 +267,93 @@ export default function Shell({
 /** 旧页面在新框架里的容器：沿用旧样式，只去掉与左栏重复的页内导航。 */
 export function Legacy({ page }: { page: ReactNode }) {
   return <div className="gy-legacy">{page}</div>;
+}
+
+/** 客户空间切换（顶栏「客户 Nike 鞋服组 ⌄」）：和头像菜单同款的弹层，不用浏览器原生下拉 */
+function ClientMenu({
+  current,
+  clients,
+  canCreate,
+  onSwitch,
+  onCreate,
+}: {
+  current: { id: string; name: string };
+  clients: { id: string; name: string }[];
+  canCreate: boolean;
+  onSwitch: (id: string) => void;
+  onCreate: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  return (
+    <div className={`client-menu${open ? ' is-open' : ''}`} ref={ref}>
+      <button
+        type="button"
+        className="client-switch"
+        data-client-id={current.id}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`切换客户：当前 ${current.name}`}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="client-label">客户</span>
+        <span className="client-name">{current.name}</span>
+        <I n="chev-d" size="sm" />
+      </button>
+      {open && (
+        <div className="ume-pop client-pop" role="menu">
+          <div className="client-pop-label">切换客户空间</div>
+          {clients.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={c.id === current.id}
+              data-client-id={c.id}
+              className={`ume-item${c.id === current.id ? ' is-current' : ''}`}
+              onClick={() => {
+                setOpen(false);
+                if (c.id !== current.id) onSwitch(c.id);
+              }}
+            >
+              <span className="client-pop-name">{c.name}</span>
+              {c.id === current.id && <I n="check" size="sm" />}
+            </button>
+          ))}
+          {canCreate && (
+            <>
+              <div className="client-pop-sep" />
+              <button
+                type="button"
+                role="menuitem"
+                className="ume-item"
+                onClick={() => {
+                  setOpen(false);
+                  onCreate();
+                }}
+              >
+                <I n="plus" />
+                <span>新建客户空间</span>
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** 头像菜单（设计稿 .ume）：姓名、角色 · 客户、费用明细、设置（改密码）、退出登录；新建客户空间在左边的客户下拉里 */

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 import { CHECK_STAGES, missingStages, stagesFor } from '../src/convcheck';
+import { listClients } from './client-switch';
 
 /**
  * 团队管理（成员与权限、新增成员、角色与权限、工作负荷）和分镜「转化结构」按时长检查。
@@ -207,7 +208,7 @@ test.describe('团队管理（本机开发后端）', () => {
     await expect(page.locator('.ume-head')).toContainText(name);
     await expect(page.locator('.ume-head')).toContainText('投手');
     await page.keyboard.press('Escape');
-    const options = await page.getByLabel('切换客户').locator('option').allTextContents();
+    const options = (await listClients(page)).map((c) => c.name);
     expect(options.sort()).toEqual([allClients[0].name, allClients[1].name].sort());
     await expect(page.getByRole('button', { name: '新建客户' })).toHaveCount(0);
     await page.goto('/team');

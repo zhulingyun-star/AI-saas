@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
+import { expectClient } from './client-switch';
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZfWQAAAAASUVORK5CYII=',
@@ -320,7 +321,7 @@ test('new frame keeps old routes and opens 项目 by default', async ({ page }) 
   ]);
   await expect(top.getByRole('link', { name: '项目' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.shell-top .brand')).toHaveText('光影云');
-  await expect(page.getByLabel('切换客户')).toHaveValue('c');
+  await expectClient(page, 'c');
   for (const [section, path] of [
     ['参考视频', '/references'],
     ['资产库', '/asset-library'],
