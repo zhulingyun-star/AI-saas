@@ -160,7 +160,7 @@ export default function Assistant() {
         id: `a${seq.current}`,
         role: 'assistant',
         text: found.length
-          ? `在近 7 天的商品、项目和参考视频里找到 ${found.length} 条相关内容：`
+          ? `在当前客户空间的商品、项目和参考视频里找到 ${found.length} 条相关内容：`
           : `没在商品、项目和参考视频里找到「${t}」。可以换个关键词，或者选一个技能。`,
         hits: found,
       },

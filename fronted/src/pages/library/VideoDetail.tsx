@@ -27,7 +27,9 @@ export function projectLink(
 ) {
   if (!v.projectFlow) return v.projectPath;
   const dir = v.mode === 'FRAMEWORK' && v.direction ? `&dir=${v.direction.id}` : '';
-  return `${v.projectPath}?step=4${dir}${extra}`;
+  // 短剧是 5 步条（商品→设定→剧本→分镜→出片），出片在第 5 步；其余模式出片在第 4 步
+  const outputStep = v.mode === 'STORY' ? 5 : 4;
+  return `${v.projectPath}?step=${outputStep}${dir}${extra}`;
 }
 
 /** 成片详情：视频、审片（和项目详情同一份）、投放数据、接力、来源、出片词 */

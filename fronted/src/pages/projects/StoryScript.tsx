@@ -303,7 +303,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
               busy={busy}
               disabled={!!sc.notReady || sending || !sc.saved}
               title={sc.notReady ?? undefined}
-              onClick={() => void saveScript(sc.data, true, '剧本已确认').then((ok) => ok && go(3))}
+              onClick={() => void saveScript(sc.data, true, '剧本已确认').then((ok) => ok && go(4))}
             >
               确认剧本，去分镜
             </Btn>

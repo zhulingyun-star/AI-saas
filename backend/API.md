@@ -265,7 +265,7 @@ duration 5–60 秒，最多 20 镜，每镜 1–60 秒；镜头非空时，总�
 
 - 能进哪些客户（`Store.access`，所有 `/clients/{clientId}` 接口都走它）：主账号自己的客户；同团队的管理员能进全部；其他角色只能进 `client_members` 里分给他的客户。停用的账号哪里都进不去，进不去统一 404。
 - 角色：`ADMIN` 管理员、`LEAD` 客户负责人、`BUYER` 投手、`MAKER` 内容制作、`VIEWER` 只读。客户空间里的修改操作（非 GET）按角色拦（`RoleGuard`，403 + 中文原因）：只读什么都不能改；内容制作不能审片（`/jobs/{id}/verdict`、`/jobs/{id}/reviews`）、不能填或导入投放数据（`/jobs/{id}/performance*`、`/performance-imports*`、`/metrics/import`）、不能做 `/analytics/**` 的修改（导入、千川账户、投放建议）、不能改客户知识（`/presets*`）；投手不能改客户知识。
-- 状态：`PENDING` 待首次登录（第一次登录成功后变 `ACTIVE`）、`ACTIVE` 正常、`DISABLED` 已停用（登录返回 401「账号或密码错误」）。
+- 状态：`PENDING` 待首次登录（第一次登录成功后变 `ACTIVE`）、`ACTIVE` 正常、`DISABLED 已停用（登录返回 401「这个账号已停用，请联系管理员」；其余登录失败返回「账号或密码错误」）
 - 密码：管理员开通或重设时设定，至少 12 位、不超过 72 字节、不能和登录账号一样；只存 BCrypt 摘要，任何接口都不返回，操作记录里也不写。
 
 以下以 `/api/team` 为前缀，写操作需要 CSRF。

@@ -285,7 +285,7 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
               disabled={!!why || b.stale || !!busy}
               title={why || undefined}
               onClick={() =>
-                void save(b.shots.map(toEdit), true, '分镜已确认').then((ok) => ok && go(4))
+                void save(b.shots.map(toEdit), true, '分镜已确认').then((ok) => ok && go(5))
               }
             >
               确认分镜，去出片

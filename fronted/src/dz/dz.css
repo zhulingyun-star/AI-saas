@@ -392,7 +392,7 @@
 .view-home .q-pill .ic { color: var(--design-text-muted); }
 .view-home .modes-grid {
   width: 100%;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
   margin-top: 28px;
 }
 .view-home .mode-card {
@@ -2441,7 +2441,7 @@
 .view-product-new .stepper {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 0;
   padding: 14px 18px;
   background: var(--design-surface);

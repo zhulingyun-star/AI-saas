@@ -1,17 +1,16 @@
 import { Link } from 'react-router-dom';
-import { Clapperboard, Film, Folder, MessagesSquare, Plus, Sparkles } from 'lucide-react';
+import { Clapperboard, Film, Folder, Plus, Sparkles } from 'lucide-react';
 import { useProjectLibrary } from '../projects/data';
 import './home.css';
 
 const WAYS = [
   ['/p/new?mode=oneclick', '简易', Sparkles],
-  ['/create?preset=pro', '专业', MessagesSquare],
   ['/p/new?mode=remake', '复刻', Film],
   ['/p/new?mode=story', '短剧', Clapperboard],
 ] as const;
 
-/** 入口和首页四张卡片去同一个地方，顺序也一致。 */
-/** 首页左栏：新建项目、四种做法、真实的项目文件夹和最近改过的项目。 */
+/** 入口和首页三张卡片去同一个地方，顺序也一致。 */
+/** 首页左栏：新建项目、三种做法、真实的项目文件夹和最近改过的项目。 */
 export default function HomeSidebar() {
   const { folders, projects } = useProjectLibrary();
   const recent = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 6);

@@ -25,6 +25,11 @@ public class ApiErrors {
         return ResponseEntity.badRequest().body(Map.of("message",e.getBindingResult().getFieldErrors().stream().map(f->f.getField()+" "+f.getDefaultMessage()).findFirst().orElse("参数不合法")));
     }
     @ExceptionHandler(MaxUploadSizeExceededException.class) ResponseEntity<?> upload() {return ResponseEntity.status(413).body(Map.of("message","文件不得超过 100MB"));}
+    /** 兜底：未覆盖异常统一 500，不向前端泄露内部细节 */
+    @ExceptionHandler(Exception.class) ResponseEntity<?> unknown(Exception e) {
+        System.out.println("Unhandled API error: " + e.getClass().getSimpleName() + ": " + e.getMessage());
+        return ResponseEntity.status(500).body(Map.of("message", "服务暂时异常，请稍后重试"));
+    }
     @ExceptionHandler({IllegalArgumentException.class,org.springframework.http.converter.HttpMessageNotReadableException.class}) ResponseEntity<?> bad() {return ResponseEntity.badRequest().body(Map.of("message","请求参数或文件格式不正确"));}
     @ExceptionHandler(DataIntegrityViolationException.class) ResponseEntity<?> conflict() {return ResponseEntity.status(409).body(Map.of("message","数据已被其他操作修改，请刷新后重试"));}
 }

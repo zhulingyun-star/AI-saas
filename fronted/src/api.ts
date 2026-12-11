@@ -1,4 +1,6 @@
 let csrf: { token: string; headerName: string } | null = null;
+/** 并发写请求共享同一个取令牌 Promise，避免重复拉取/互相覆盖 */
+let csrfPromise: Promise<{ token: string; headerName: string }> | null = null;
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -9,7 +11,12 @@ export class ApiError extends Error {
 }
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const method = options.method ?? 'GET';
-  if (!['GET', 'HEAD'].includes(method) && !csrf) csrf = await request('/auth/csrf');
+  if (!['GET', 'HEAD'].includes(method) && !csrf) {
+    csrfPromise ??= request<{ token: string; headerName: string }>('/auth/csrf').finally(() => {
+      csrfPromise = null;
+    });
+    csrf = await csrfPromise;
+  }
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData))
     headers.set('Content-Type', 'application/json');
