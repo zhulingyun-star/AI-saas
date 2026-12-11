@@ -1878,3 +1878,12 @@ a.hm-mode:hover .hm-go {
 }
 .view-home .cm-card:hover { background: var(--surface-subtle); color: var(--design-text); }
 .view-home .cm-card .ic { width: 14px; height: 14px; }
+/* 助手富卡片：结构化数据表 + 快捷动作胶囊（接 assistant/chat 接口后渲染） */
+.view-home .ai-table { margin-top: 8px; border: 1px solid var(--design-border); border-radius: 8px; overflow: hidden; font-size: 12.5px; }
+.view-home .ai-row { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1fr; }
+.view-home .ai-row > span { padding: 7px 10px; border-top: 1px solid var(--border-subtle, rgba(15,15,36,0.06)); }
+.view-home .ai-row.is-head { background: var(--surface-subtle, rgba(15,15,36,0.04)); font-weight: 500; }
+.view-home .ai-row.is-head > span { border-top: none; color: var(--design-text-muted); }
+.view-home .ai-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.view-home .ai-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--design-border); font-size: 12px; color: var(--ink-secondary, rgba(15,15,36,0.7)); background: var(--design-surface, #fff); }
+.view-home .ai-chip:hover { background: var(--surface-subtle, rgba(15,15,36,0.04)); color: var(--design-text); }

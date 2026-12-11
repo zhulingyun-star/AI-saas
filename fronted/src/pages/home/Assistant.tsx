@@ -48,6 +48,10 @@ interface Msg {
   hits: Hit[];
   /** 本地检索真实耗时（毫秒） */
   elapsedMs?: number;
+  /** 结构化数据表（接 assistant/chat 接口后由后端返回） */
+  table?: { columns: string[]; rows: string[][] };
+  /** 快捷动作胶囊 */
+  actions?: { label: string; to: string }[];
 }
 
 /** 底部工具栏的下拉：点外面或按 Esc 收起 */
@@ -235,6 +239,22 @@ export default function Assistant({
                       </span>
                     </div>
                     <p>{m.text}</p>
+                    {m.table && m.table.rows.length > 0 && (
+                      <div className="ai-table" role="table">
+                        <div className="ai-row is-head" role="row">
+                          {m.table.columns.map((c) => (
+                            <span key={c}>{c}</span>
+                          ))}
+                        </div>
+                        {m.table.rows.map((r, i) => (
+                          <div className="ai-row" role="row" key={i}>
+                            {r.map((c, j) => (
+                              <span key={j} className={j > 0 ? 'num' : ''}>{c}</span>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     {m.hits.length > 0 && (
                       <ul className="ast-hits-list">
                         {m.hits.map((hit) => (
@@ -246,6 +266,15 @@ export default function Assistant({
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {!!m.actions?.length && (
+                      <div className="ai-actions">
+                        {m.actions.map((a) => (
+                          <Link key={a.label} className="ai-chip" to={a.to}>
+                            {a.label} ›
+                          </Link>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}

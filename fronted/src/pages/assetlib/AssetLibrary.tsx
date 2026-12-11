@@ -12,8 +12,9 @@ import SubLib from './SubLib';
 import './assetlib.css';
 
 type LibTab =
-  'production' | 'uploads' | 'favorites' | 'templates' | 'models' | 'outfits' | 'scenes';
+  | 'all' | 'production' | 'uploads' | 'favorites' | 'templates' | 'models' | 'outfits' | 'scenes' | 'voices' | 'ip';
 const TABS: { key: LibTab; label: string }[] = [
+  { key: 'all', label: '全部' },
   { key: 'production', label: '成片' },
   { key: 'uploads', label: '我的上传' },
   { key: 'favorites', label: '我的收藏' },
@@ -21,6 +22,8 @@ const TABS: { key: LibTab; label: string }[] = [
   { key: 'models', label: '模特库' },
   { key: 'outfits', label: '穿搭库' },
   { key: 'scenes', label: '场景库' },
+  { key: 'voices', label: '声音库' },
+  { key: 'ip', label: 'IP 库' },
 ];
 const SIZES = [12, 24];
 
@@ -60,14 +63,17 @@ export default function AssetLibrary() {
   const cache = useQueryClient();
   const [params, setParams] = useSearchParams();
   const raw = params.get('library') as LibTab | null;
-  const tab: LibTab = TABS.some((t) => t.key === raw) ? raw! : 'production';
+  const tab: LibTab = TABS.some((t) => t.key === raw) ? raw! : 'all';
   const view = params.get('view') === 'tasks' ? 'tasks' : 'materials';
   const videos = useVideoLibrary();
   const assets = useAssets();
+  const voiceCount = (assets.data ?? []).filter((a) => a.kind === 'VOICE').length;
   const counts: Partial<Record<LibTab, number>> = {
+    all: videos.videos.length + (assets.data?.length ?? 0),
     production: videos.videos.length,
     uploads: assets.data?.length ?? 0,
     favorites: 0,
+    voices: voiceCount,
   };
   const set = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams();
@@ -82,7 +88,14 @@ export default function AssetLibrary() {
     ]);
 
   let body;
-  if (tab === 'production' && view === 'tasks')
+  if (tab === 'all')
+    body = (
+      <>
+        <VideoGrid videos={videos.videos} pending={videos.isPending} error={videos.query.error} />
+        <UploadGrid assets={assets.data ?? []} pending={assets.isPending} error={assets.error} />
+      </>
+    );
+  else if (tab === 'production' && view === 'tasks')
     body = <TaskView videos={videos.videos} pending={videos.isPending} />;
   else if (tab === 'production')
     body = (

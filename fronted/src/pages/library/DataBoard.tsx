@@ -231,16 +231,24 @@ function Materials() {
   });
   const d = q.data;
   const S = d?.summary;
+  /** 环比：趋势里最近两个有数据点对比（真实计算，不编造） */
+  const delta = (pick: (t: { netRoi?: number | null; cost?: number | null; netGmv?: number | null }) => number | null | undefined) => {
+    const pts = (d?.trend ?? []).filter((t) => pick(t) != null);
+    if (pts.length < 2) return null;
+    const prev = pick(pts[pts.length - 2])!;
+    const cur = pick(pts[pts.length - 1])!;
+    return prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : null;
+  };
   const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
   const exportHref = `/api${base(client.id)}/materials/export${qs({ ...filter, sort, order })}`;
   const onlyJob = get('job');
-  const cards: [string, string, boolean?][] = [
-    ['总消耗', yuan(S?.totalCost)],
-    ['净成交金额', yuan(S?.netGmv), true],
-    ['净成交订单', num(S?.netOrders)],
-    ['平均净 ROI', roi(S?.avgNetRoi), true],
-    ['平均 1 小时退款率', rate(S?.avgRefundRate1h)],
-    ['素材数', num(S?.materialCount)],
+  const cards: [string, string, boolean | undefined, number | null | undefined][] = [
+    ['总消耗', yuan(S?.totalCost), false, delta((t) => t.cost)],
+    ['净成交金额', yuan(S?.netGmv), true, delta((t) => t.netGmv)],
+    ['净成交订单', num(S?.netOrders), false, null],
+    ['平均净 ROI', roi(S?.avgNetRoi), true, delta((t) => t.netRoi)],
+    ['平均 1 小时退款率', rate(S?.avgRefundRate1h), false, null],
+    ['素材数', num(S?.materialCount), false, null],
   ];
   const head = (key: string, label: string, kind: 'num' | 'text') => {
     const on = sort === key;
@@ -362,9 +370,17 @@ function Materials() {
       ) : (
         <>
           <div className="gy-cpsum" role="group" aria-label="汇总">
-            {cards.map(([label, value, key]) => (
+            {cards.map(([label, value, key, d2]) => (
               <div key={label} className={`t${key ? ' k' : ''}`}>
-                <small>{label}</small>
+                <small>
+                  {label}
+                  {d2 != null && (
+                    <span className={`lb-delta ${d2 >= 0 ? 'up' : 'down'}`}>
+                      {d2 >= 0 ? '▲' : '▼'}
+                      {Math.abs(d2).toFixed(1)}%
+                    </span>
+                  )}
+                </small>
                 <b>{value}</b>
               </div>
             ))}
@@ -375,7 +391,15 @@ function Materials() {
             <div className="gy-cptbl-wrap">
               <table className="gy-cptbl" aria-label="素材明细">
                 <thead>
-                  <tr>{COLS.map(([k, l, kind]) => head(k, l, kind))}</tr>
+                  <tr>
+                    <th rowSpan={2}>素材信息</th>
+                    <th rowSpan={2}>商品</th>
+                    <th rowSpan={2}>创作者</th>
+                    <th colSpan={5} className="grp">净成交口径</th>
+                    <th colSpan={3} className="grp">整体口径</th>
+                    <th rowSpan={2} className="n">数据天数</th>
+                  </tr>
+                  <tr>{COLS.slice(3, 11).map(([k, l]) => head(k, l, 'num'))}</tr>
                 </thead>
                 <tbody>
                   {d.items.map((r) => (

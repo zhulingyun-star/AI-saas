@@ -61,6 +61,7 @@ export default function Knowledge() {
   const refreshLists = useRefreshLists();
   const [editRule, setEditRule] = useState<Preset | 'new' | null>(null);
   const [editMeme, setEditMeme] = useState<Meme | 'new' | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const file = useRef<HTMLInputElement>(null);
@@ -213,7 +214,7 @@ export default function Knowledge() {
                   <span>{cat === 'memes' ? '加一条热梗' : '新建规则'}</span>
                 </button>
               )}
-              <button type="button" className="btn-dark" disabled title="AI 问答还没接入">
+              <button type="button" className="btn-dark" onClick={() => setAskOpen(true)}>
                 <I n="bot" size="sm" />
                 <span>AI 问答</span>
               </button>
@@ -297,6 +298,14 @@ export default function Knowledge() {
           )}
         </main>
       </div>
+      {askOpen && (
+        <Dialog title="AI 问答" onClose={() => setAskOpen(false)}>
+          <p className="gy-muted">
+            知识库问答接口正在接入（将基于当前客户真实的创作规则、防串牌黑名单与商品事实作答）。
+            现在可以先浏览知识条目，或上传话术文档补充规则。
+          </p>
+        </Dialog>
+      )}
       {editRule && (
         <RuleDialog
           rule={editRule === 'new' ? null : editRule}

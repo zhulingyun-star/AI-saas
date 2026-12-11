@@ -2,27 +2,43 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Search, Trash2, Upload, X } from 'lucide-react';
 import { Empty } from './parts';
 
-type Kind = 'templates' | 'models' | 'outfits' | 'scenes';
-const META: Record<Kind, { name: string; desc: string; tags: string[] }> = {
+type Kind = 'templates' | 'models' | 'outfits' | 'scenes' | 'voices' | 'ip';
+const META: Record<Kind, { name: string; desc: string; tags: string[]; accept: string }> = {
   templates: {
+    accept: 'image/*',
     name: '套版模板',
     desc: '用于套版的模板素材，支持上传与标签管理',
     tags: ['主图', '详情', '封面'],
   },
   models: {
+    accept: 'image/*',
     name: '模特',
     desc: '用于人物参考的模特素材',
     tags: ['女', '男', '25-35', '通勤', '运动'],
   },
   outfits: {
+    accept: 'image/*',
     name: '穿搭',
     desc: '与商品搭配使用的穿搭素材',
     tags: ['通勤', '休闲', '冬季', '户外'],
   },
   scenes: {
+    accept: 'image/*',
     name: '场景',
     desc: '用于场景与环境参考的素材',
     tags: ['室内', '街拍', '棚拍', '雪景'],
+  },
+  voices: {
+    accept: 'audio/*',
+    name: '声音',
+    desc: '口播配音与 BGM 素材',
+    tags: ['男声', '女声', '旁白', 'BGM'],
+  },
+  ip: {
+    accept: 'image/*',
+    name: 'IP',
+    desc: '品牌 IP 角色设定与外观参考',
+    tags: ['角色', '设定', '外观'],
   },
 };
 interface Item {
@@ -50,7 +66,8 @@ export default function SubLib({ kind }: { kind: Kind }) {
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const add = (files: FileList | null) => {
-    const imgs = [...(files ?? [])].filter((f) => f.type.startsWith('image/'));
+    const want = meta.accept.startsWith('audio') ? 'audio/' : 'image/';
+    const imgs = [...(files ?? [])].filter((f) => f.type.startsWith(want));
     if (!imgs.length) return;
     const d = new Date();
     const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -107,7 +124,7 @@ export default function SubLib({ kind }: { kind: Kind }) {
         <input
           ref={file}
           type="file"
-          accept="image/*"
+          accept={meta.accept}
           multiple
           hidden
           onChange={(e) => {
@@ -161,7 +178,11 @@ export default function SubLib({ kind }: { kind: Kind }) {
           {list.map((it) => (
             <article key={it.id} className="sl-card">
               <div className="sl-img">
-                <img src={it.url} alt="" loading="lazy" />
+                {kind === 'voices' ? (
+                  <audio src={it.url} controls preload="metadata" />
+                ) : (
+                  <img src={it.url} alt="" loading="lazy" />
+                )}
                 <button
                   type="button"
                   className="sl-del"
