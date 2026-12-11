@@ -40,5 +40,36 @@ class DemoSeedTest {
         mvc.perform(post("/api/clients/"+demoClient+"/assistant/chat").session(demoSess).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"message\":\"看一下投流 ROI 排行\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.table").exists());
+        // ===== gy-app 验收硬指标 =====
+        // 12 名团队成员齐全
+        mvc.perform(get("/api/team/members").session(demoSess)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.members.length()").value(12));
+        // 项目文件夹计数全部非 0（project_profiles.folder_id 关联）
+        String lib = mvc.perform(get("/api/clients/"+demoClient+"/project-library").session(demoSess))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(lib).contains("双12主推").contains("鞋类测评").contains("冬季保暖");
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM project_profiles WHERE client_id=? AND folder_id IS NOT NULL", Integer.class, demoClient)).isEqualTo(6);
+        // 投放台：4 张 SKU 卡 + 7 天趋势
+        mvc.perform(get("/api/clients/"+demoClient+"/analytics/materials").session(demoSess)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.skus.length()").value(4))
+                .andExpect(jsonPath("$.trend.length()").value(7));
+        // 成片库：每条都有标准命名（无「未规范化」）且可下载（无「成片不在了」）
+        String videos = mvc.perform(get("/api/clients/"+demoClient+"/video-library").session(demoSess))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(videos).contains("standardName");
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM jobs WHERE client_id=? AND output_name IS NOT NULL", Integer.class, demoClient)).isGreaterThan(10);
+        // 知识库：6 条黑名单 + 10 条规则 + 10 条热梗
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM client_guard_words WHERE client_id=?", Integer.class, demoClient)).isEqualTo(6);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM presets WHERE client_id=? AND kind='RULE'", Integer.class, demoClient)).isEqualTo(11);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM client_hot_memes WHERE client_id=?", Integer.class, demoClient)).isEqualTo(10);
+        // 资产分库计数（模特3 穿搭2 套版1 IP1 声音1）
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM assets WHERE client_id=? AND kind='MODEL'", Integer.class, demoClient)).isEqualTo(3);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM assets WHERE client_id=? AND kind='VOICE'", Integer.class, demoClient)).isEqualTo(1);
+        // 媒体文件真实存在（零裂图）
+        Integer broken = s.db.queryForObject("SELECT COUNT(*) FROM assets WHERE client_id=? AND storage_name<>''", Integer.class, demoClient);
+        long onDisk = s.db.queryForList("SELECT storage_name FROM assets WHERE client_id=? AND storage_name<>''", demoClient).stream()
+                .map(r -> (String) r.get("storage_name"))
+                .filter(n -> java.nio.file.Files.exists(java.nio.file.Path.of("./target/demo-media").resolve(n))).count();
+        assertThat(onDisk).isEqualTo(broken.longValue());
     }
 }

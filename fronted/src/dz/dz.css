@@ -3649,3 +3649,40 @@
 /* ===== 详情页新框架（DetailFrame）：无侧栏内容页，间距与栏目页一致 ===== */
 .view-detail .detail-wrap { flex: 1; min-width: 0; padding: 20px 48px 32px 24px; display: flex; flex-direction: column; }
 .view-detail .detail-wrap > .gy-page { flex: 1; }
+
+/* ===== 从 gy-app 设计稿原样补齐的微动效（一处不丢） ===== */
+@keyframes cardFade { from { opacity: 0; } to { opacity: 1; } }
+/* 2) 弹层 / 对话态 / 消息弹出：同 150ms 淡入 */
+.chat-state:target, .modal-card, .msg { animation: cardFade 0.15s var(--ease) both; }
+/* 5) 知识库便利签：交错入场，每张错开 30ms 渐隐出现 */
+.knote { animation: cardFade 0.15s var(--ease) both; }
+/* 覆盖早前作用域版本：统一 150ms 淡入 */
+.view-home .chat-state:target { animation: cardFade 0.15s var(--ease) both; }
+.view-home .msg { animation: cardFade 0.15s var(--ease) both; }
+.view-references .meme-card[open] .meme-body, .view-projects .more-filters[open] .filter-rows { animation: cardFade 0.2s var(--ease) 0.06s both; }
+@keyframes chatIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.view-home .chat-state:target { display: flex; animation: chatIn 0.3s var(--ease) both; }
+.view-home .chat-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; animation: chatIn 0.3s var(--ease) 0.08s both; }
+.view-home .chat-composer { margin-top: 12px; background: var(--design-surface); border: 1px solid var(--design-border); border-radius: 14px; box-shadow: var(--design-shadow); padding: 12px 14px 10px; display: flex; flex-direction: column; gap: 10px; animation: chatIn 0.3s var(--ease) 0.14s both; }
+@keyframes inPlace { from { transform: scale(0.985); opacity: 0.85; } to { transform: none; opacity: 1; } }
+/* 原位缩放：点开瞬间卡片先微收再放回原位 */
+.view-references .meme-card[open], .view-projects .more-filters[open] { animation: inPlace 0.2s var(--ease) both; }
+@keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.modal-card { position: relative; width: 340px; max-width: calc(100vw - 48px); background: var(--design-surface); border: 1px solid var(--design-border); border-radius: 16px; box-shadow: var(--design-shadow); padding: 18px; display: flex; flex-direction: column; gap: 10px; animation: modalIn 0.22s var(--ease) both; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } }
+.view-home .msg { animation: msgIn 0.25s var(--ease) both; }
+@keyframes nodePopIn { from { opacity: 0; transform: translateY(-50%) translateX(4px); } to { opacity: 1; transform: translateY(-50%) translateX(0); } }
+.view-home .chat-node-btn:hover .chat-node-pop, .view-home .chat-node-btn:focus-visible .chat-node-pop { display: block; animation: nodePopIn 0.12s var(--ease) both; }
+@keyframes textDip { 0% { opacity: 1; } 45% { opacity: 0; } 100% { opacity: 1; } }
+/* 展开瞬间：旧文字先彻底隐去（0.08s），新内容延迟 0.06s 后浮出 */
+.view-references .meme-card[open] summary, .view-projects .more-filters[open] summary { animation: textDip 0.16s var(--ease) both; }
+@keyframes viewFade { from { opacity: 0; } to { opacity: 1; } }
+/* ==========================================================================
+   动效规范统一：引导视线 / 反馈结果 / 空间关系
+   - 页面转场 150ms 轻柔淡入（不滑动不缩放）
+   - 按钮/控件反馈 100ms，卡片 150ms
+   - 位移缩放一律减速曲线 var(--ease)，禁止匀速
+   ========================================================================== */
+
+/* 1) 页面转场：150ms 轻柔淡入 */
+.view:target, .模板-光影云平台:not(:has(.view:target)) .view-home { animation: viewFade 0.15s var(--ease) both; }
