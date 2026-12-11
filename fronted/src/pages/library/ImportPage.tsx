@@ -1,3 +1,4 @@
+import DateInput from '../../gy/DateInput';
 import GySelect from '../../gy/Select';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -344,9 +345,8 @@ export default function ImportPage() {
           <label>
             <span>数据日期</span>
             <span className="gy-row">
-              <input
+              <DateInput
                 className="gy-input"
-                type="date"
                 aria-label="数据开始日期"
                 max={todayCN()}
                 value={range.from}
@@ -358,9 +358,8 @@ export default function ImportPage() {
                 }}
               />
               <span aria-hidden="true">至</span>
-              <input
+              <DateInput
                 className="gy-input"
-                type="date"
                 aria-label="数据结束日期"
                 min={range.from || undefined}
                 max={todayCN()}
@@ -475,9 +474,14 @@ export default function ImportPage() {
             <FileSpreadsheet size={22} aria-hidden="true" />
             <b>把 CSV 表格拖到这里，或者点这里选文件</b>
             <span className="gy-fine">Excel 文件先「另存为 → CSV」</span>
+            <span className="gy-filebtn" aria-hidden="true">
+              选择 CSV 文件
+            </span>
+            {/* 浏览器自带的「Choose File」不显示；点整块区域或按钮都会打开选文件 */}
             <input
               ref={fileRef}
               type="file"
+              className="gy-file-native"
               accept=".csv,.txt,text/csv"
               aria-label="选择投放表格文件"
               onChange={(e) => void pick(e.target.files?.[0])}

@@ -1,3 +1,4 @@
+import SuggestInput from '../../gy/SuggestInput';
 import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, RotateCcw, Send, Trash2 } from 'lucide-react';
@@ -729,20 +730,15 @@ function ScriptForm({
       </label>
       <label>
         风格
-        <input
+        <SuggestInput
           className="gy-input"
           maxLength={40}
-          list="story-styles"
+          suggestions={flow.options.styles ?? []}
           value={s.style ?? ''}
           aria-label="剧本风格"
           placeholder="选择或自定义"
           onChange={(e) => set({ style: e.target.value })}
         />
-        <datalist id="story-styles">
-          {(flow.options.styles ?? []).map((x) => (
-            <option key={x} value={x} />
-          ))}
-        </datalist>
       </label>
       {(s.adapt || flow.setup.references.length > 0) && (
         <div className="row2 gy-sfadapt">

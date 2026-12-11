@@ -162,8 +162,10 @@ export function MemeDialog({ meme, onClose }: { meme: Meme | null; onClose: () =
       setBusy(false);
     }
   };
+  // 删除前在弹窗底部原地确认（不用浏览器的 confirm 框）
+  const [confirming, setConfirming] = useState(false);
   const remove = async () => {
-    if (!meme || !window.confirm(`删掉热梗「${meme.name}」？`)) return;
+    if (!meme) return;
     setBusy(true);
     try {
       await request(`/clients/${client.id}/memes/${meme.id}`, { method: 'DELETE' });
@@ -181,17 +183,32 @@ export function MemeDialog({ meme, onClose }: { meme: Meme | null; onClose: () =
       onClose={onClose}
       footer={
         <>
-          {meme && (
-            <Btn variant="ghost" onClick={() => void remove()} disabled={busy}>
-              <Trash2 size={14} aria-hidden="true" />
-              删除
-            </Btn>
+          {meme && confirming ? (
+            <>
+              <span className="gy-confirm-ask">删掉热梗「{meme.name}」？删了不能恢复</span>
+              <span style={{ flex: 1 }} />
+              <Btn onClick={() => setConfirming(false)} disabled={busy}>
+                先不删
+              </Btn>
+              <Btn variant="primary" danger onClick={() => void remove()} disabled={busy}>
+                确认删除
+              </Btn>
+            </>
+          ) : (
+            <>
+              {meme && (
+                <Btn variant="ghost" onClick={() => setConfirming(true)} disabled={busy}>
+                  <Trash2 size={14} aria-hidden="true" />
+                  删除
+                </Btn>
+              )}
+              <span style={{ flex: 1 }} />
+              <Btn onClick={onClose}>取消</Btn>
+              <Btn variant="primary" onClick={() => void save()} disabled={busy}>
+                保存
+              </Btn>
+            </>
           )}
-          <span style={{ flex: 1 }} />
-          <Btn onClick={onClose}>取消</Btn>
-          <Btn variant="primary" onClick={() => void save()} disabled={busy}>
-            保存
-          </Btn>
         </>
       }
     >

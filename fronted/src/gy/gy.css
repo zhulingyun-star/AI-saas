@@ -7999,3 +7999,79 @@
 .dz .shell-main:has(.gy-project-new) { overflow: clip; }
 .gy-project-new .gy-selprod { background: var(--design-surface, #fff); border: 1px solid var(--design-border, #e7e5ef); border-radius: 10px; box-shadow: none; }
 .gy-project-new .gy-selprod:hover { border-color: var(--ink-placeholder, #a8a8b5); }
+
+/* 弹窗里的原地确认文字、只显示一次的密钥 */
+.gy-confirm-ask { font-size: var(--gy-fs-md, 13px); color: var(--gy-text, #0f0f24); }
+.gy-keyshow { display: block; padding: 10px 12px; border-radius: 10px; background: #f6f5fa; border: 1px solid var(--gy-hair, #ece9f2); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; user-select: all; }
+.gy-field { display: grid; gap: 6px; font-size: var(--gy-fs-md, 13px); }
+.gy-field > span { color: var(--gy-meta, #8a8a99); font-size: 12px; }
+
+/* ===== 日期选择（gy/DateInput：真的 <input type=date> 藏起来，按钮 + 自己画的月历）===== */
+input.gy-date-native { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; margin: 0; border: 0; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+button.gy-date { display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 124px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--gy-hair2, #e3e0ea); background: rgba(255, 255, 255, 0.9); color: var(--gy-text, #0f0f24); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+button.gy-date:hover:not(:disabled) { border-color: rgba(27, 32, 38, 0.22); background: #fff; }
+button.gy-date[data-open], .gy-date-native:focus-visible + button.gy-date { border-color: rgba(15, 15, 36, 0.5); box-shadow: var(--gy-focus, 0 0 0 3px rgba(15,15,36,.1)); outline: none; }
+button.gy-date:disabled { opacity: .5; cursor: not-allowed; }
+.gy-date-ic { color: var(--gy-meta, #8a8a99); flex: none; }
+.gy-date-v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gy-date-v.is-empty { color: var(--gy-meta, #a8a8b5); }
+.gy-date-pop { position: fixed; z-index: 1000; width: 260px; padding: 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.96); border: 1px solid var(--gy-hair, #ece9f2); box-shadow: 0 16px 40px -16px rgba(15, 15, 36, 0.28); backdrop-filter: blur(12px); animation: gy-dd-in .14s ease both; }
+.gy-date-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.gy-date-head b { font-size: 13px; font-weight: 600; }
+.gy-date-head button, .gy-date-foot button { border: 0; background: none; cursor: pointer; font: inherit; color: var(--gy-text, #0f0f24); border-radius: 6px; }
+.gy-date-head button { width: 28px; height: 28px; display: grid; place-items: center; color: var(--gy-meta, #8a8a99); }
+.gy-date-head button:hover { background: #f4f2f8; color: var(--gy-text, #0f0f24); }
+.gy-date-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.gy-date-w { text-align: center; font-size: 11px; color: var(--gy-meta, #8a8a99); padding: 4px 0; }
+.gy-date-d { height: 32px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; color: var(--gy-text, #0f0f24); cursor: pointer; }
+.gy-date-d:hover:not(:disabled) { background: #f4f2f8; }
+.gy-date-d.today { box-shadow: inset 0 0 0 1px var(--gy-hair2, #d9d5e2); }
+.gy-date-d.on { background: #0f0f24; color: #fff; }
+.gy-date-d:disabled { color: #c9c6d2; cursor: not-allowed; }
+.gy-date-foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gy-hair, #ece9f2); }
+.gy-date-foot button { padding: 4px 8px; font-size: 12px; color: var(--gy-meta, #6b6b7b); }
+.gy-date-foot button:hover:not(:disabled) { background: #f4f2f8; color: var(--gy-text, #0f0f24); }
+.gy-date-foot button:disabled { opacity: .4; cursor: not-allowed; }
+.gy-new input.gy-date-native, .gy input.gy-date-native { width: 1px !important; height: 1px !important; }
+/* 投放台筛选胶囊里的两个日期：融进胶囊，不再各自带框 */
+.gy-new .gy-fdate button.gy-date { border: 0; background: transparent; box-shadow: none; height: auto; min-width: 0; padding: 0 4px; }
+.gy-new .gy-fdate button.gy-date:hover { background: rgba(15, 15, 36, 0.04); }
+.gy-new .gy-fdate button.gy-date .gy-date-ic { display: none; }
+/* 数据导入里沿用输入框的外观 */
+.gy-new button.gy-date.gy-input { justify-content: flex-start; width: auto; flex: 1 1 140px; }
+
+/* ===== 数字框：去掉浏览器自带的上下小箭头（键盘上下键照样能加减）===== */
+.gy input[type='number'], .gy-new input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+.gy input[type='number']::-webkit-inner-spin-button,
+.gy input[type='number']::-webkit-outer-spin-button,
+.gy-new input[type='number']::-webkit-inner-spin-button,
+.gy-new input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ===== 勾选框：设计稿的圆角小方块 + 自己画的对勾（不再用系统勾选框）===== */
+.gy input[type='checkbox'], .gy-new input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none;
+  width: 16px; height: 16px; min-width: 16px; margin: 0; padding: 0;
+  display: inline-grid; place-content: center; flex: none; vertical-align: -3px;
+  border: 1.5px solid var(--gy-hair2, #d9d5e2); border-radius: 4px; background: #fff;
+  cursor: pointer; transition: background .12s, border-color .12s, box-shadow .12s;
+}
+.gy input[type='checkbox']:hover:not(:disabled), .gy-new input[type='checkbox']:hover:not(:disabled) { border-color: rgba(15, 15, 36, 0.45); }
+.gy input[type='checkbox']:checked, .gy-new input[type='checkbox']:checked,
+.gy input[type='checkbox']:indeterminate, .gy-new input[type='checkbox']:indeterminate { background: #0f0f24; border-color: #0f0f24; }
+.gy input[type='checkbox']:checked::after, .gy-new input[type='checkbox']:checked::after {
+  content: ''; width: 8px; height: 4px; border-left: 2px solid #fff; border-bottom: 2px solid #fff; transform: translateY(-1px) rotate(-45deg);
+}
+.gy input[type='checkbox']:indeterminate::after, .gy-new input[type='checkbox']:indeterminate::after { content: ''; width: 8px; height: 2px; background: #fff; border-radius: 1px; }
+.gy input[type='checkbox']:focus-visible, .gy-new input[type='checkbox']:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(15, 15, 36, 0.14); }
+.gy input[type='checkbox']:disabled, .gy-new input[type='checkbox']:disabled { opacity: .45; cursor: not-allowed; }
+
+/* 主按钮 + danger：红底白字（删除确认） */
+.gy-new .gy-btn.primary.danger { background: #d4380d; border-color: #d4380d; color: #fff; }
+.gy-new .gy-btn.primary.danger:hover:not(:disabled) { background: #b8300a; border-color: #b8300a; color: #fff; }
+/* 表单里的勾选行：方块和文字同一行 */
+.gy-memes-form label.gy-check, .gy-new label.gy-check { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+/* 导入表格：藏起浏览器自带的文件框，换成一颗按钮 */
+.gy-file-native { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); pointer-events: none; }
+.gy-impdrop { position: relative; }
+.gy-filebtn { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; margin-top: 6px; border-radius: 8px; background: #0f0f24; color: #fff; font-size: 13px; font-weight: 500; }
+.gy-impdrop:hover .gy-filebtn { opacity: .88; }

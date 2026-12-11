@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { del, post, put, request } from '../../api';
@@ -411,7 +412,7 @@ function GuardNotes({ canEdit }: { canEdit: boolean }) {
               void add();
             }}
           >
-            <select
+            <GySelect
               className="note-kind"
               aria-label="黑名单层级"
               value={kind}
@@ -422,7 +423,7 @@ function GuardNotes({ canEdit }: { canEdit: boolean }) {
                   {GUARD_KIND[k]}
                 </option>
               ))}
-            </select>
+            </GySelect>
             <input
               aria-label="不能出现的词"
               placeholder="不能出现的词，回车加入"
@@ -506,7 +507,7 @@ function RuleDialog({
         </label>
         <label>
           <span>知识分类</span>
-          <select
+          <GySelect
             value={category}
             disabled={!canEdit}
             onChange={(e) => setCategory(e.target.value as RuleCat)}
@@ -516,18 +517,18 @@ function RuleDialog({
                 {RULE_LABEL[k]}
               </option>
             ))}
-          </select>
+          </GySelect>
         </label>
         <label>
           <span>约束级别</span>
-          <select
+          <GySelect
             value={level}
             disabled={!canEdit}
             onChange={(e) => setLevel(e.target.value as 'MUST' | 'ON')}
           >
             <option value="ON">生效中（参考）</option>
             <option value="MUST">必达（每条成片都要满足）</option>
-          </select>
+          </GySelect>
         </label>
         <label>
           <span>规则内容</span>
@@ -623,6 +624,7 @@ function AskDialog({ onClose }: { onClose: () => void }) {
 
 /** 知识服务真实视图：原文档 / 知识图谱 / 接口服务 / 问答记录 */
 function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }) {
+  const [keyStep, setKeyStep] = useState<null | 'name' | { key: string; note: string }>(null);
   const { client, notify } = useWorkspace();
   const cache = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -783,16 +785,7 @@ function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }
             <button
               type="button"
               className="btn-dark"
-              onClick={async () => {
-                const name = window.prompt('密钥名称（如：投放系统对接）', '');
-                if (!name?.trim()) return;
-                const r = await post<{ key: string; note: string }>(
-                  `/clients/${client.id}/knowledge/api-keys`,
-                  { name: name.trim() },
-                );
-                await cache.invalidateQueries({ queryKey: [client.id, 'api-keys'] });
-                window.prompt(`${r.note}：`, r.key);
-              }}
+              onClick={() => setKeyStep('name')}
             >
               <I n="plus" size="sm" />
               <span>新建 API 密钥</span>
@@ -824,6 +817,49 @@ function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }
             <p className="k-none">还没有 API 密钥。密钥全文只在创建时显示一次，库内只存摘要。</p>
           )}
         </ul>
+        {keyStep === 'name' && (
+          <ApiKeyNameDialog
+            onClose={() => setKeyStep(null)}
+            onCreate={async (name) => {
+              const r = await post<{ key: string; note: string }>(
+                `/clients/${client.id}/knowledge/api-keys`,
+                { name },
+              );
+              await cache.invalidateQueries({ queryKey: [client.id, 'api-keys'] });
+              setKeyStep(r);
+            }}
+          />
+        )}
+        {keyStep && keyStep !== 'name' && (
+          <Dialog
+            title="新的 API 密钥"
+            onClose={() => setKeyStep(null)}
+            width={480}
+            footer={
+              <>
+                <span style={{ flex: 1 }} />
+                <Btn
+                  onClick={() =>
+                    void navigator.clipboard
+                      .writeText(keyStep.key)
+                      .then(() => notify('已复制密钥'))
+                      .catch(() => notify('复制失败，请手动选中复制'))
+                  }
+                >
+                  复制
+                </Btn>
+                <Btn variant="primary" onClick={() => setKeyStep(null)}>
+                  我已保存
+                </Btn>
+              </>
+            }
+          >
+            <p className="gy-muted">{keyStep.note}</p>
+            <code className="gy-keyshow" onFocus={(e) => window.getSelection()?.selectAllChildren(e.currentTarget)} tabIndex={0}>
+              {keyStep.key}
+            </code>
+          </Dialog>
+        )}
       </section>
     );
 
@@ -848,5 +884,59 @@ function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }
         )}
       </ul>
     </section>
+  );
+}
+
+/** 新建 API 密钥：先起个名字（代替浏览器的 prompt 框） */
+function ApiKeyNameDialog({
+  onClose,
+  onCreate,
+}: {
+  onClose: () => void;
+  onCreate: (name: string) => Promise<void>;
+}) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const submit = async () => {
+    if (!name.trim()) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await onCreate(name.trim());
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      title="新建 API 密钥"
+      onClose={onClose}
+      width={420}
+      footer={
+        <>
+          <span style={{ flex: 1 }} />
+          <Btn onClick={onClose}>取消</Btn>
+          <Btn variant="primary" busy={busy} disabled={!name.trim()} onClick={() => void submit()}>
+            生成密钥
+          </Btn>
+        </>
+      }
+    >
+      <label className="gy-field">
+        <span>密钥名称</span>
+        <input
+          className="gy-input"
+          autoFocus
+          maxLength={60}
+          placeholder="例如：投放系统对接"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void submit()}
+        />
+      </label>
+      {err && <p className="gy-err">{err}</p>}
+    </Dialog>
   );
 }

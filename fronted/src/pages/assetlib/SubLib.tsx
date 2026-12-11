@@ -1,3 +1,4 @@
+import SuggestInput from '../../gy/SuggestInput';
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search, Trash2, Upload, X } from 'lucide-react';
@@ -131,6 +132,7 @@ export default function SubLib({ kind }: { kind: Kind }) {
     (i) => (!q || (i.name + i.tags).includes(q)) && (!tag || i.tags.includes(tag)),
   );
 
+  const tagOptions = [...new Set([...meta.tags, ...allTags])];
   return (
     <div className="sl">
       <header className="sl-head">
@@ -238,10 +240,10 @@ export default function SubLib({ kind }: { kind: Kind }) {
                     ))}
                     {adding === it.id ? (
                       <span className="sl-taginput">
-                        <input
+                        <SuggestInput
                           autoFocus
                           value={draft}
-                          list={`sl-tags-${kind}`}
+                          suggestions={tagOptions}
                           placeholder="加标签"
                           onChange={(e) => setDraft(e.target.value)}
                           onBlur={() => void addTag(it, draft)}
@@ -269,11 +271,6 @@ export default function SubLib({ kind }: { kind: Kind }) {
           </div>
         )}
       </section>
-      <datalist id={`sl-tags-${kind}`}>
-        {[...new Set([...meta.tags, ...allTags])].map((t) => (
-          <option key={t} value={t} />
-        ))}
-      </datalist>
     </div>
   );
 }

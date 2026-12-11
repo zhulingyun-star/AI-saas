@@ -1,3 +1,4 @@
+import GySelect from '../../gy/Select';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { post, put, request } from '../../api';
@@ -491,7 +492,7 @@ export default function ProductNew() {
                   <label htmlFor="np-folder">
                     放进文件夹 <em>选填</em>
                   </label>
-                  <select
+                  <GySelect
                     id="np-folder"
                     className="input"
                     value={folderId}
@@ -503,7 +504,7 @@ export default function ProductNew() {
                         {folderPath(folders, f.id)}
                       </option>
                     ))}
-                  </select>
+                  </GySelect>
                 </div>
               </div>
             </div>

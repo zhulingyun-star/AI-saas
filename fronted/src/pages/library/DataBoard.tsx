@@ -1,3 +1,4 @@
+import DateInput from '../../gy/DateInput';
 import GySelect from '../../gy/Select';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -141,16 +142,14 @@ export function FilterBar({
       {show.includes('date') && (
         <span className={`gy-fsel gy-fdate${get('start') || get('end') ? ' on' : ''}`}>
           日期
-          <input
-            type="date"
+          <DateInput
             aria-label="开始日期"
             value={get('start')}
             max={get('end') || undefined}
             onChange={(e) => set({ start: e.target.value })}
           />
           <span aria-hidden="true">至</span>
-          <input
-            type="date"
+          <DateInput
             aria-label="结束日期"
             value={get('end')}
             min={get('start') || undefined}
