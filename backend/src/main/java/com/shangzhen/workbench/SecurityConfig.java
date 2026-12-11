@@ -14,6 +14,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.csrf.*;
 import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.security.Principal;
 import java.util.Map;
 
@@ -31,7 +33,7 @@ public class SecurityConfig {
     }
     @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.csrf(c->c.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
-            .authorizeHttpRequests(a->a.requestMatchers("/api/auth/csrf","/api/auth/login","/actuator/health","/error").permitAll().anyRequest().authenticated())
+            .authorizeHttpRequests(a->a.requestMatchers("/api/auth/csrf","/api/auth/login","/api/auth/register","/actuator/health","/error").permitAll().anyRequest().authenticated())
             .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->{res.setStatus(401);res.setContentType("application/json;charset=UTF-8");res.getWriter().write("{\"message\":\"请先登录\"}");})
                 .accessDeniedHandler((req,res,ex)->{res.setStatus(403);res.setContentType("application/json;charset=UTF-8");res.getWriter().write("{\"message\":\"请求校验失败，请刷新后重试\"}");}))
             .headers(h->h.contentTypeOptions(c->{}).frameOptions(f->f.deny()))
@@ -43,8 +45,13 @@ public class SecurityConfig {
 @RestController
 @RequestMapping("/api/auth")
 class AuthController {
-    private final AuthenticationManager auth; private final TeamService team;
-    AuthController(AuthenticationManager auth,TeamService team) {this.auth=auth;this.team=team;}
+    public record RegisterInput(@NotBlank @Size(max=20) String phone,@NotBlank @Size(max=200) String password,@Size(max=60) String displayName) {}
+    private final AuthenticationManager auth; private final TeamService team; private final RegisterService registers;
+    AuthController(AuthenticationManager auth,TeamService team,RegisterService registers) {this.auth=auth;this.team=team;this.registers=registers;}
+    /** 自助注册：手机号即账号，事务内建号并创建空白专属空间；与 admin 和演示账号完全隔离 */
+    @PostMapping("/register") Map<String,Object> register(@Valid @RequestBody RegisterInput in) {
+        return registers.register(in.phone(),in.password(),in.displayName());
+    }
     @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token) { return Map.of("token",token.getToken(),"headerName",token.getHeaderName()); }
     @PostMapping("/login") Map<String,String> login(@Valid @RequestBody Models.Login login,HttpServletRequest req,HttpServletResponse res) {
         Authentication result=auth.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(login.username(),login.password()));

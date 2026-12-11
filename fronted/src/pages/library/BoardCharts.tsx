@@ -63,7 +63,9 @@ export function RoiTrend({ points }: { points: TrendPoint[] }) {
               )}
             </g>
           ))}
-          {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={base} className="lb-cross" />}
+          {hover != null && (
+            <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={base} className="lb-cross" />
+          )}
           {points.map((p, i) =>
             p.netRoi == null ? null : (
               <circle
@@ -85,11 +87,7 @@ export function RoiTrend({ points }: { points: TrendPoint[] }) {
           ))}
         </div>
         {h && (
-          <div
-            className="lb-tip"
-            style={{ left: `${(x(hover!) / W) * 100}%` }}
-            role="status"
-          >
+          <div className="lb-tip" style={{ left: `${(x(hover!) / W) * 100}%` }} role="status">
             <b>{h.date}</b>
             <span>净成交 ROI {h.netRoi == null ? '这天没有按天的数据' : h.netRoi.toFixed(2)}</span>
             {h.cost != null && <span>消耗 ¥{h.cost.toLocaleString()}</span>}

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { post, put, request } from '../../api';
+import { del, post, put, request } from '../../api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useData, useWorkspace } from '../../components/UI';
 import type { Preset } from '../../types';
 import { Btn, Dialog } from '../../gy/ui';
@@ -222,11 +223,7 @@ export default function Knowledge() {
           </div>
 
           {svc ? (
-            <div className="k-empty">
-              <I n={svc.icon} />
-              <b>{svc.label}</b>
-              <span>{svc.empty}</span>
-            </div>
+            <ServiceView service={svc.key} canEdit={canEdit} />
           ) : (
             <>
               {(cat === 'all' || cat === 'guard') && <GuardNotes canEdit={canEdit} />}
@@ -298,14 +295,7 @@ export default function Knowledge() {
           )}
         </main>
       </div>
-      {askOpen && (
-        <Dialog title="AI 问答" onClose={() => setAskOpen(false)}>
-          <p className="gy-muted">
-            知识库问答接口正在接入（将基于当前客户真实的创作规则、防串牌黑名单与商品事实作答）。
-            现在可以先浏览知识条目，或上传话术文档补充规则。
-          </p>
-        </Dialog>
-      )}
+      {askOpen && <AskDialog onClose={() => setAskOpen(false)} />}
       {editRule && (
         <RuleDialog
           rule={editRule === 'new' ? null : editRule}
@@ -514,5 +504,298 @@ function RuleDialog({
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** AI 问答：POST /knowledge/ask，基于当前客户真实规则/黑名单/热梗作答并落日志 */
+function AskDialog({ onClose }: { onClose: () => void }) {
+  const { client } = useWorkspace();
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<{ text: string; hits: number; elapsedMs: number } | null>(
+    null,
+  );
+  const ask = async () => {
+    if (!q.trim() || busy) return;
+    setBusy(true);
+    try {
+      const r = await post<{ answer: string; hits: number; elapsedMs: number }>(
+        `/clients/${client.id}/knowledge/ask`,
+        { question: q.trim() },
+      );
+      setAnswer({ text: r.answer, hits: r.hits, elapsedMs: r.elapsedMs });
+    } catch (e) {
+      setAnswer({ text: (e as Error).message, hits: 0, elapsedMs: 0 });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog title="AI 问答" onClose={onClose}>
+      <div className="ask-box">
+        <textarea
+          className="ask-input"
+          placeholder="问知识库：规则、防串牌黑名单、热梗、原文档里写了什么…"
+          rows={3}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void ask();
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="btn-dark"
+          onClick={() => void ask()}
+          disabled={busy || !q.trim()}
+        >
+          {busy ? '正在检索…' : '提问'}
+        </button>
+      </div>
+      {answer && (
+        <div className="ask-answer">
+          <div className="ai-status">
+            <I n="bot" size="xs" />
+            <span>
+              知识库 · 命中 {answer.hits} 条 · 用时 {answer.elapsedMs}ms
+            </span>
+          </div>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{answer.text}</p>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** 知识服务真实视图：原文档 / 知识图谱 / 接口服务 / 问答记录 */
+function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }) {
+  const { client, notify } = useWorkspace();
+  const cache = useQueryClient();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const docs = useQuery({
+    queryKey: [client.id, 'kdocs'],
+    queryFn: () =>
+      request<{ id: string; name: string; sizeBytes: number; at: string }[]>(
+        `/clients/${client.id}/knowledge/documents`,
+      ),
+    enabled: service === 'docs',
+  });
+  const logs = useQuery({
+    queryKey: [client.id, 'qa-logs'],
+    queryFn: () =>
+      request<{ question: string; answer: string; hits: number; at: string }[]>(
+        `/clients/${client.id}/knowledge/qa-logs`,
+      ),
+    enabled: service === 'logs',
+  });
+  const graph = useQuery({
+    queryKey: [client.id, 'kgraph'],
+    queryFn: () =>
+      request<{
+        nodes: { id: string; label: string; kind: string }[];
+        edges: { from: string; to: string; label: string }[];
+      }>(`/clients/${client.id}/knowledge/graph`),
+    enabled: service === 'graph',
+  });
+  const keys = useQuery({
+    queryKey: [client.id, 'api-keys'],
+    queryFn: () =>
+      request<{ id: string; name: string; prefix: string; createdAt: string }[]>(
+        `/clients/${client.id}/knowledge/api-keys`,
+      ),
+    enabled: service === 'api',
+  });
+
+  if (service === 'docs')
+    return (
+      <section className="table-card">
+        <div className="main-head">
+          <h1 className="page-title">原文档</h1>
+          {canEdit && (
+            <button type="button" className="btn-dark" onClick={() => fileRef.current?.click()}>
+              <I n="upload" size="sm" />
+              <span>上传文档</span>
+            </button>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            hidden
+            accept=".txt,.md,text/plain,text/markdown"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              const text = (await f.text()).trim();
+              if (!text) return notify('文档是空的');
+              await post(`/clients/${client.id}/knowledge/documents`, {
+                name: f.name.replace(/\.[^.]+$/, '').slice(0, 100),
+                content: text.slice(0, 10000),
+              });
+              await cache.invalidateQueries({ queryKey: [client.id, 'kdocs'] });
+              notify(`「${f.name}」已入库`);
+            }}
+          />
+        </div>
+        <ul className="kdoc-list">
+          {(docs.data ?? []).map((d) => (
+            <li key={d.id}>
+              <I n="file-check" size="sm" />
+              <span className="kdoc-name">{d.name}</span>
+              <span className="num">{Math.max(1, Math.round(d.sizeBytes))} 字</span>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="sl-addtag"
+                  onClick={async () => {
+                    await del(`/clients/${client.id}/knowledge/documents/${d.id}`);
+                    await cache.invalidateQueries({ queryKey: [client.id, 'kdocs'] });
+                    notify('已删除');
+                  }}
+                >
+                  删除
+                </button>
+              )}
+            </li>
+          ))}
+          {!docs.isPending && !(docs.data ?? []).length && (
+            <p className="k-none">还没有原文档。上传 .txt / .md 后这里可预览、可删除。</p>
+          )}
+        </ul>
+      </section>
+    );
+
+  if (service === 'graph') {
+    const g = graph.data;
+    return (
+      <section className="table-card">
+        <div className="main-head">
+          <h1 className="page-title">知识图谱</h1>
+          {g && (
+            <span className="num">
+              {g.nodes.length} 节点 · {g.edges.length} 关系
+            </span>
+          )}
+        </div>
+        {g && g.nodes.length > 0 ? (
+          <div className="kgraph">
+            {(['规则', '黑名单', '热梗', '原文档'] as const).map((k) => {
+              const ns = g.nodes.filter((n) => n.kind === k);
+              if (!ns.length) return null;
+              return (
+                <div key={k} className="kgraph-group">
+                  <b>{k}</b>
+                  <div className="kgraph-nodes">
+                    {ns.map((n) => (
+                      <span key={n.id} className="kgraph-node">
+                        {n.label}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+            {g.edges.length > 0 && (
+              <p className="kgraph-edges">
+                关联：
+                {g.edges.slice(0, 10).map((e, i) => {
+                  const from = g.nodes.find((n) => n.id === e.from)?.label ?? e.from;
+                  const to = g.nodes.find((n) => n.id === e.to)?.label ?? e.to;
+                  return (
+                    <span key={i} className="kgraph-edge">
+                      {from} → {to}
+                    </span>
+                  );
+                })}
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="k-none">
+            {graph.isPending ? '正在加载…' : '还没有知识条目，先加规则或黑名单。'}
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  if (service === 'api')
+    return (
+      <section className="table-card">
+        <div className="main-head">
+          <h1 className="page-title">接口服务</h1>
+          {canEdit && (
+            <button
+              type="button"
+              className="btn-dark"
+              onClick={async () => {
+                const name = window.prompt('密钥名称（如：投放系统对接）', '');
+                if (!name?.trim()) return;
+                const r = await post<{ key: string; note: string }>(
+                  `/clients/${client.id}/knowledge/api-keys`,
+                  { name: name.trim() },
+                );
+                await cache.invalidateQueries({ queryKey: [client.id, 'api-keys'] });
+                window.prompt(`${r.note}：`, r.key);
+              }}
+            >
+              <I n="plus" size="sm" />
+              <span>新建 API 密钥</span>
+            </button>
+          )}
+        </div>
+        <ul className="kdoc-list">
+          {(keys.data ?? []).map((k) => (
+            <li key={k.id}>
+              <I n="tag" size="sm" />
+              <span className="kdoc-name">{k.name}</span>
+              <code className="num">{k.prefix}…</code>
+              {canEdit && (
+                <button
+                  type="button"
+                  className="sl-addtag"
+                  onClick={async () => {
+                    await del(`/clients/${client.id}/knowledge/api-keys/${k.id}`);
+                    await cache.invalidateQueries({ queryKey: [client.id, 'api-keys'] });
+                    notify('已删除密钥');
+                  }}
+                >
+                  删除
+                </button>
+              )}
+            </li>
+          ))}
+          {!keys.isPending && !(keys.data ?? []).length && (
+            <p className="k-none">还没有 API 密钥。密钥全文只在创建时显示一次，库内只存摘要。</p>
+          )}
+        </ul>
+      </section>
+    );
+
+  // logs
+  return (
+    <section className="table-card">
+      <div className="main-head">
+        <h1 className="page-title">问答记录</h1>
+      </div>
+      <ul className="kdoc-list">
+        {(logs.data ?? []).map((l, i) => (
+          <li key={i} className="kqa-item">
+            <b>{l.question}</b>
+            <span className="kqa-answer">{l.answer}</span>
+            <small className="num">
+              命中 {l.hits} 条 · {String(l.at).slice(0, 16).replace('T', ' ')}
+            </small>
+          </li>
+        ))}
+        {!logs.isPending && !(logs.data ?? []).length && (
+          <p className="k-none">还没有问答记录。点右上「AI 问答」问一句就会记下来。</p>
+        )}
+      </ul>
+    </section>
   );
 }

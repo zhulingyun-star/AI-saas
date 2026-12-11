@@ -51,3 +51,13 @@ demo-data/
 ```
 
 数据库里没有任何模型密钥或对象存储密钥。以后表结构升级时，后端启动会自动把这份快照迁移到新版本。
+
+## Nike 演示账号（V19 起）
+
+`run-demo.cjs` 启动时会以 `--app.demo.seed=true` 幂等初始化独立演示账号：
+
+| 账号 | 密码 | 空间 |
+| --- | --- | --- |
+| `guangyingyunceshi` | `guangyingyun` | Nike 鞋服组（完整演示数据，与其他账号物理隔离） |
+
+该账号由 `DemoDataSeeder` 在 `app.demo.seed=true` 时写入，已存在即跳过，绝不影响其他账号数据。

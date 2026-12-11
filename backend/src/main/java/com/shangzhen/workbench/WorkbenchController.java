@@ -13,8 +13,8 @@ import static com.shangzhen.workbench.Models.*;
 @RestController
 @RequestMapping("/api")
 public class WorkbenchController {
-    private final Store s; private final ProjectService projects; private final MediaService media; private final AiService ai; private final MetricsService metrics; private final VideoApiClient video; private final TeamService team;
-    public WorkbenchController(Store s,ProjectService projects,MediaService media,AiService ai,MetricsService metrics,VideoApiClient video,TeamService team) {this.s=s;this.projects=projects;this.media=media;this.ai=ai;this.metrics=metrics;this.video=video;this.team=team;}
+    private final Store s; private final ProjectService projects; private final MediaService media; private final AiService ai; private final MetricsService metrics; private final VideoApiClient video; private final TeamService team; private final AssistantService assistant; private final BillingService billing;
+    public WorkbenchController(Store s,ProjectService projects,MediaService media,AiService ai,MetricsService metrics,VideoApiClient video,TeamService team,AssistantService assistant,BillingService billing) {this.s=s;this.projects=projects;this.media=media;this.ai=ai;this.metrics=metrics;this.video=video;this.team=team;this.assistant=assistant;this.billing=billing;}
     @GetMapping("/system") Map<String,Object> system() {return Map.of("aiMode",ai.mode,"videoProviderConnected",video.enabled(),"videoModel",video.model(),"localExport","FFmpeg / MP4 + SRT","version","0.1.0");}
     @GetMapping("/clients") List<Client> clients(Principal u) {return s.visibleClients(u.getName());}
     /** 新客户记在团队主账号名下，团队里的管理员都能看到；只有管理员能新建 */
@@ -77,5 +77,19 @@ public class WorkbenchController {
         if(s.db.update("UPDATE presets SET name=?,kind=?,content=?,enabled=? WHERE client_id=? AND id=?",p.name(),p.kind(),p.content(),p.enabled(),c,id)==0)throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"预设不存在");return new Preset(id,p.name(),p.kind(),p.content(),p.enabled());
     }
     @GetMapping("/clients/{c}/metrics") Map<String,Object> metrics(Principal u,@PathVariable String c) {s.access(c,u.getName());return metrics.report(c);}
+    public record ChatInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=500) String message,String spuId) {}
+    /** 首页数据助手：真实查询当前客户空间，记录真实耗时，落问答日志 */
+    @PostMapping("/clients/{c}/assistant/chat") Map<String,Object> assistantChat(Principal u,@PathVariable String c,@Valid @RequestBody ChatInput in) {return assistant.chat(c,u.getName(),in.message());}
+    /** 收藏：当前客户维度，落库不丢 */
+    @GetMapping("/clients/{c}/favorites") List<String> favorites(Principal u,@PathVariable String c) {s.access(c,u.getName());return s.db.queryForList("SELECT asset_id FROM asset_favorites WHERE client_id=?",String.class,c);}
+    public record FavoriteInput(@jakarta.validation.constraints.NotBlank String assetId) {}
+    @PostMapping("/clients/{c}/favorites") void addFavorite(Principal u,@PathVariable String c,@Valid @RequestBody FavoriteInput in) {s.access(c,u.getName());s.asset(c,in.assetId());if(s.db.queryForObject("SELECT COUNT(*) FROM asset_favorites WHERE client_id=? AND asset_id=?",Integer.class,c,in.assetId())==0)s.db.update("INSERT INTO asset_favorites VALUES(?,?,?,?)",c,in.assetId(),u.getName(),Store.now());}
+    @DeleteMapping("/clients/{c}/favorites/{assetId}") void removeFavorite(Principal u,@PathVariable String c,@PathVariable String assetId) {s.access(c,u.getName());if(s.db.update("DELETE FROM asset_favorites WHERE client_id=? AND asset_id=?",c,assetId)==0)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND,"没有这条收藏");}
+    /** 删除素材：被项目或产单引用时 409 */
+    @DeleteMapping("/clients/{c}/assets/{id}") void deleteAsset(Principal u,@PathVariable String c,@PathVariable String id) throws IOException {s.access(c,u.getName());media.delete(c,u.getName(),id);}
+    /** 费用明细：真实调用流水 + 免确认额度（不做支付充值） */
+    @GetMapping("/clients/{c}/billing/overview") Map<String,Object> billingOverview(Principal u,@PathVariable String c) {return billing.overview(c,u.getName());}
+    public record BillingSettingsInput(@jakarta.validation.constraints.Min(0) int freeConfirmLimit) {}
+    @PutMapping("/clients/{c}/billing/settings") Map<String,Object> billingSettings(Principal u,@PathVariable String c,@Valid @RequestBody BillingSettingsInput in) {return billing.saveSettings(c,u.getName(),in.freeConfirmLimit());}
     @PostMapping("/clients/{c}/metrics/import") Map<String,Integer> importCsv(Principal u,@PathVariable String c,@RequestParam MultipartFile file) throws IOException {s.access(c,u.getName());return Map.of("imported",metrics.importCsv(c,u.getName(),file));}
 }

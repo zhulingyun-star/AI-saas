@@ -30,6 +30,10 @@ management:
       show-details: never
 app:
   storage: ${STORAGE_PATH:./data/media}
+  demo:
+    seed: ${APP_DEMO_SEED:false}
+    username: ${APP_DEMO_USERNAME:guangyingyunceshi}
+    password: ${APP_DEMO_PASSWORD:guangyingyun}
   bootstrap:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:change-me-local}

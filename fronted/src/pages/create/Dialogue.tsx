@@ -43,9 +43,9 @@ const OPEN: Record<Preset, string> = {
 export default function Dialogue() {
   const [params] = useSearchParams();
   const { state } = useLocation() as { state: { q?: string; ratio?: string; res?: string } | null };
-  const preset = (PRESETS.includes(params.get('preset') as Preset)
-    ? params.get('preset')
-    : 'simple') as Preset;
+  const preset = (
+    PRESETS.includes(params.get('preset') as Preset) ? params.get('preset') : 'simple'
+  ) as Preset;
   const qs = QUESTIONS[preset];
   const [sku, setSku] = useState<Sku>(SPUS[0].skus[0]);
   const [picking, setPicking] = useState(false);
@@ -68,7 +68,8 @@ export default function Dialogue() {
   // 换预设：对话从头开始
   useEffect(() => {
     const first: Msg[] = [{ who: 'ai', text: OPEN[preset] }];
-    if (state?.q) first.push({ who: 'me', text: state.q }, { who: 'ai', text: '已记录你的创作想法。' });
+    if (state?.q)
+      first.push({ who: 'me', text: state.q }, { who: 'ai', text: '已记录你的创作想法。' });
     first.push({ who: 'ai', text: QUESTIONS[preset][0].ask });
     setMsgs(first);
     setAnswers({});

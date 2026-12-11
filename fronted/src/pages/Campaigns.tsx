@@ -141,7 +141,8 @@ export function CampaignForm({ campaign, onClose }: { campaign?: Campaign; onClo
               archived: fd.get('archived') === 'on',
               revision: campaign?.revision ?? 0,
             };
-            const saved = campaign ? await put<Campaign>(`/clients/${client.id}/campaigns/${campaign.id}`, body)
+            const saved = campaign
+              ? await put<Campaign>(`/clients/${client.id}/campaigns/${campaign.id}`, body)
               : await post<Campaign>(`/clients/${client.id}/campaigns`, body);
             await cache.invalidateQueries({ queryKey: [client.id, 'campaigns'] });
             onClose();
@@ -209,23 +210,58 @@ export function CampaignDetail() {
         description={`${campaign.ownerName} · ${campaign.dueDate ?? '未设置截止'} · ${campaign.deliveredCount} / ${campaign.targetCount} 条交付`}
       >
         <button onClick={() => setEditing(true)}>项目设置</button>
-        <button className="primary" disabled={campaign.archived || !hasProducts} onClick={() => setChoosingMode(true)}>在此项目做视频</button>
+        <button
+          className="primary"
+          disabled={campaign.archived || !hasProducts}
+          onClick={() => setChoosingMode(true)}
+        >
+          在此项目做视频
+        </button>
         <Link className="button" to="/">
           返回项目总览
         </Link>
       </Header>
       <div className="project-brief">{campaign.brief || '尚未填写项目需求'}</div>
-      <CampaignProductsPanel key={campaign.id} campaignId={campaign.id} archived={campaign.archived} onReady={setHasProducts} />
+      <CampaignProductsPanel
+        key={campaign.id}
+        campaignId={campaign.id}
+        archived={campaign.archived}
+        onReady={setHasProducts}
+      />
       <WorkList campaignId={campaign.id} />
       {editing && <CampaignForm campaign={campaign} onClose={() => setEditing(false)} />}
-      {choosingMode && <Modal title="选择视频制作模式" onClose={() => setChoosingMode(false)}>
-        <div className="creation-mode-options">
-          <div className="creation-mode-card is-pending"><h3>剧情模式</h3><p>围绕人物、情节和商品设计原创故事。</p><span className="pill">后续开放</span></div>
-          <Link className="creation-mode-card" to={`/projects/${campaign.id}/remake`}><h3>视频二创模式</h3><p>选择参考视频 → 拆解画面结构 → 替换为当前商品 → 分镜制作。</p><strong>开始视频二创 →</strong></Link>
-          <Link className="creation-mode-card" to={`/projects/${campaign.id}/ecommerce?mode=framework`}><h3>框架模式</h3><p>生成多种创作框架，选定后再确认分镜与商品事实。</p><strong>开始框架创作 →</strong></Link>
-          <Link className="creation-mode-card" to={`/projects/${campaign.id}/ecommerce?mode=one-click`}><h3>一键成片</h3><p>确认商品资料和费用后，自动生成方案并提交视频任务。</p><strong>开始一键成片 →</strong></Link>
-        </div>
-      </Modal>}
+      {choosingMode && (
+        <Modal title="选择视频制作模式" onClose={() => setChoosingMode(false)}>
+          <div className="creation-mode-options">
+            <div className="creation-mode-card is-pending">
+              <h3>剧情模式</h3>
+              <p>围绕人物、情节和商品设计原创故事。</p>
+              <span className="pill">后续开放</span>
+            </div>
+            <Link className="creation-mode-card" to={`/projects/${campaign.id}/remake`}>
+              <h3>视频二创模式</h3>
+              <p>选择参考视频 → 拆解画面结构 → 替换为当前商品 → 分镜制作。</p>
+              <strong>开始视频二创 →</strong>
+            </Link>
+            <Link
+              className="creation-mode-card"
+              to={`/projects/${campaign.id}/ecommerce?mode=framework`}
+            >
+              <h3>框架模式</h3>
+              <p>生成多种创作框架，选定后再确认分镜与商品事实。</p>
+              <strong>开始框架创作 →</strong>
+            </Link>
+            <Link
+              className="creation-mode-card"
+              to={`/projects/${campaign.id}/ecommerce?mode=one-click`}
+            >
+              <h3>一键成片</h3>
+              <p>确认商品资料和费用后，自动生成方案并提交视频任务。</p>
+              <strong>开始一键成片 →</strong>
+            </Link>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
@@ -384,7 +420,15 @@ export function WorkList({ campaignId, tasks = false }: { campaignId?: string; t
                   <td>{w.assignee}</td>
                   <td>{w.dueDate ?? '未设置'}</td>
                   <td>
-                    <Link className="button" to={'/studio/' + w.id} onClick={(event) => { event.preventDefault(); void openWork(w); }} aria-disabled={!!openingWork}>
+                    <Link
+                      className="button"
+                      to={'/studio/' + w.id}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        void openWork(w);
+                      }}
+                      aria-disabled={!!openingWork}
+                    >
                       {openingWork === w.id ? '正在打开…' : '打开作品'}
                     </Link>{' '}
                     <button onClick={() => setEditing([w])}>分工</button>
@@ -420,12 +464,14 @@ export function WorkList({ campaignId, tasks = false }: { campaignId?: string; t
 export function workDestination(work: Work, projects: Project[]): string {
   const project = projects.find((item) => item.id === work.id);
   if (project?.config.creationMode === 'VIDEO_REMAKE') {
-    const campaign = typeof project.config.campaignId === 'string' ? project.config.campaignId : work.campaignId;
+    const campaign =
+      typeof project.config.campaignId === 'string' ? project.config.campaignId : work.campaignId;
     const links = project.config.referenceLinks;
     const first = Array.isArray(links) ? links[0] : undefined;
-    const reference = first && typeof first === 'object' && 'assetId' in first && typeof first.assetId === 'string'
-      ? first.assetId
-      : '';
+    const reference =
+      first && typeof first === 'object' && 'assetId' in first && typeof first.assetId === 'string'
+        ? first.assetId
+        : '';
     if (campaign) {
       const query = reference ? `?reference=${encodeURIComponent(reference)}` : '';
       return `/projects/${encodeURIComponent(campaign)}/remake${query}`;

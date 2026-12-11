@@ -49,3 +49,8 @@ export const put = <T>(path: string, body: unknown) =>
 export const fileUrl = (client: string, id: string) => `/api/clients/${client}/assets/${id}/file`;
 export const jobUrl = (client: string, id: string, type = 'mp4', download = false) =>
   `/api/clients/${client}/jobs/${id}/file?type=${type}&download=${download}`;
+
+/** DELETE（自动带 CSRF） */
+export async function del<T>(path: string): Promise<T> {
+  return request<T>(path, { method: 'DELETE' });
+}

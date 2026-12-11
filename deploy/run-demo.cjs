@@ -35,7 +35,7 @@ if (!fs.existsSync(jar)) {
 const java = spawn(
   process.env.JAVA_BIN || 'java',
   // 用相对路径：有的 Java 在 Windows 上读不了带中文的绝对路径
-  ['-jar', 'target/workbench-0.1.0.jar', '--server.address=127.0.0.1', `--server.port=${apiPort}`],
+  ['-jar', 'target/workbench-0.1.0.jar', '--server.address=127.0.0.1', `--server.port=${apiPort}`, '--app.demo.seed=true'],
   {
     cwd: path.join(root, 'backend'),
     stdio: 'inherit',

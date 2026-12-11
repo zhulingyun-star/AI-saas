@@ -53,7 +53,12 @@ export default function DataBoard({ tab }: { tab: BoardKey }) {
   return (
     <div className="gy-page gy-new">
       <PageHead title="投流看板" description="千川素材的真实投放数据，支持净成交与整体成交对照。">
-        <Tabs tabs={TABS} value={TAB_OF[tab]} label="看板维度" onChange={(t) => navigate(keep(t))} />
+        <Tabs
+          tabs={TABS}
+          value={TAB_OF[tab]}
+          label="看板维度"
+          onChange={(t) => navigate(keep(t))}
+        />
       </PageHead>
       {tab === 'materials' && <Materials />}
       {tab === 'products' && <Products />}
@@ -232,7 +237,13 @@ function Materials() {
   const d = q.data;
   const S = d?.summary;
   /** 环比：趋势里最近两个有数据点对比（真实计算，不编造） */
-  const delta = (pick: (t: { netRoi?: number | null; cost?: number | null; netGmv?: number | null }) => number | null | undefined) => {
+  const delta = (
+    pick: (t: {
+      netRoi?: number | null;
+      cost?: number | null;
+      netGmv?: number | null;
+    }) => number | null | undefined,
+  ) => {
     const pts = (d?.trend ?? []).filter((t) => pick(t) != null);
     if (pts.length < 2) return null;
     const prev = pick(pts[pts.length - 2])!;
@@ -242,13 +253,12 @@ function Materials() {
   const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
   const exportHref = `/api${base(client.id)}/materials/export${qs({ ...filter, sort, order })}`;
   const onlyJob = get('job');
+  // 顶部 4 张核心大卡：整体消耗 / 净成交金额 / 净成交 ROI / 1小时退款率（有连续多天数据时显示环比胶囊）
   const cards: [string, string, boolean | undefined, number | null | undefined][] = [
-    ['总消耗', yuan(S?.totalCost), false, delta((t) => t.cost)],
+    ['整体消耗', yuan(S?.totalCost), false, delta((t) => t.cost)],
     ['净成交金额', yuan(S?.netGmv), true, delta((t) => t.netGmv)],
-    ['净成交订单', num(S?.netOrders), false, null],
-    ['平均净 ROI', roi(S?.avgNetRoi), true, delta((t) => t.netRoi)],
-    ['平均 1 小时退款率', rate(S?.avgRefundRate1h), false, null],
-    ['素材数', num(S?.materialCount), false, null],
+    ['净成交 ROI', roi(S?.avgNetRoi), true, delta((t) => t.netRoi)],
+    ['1小时退款率', rate(S?.avgRefundRate1h), false, null],
   ];
   const head = (key: string, label: string, kind: 'num' | 'text') => {
     const on = sort === key;
@@ -385,7 +395,9 @@ function Materials() {
               </div>
             ))}
           </div>
-          {!onlyJob && d.trend && d.trend.some((t) => t.netRoi != null) && <RoiTrend points={d.trend} />}
+          {!onlyJob && d.trend && d.trend.some((t) => t.netRoi != null) && (
+            <RoiTrend points={d.trend} />
+          )}
           {!onlyJob && d.skus && <SkuOverview items={d.skus} />}
           <Card className="gy-pjs">
             <div className="gy-cptbl-wrap">
@@ -395,9 +407,15 @@ function Materials() {
                     <th rowSpan={2}>素材信息</th>
                     <th rowSpan={2}>商品</th>
                     <th rowSpan={2}>创作者</th>
-                    <th colSpan={5} className="grp">净成交口径</th>
-                    <th colSpan={3} className="grp">整体口径</th>
-                    <th rowSpan={2} className="n">数据天数</th>
+                    <th colSpan={5} className="grp">
+                      净成交口径
+                    </th>
+                    <th colSpan={3} className="grp">
+                      整体口径
+                    </th>
+                    <th rowSpan={2} className="n">
+                      数据天数
+                    </th>
                   </tr>
                   <tr>{COLS.slice(3, 11).map(([k, l]) => head(k, l, 'num'))}</tr>
                 </thead>

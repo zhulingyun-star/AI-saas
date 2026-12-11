@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { fileUrl, jobUrl, request } from '../../api';
+import { del, fileUrl, jobUrl, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import type { Asset } from '../../types';
 import { I, type IconName } from '../../dz/Icon';
@@ -12,7 +12,16 @@ import SubLib from './SubLib';
 import './assetlib.css';
 
 type LibTab =
-  | 'all' | 'production' | 'uploads' | 'favorites' | 'templates' | 'models' | 'outfits' | 'scenes' | 'voices' | 'ip';
+  | 'all'
+  | 'production'
+  | 'uploads'
+  | 'favorites'
+  | 'templates'
+  | 'models'
+  | 'outfits'
+  | 'scenes'
+  | 'voices'
+  | 'ip';
 const TABS: { key: LibTab; label: string }[] = [
   { key: 'all', label: '全部' },
   { key: 'production', label: '成片' },
@@ -67,12 +76,16 @@ export default function AssetLibrary() {
   const view = params.get('view') === 'tasks' ? 'tasks' : 'materials';
   const videos = useVideoLibrary();
   const assets = useAssets();
+  const favorites = useQuery({
+    queryKey: [client.id, 'favorites'],
+    queryFn: () => request<string[]>(`/clients/${client.id}/favorites`),
+  });
   const voiceCount = (assets.data ?? []).filter((a) => a.kind === 'VOICE').length;
   const counts: Partial<Record<LibTab, number>> = {
     all: videos.videos.length + (assets.data?.length ?? 0),
     production: videos.videos.length,
     uploads: assets.data?.length ?? 0,
-    favorites: 0,
+    favorites: favorites.data?.length ?? 0,
     voices: voiceCount,
   };
   const set = (changes: Record<string, string | null>) => {
@@ -90,10 +103,12 @@ export default function AssetLibrary() {
   let body;
   if (tab === 'all')
     body = (
-      <>
-        <VideoGrid videos={videos.videos} pending={videos.isPending} error={videos.query.error} />
-        <UploadGrid assets={assets.data ?? []} pending={assets.isPending} error={assets.error} />
-      </>
+      <AllGrid
+        videos={videos.videos}
+        assets={assets.data ?? []}
+        pending={videos.isPending || assets.isPending}
+        error={videos.query.error ?? assets.error}
+      />
     );
   else if (tab === 'production' && view === 'tasks')
     body = <TaskView videos={videos.videos} pending={videos.isPending} />;
@@ -105,16 +120,7 @@ export default function AssetLibrary() {
     body = (
       <UploadGrid assets={assets.data ?? []} pending={assets.isPending} error={assets.error} />
     );
-  else if (tab === 'favorites')
-    body = (
-      <main className="main">
-        <div className="al-empty-card">
-          <I n="target" />
-          <b>还没有收藏</b>
-          <span>收藏功能还没接入，暂时不能收藏素材。</span>
-        </div>
-      </main>
-    );
+  else if (tab === 'favorites') body = <FavoritesGrid assets={assets.data ?? []} />;
   else
     body = (
       <main className="main">
@@ -642,6 +648,195 @@ function TaskView({ videos, pending }: { videos: VideoItem[]; pending: boolean }
           )}
         </tbody>
       </table>
+    </main>
+  );
+}
+
+/** 全部：成片 + 上传素材合并视图——单一「素材分类」树 + 单一工具栏 + 单一高密度网格 + 单一分页 */
+function AllGrid({
+  videos,
+  assets,
+  pending,
+  error,
+}: {
+  videos: VideoItem[];
+  assets: Asset[];
+  pending: boolean;
+  error: unknown;
+}) {
+  const { client } = useWorkspace();
+  const navigate = useNavigate();
+  const [group, setGroup] = useState('all');
+  const [kind, setKind] = useState('全部');
+  type Row = { type: 'video'; v: VideoItem } | { type: 'asset'; a: Asset };
+  const allRows: Row[] = useMemo(
+    () => [
+      ...videos.map((v): Row => ({ type: 'video', v })),
+      ...assets.map((a): Row => ({ type: 'asset', a })),
+    ],
+    [videos, assets],
+  );
+  const groups = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of allRows) {
+      const k = r.type === 'video' ? r.v.product?.name || '没选商品' : kindLabel(r.a.kind);
+      m.set(k, (m.get(k) ?? 0) + 1);
+    }
+    return [...m].map(([label, count]) => ({ key: label, label, count, icon: 'box' as IconName }));
+  }, [allRows]);
+  const groupOf = (r: Row) =>
+    r.type === 'video' ? r.v.product?.name || '没选商品' : kindLabel(r.a.kind);
+  const rows = allRows.filter(
+    (r) =>
+      (group === 'all' || groupOf(r) === group) &&
+      (kind === '全部' || (kind === '成片' ? r.type === 'video' : r.type === 'asset')),
+  );
+  const paged = usePaged(rows);
+  const kindCounts = {
+    成片: allRows.filter((r) => r.type === 'video').length,
+    上传素材: allRows.filter((r) => r.type === 'asset').length,
+  };
+  return (
+    <>
+      <SideTree
+        total={allRows.length}
+        groupTitle="系列 / 分类"
+        groups={groups}
+        current={group}
+        onSelect={(g) => {
+          setGroup(g);
+          paged.reset();
+        }}
+      />
+      <main className="main">
+        <div className="toolbar">
+          <nav className="type-pills" aria-label="类型筛选">
+            {(['全部', '成片', '上传素材'] as const).map((s) => (
+              <A
+                key={s}
+                className={`type-pill${kind === s ? ' is-active' : ''}`}
+                pressed={kind === s}
+                onClick={() => {
+                  setKind(s);
+                  paged.reset();
+                }}
+              >
+                <span>{s}</span>
+                {s !== '全部' && (
+                  <span className="cnt num">{kindCounts[s as '成片' | '上传素材']}</span>
+                )}
+              </A>
+            ))}
+          </nav>
+        </div>
+        <section className="cards-grid" aria-label="全部素材">
+          {paged.rows.map((r) =>
+            r.type === 'video' ? (
+              <article key={`v-${r.v.id}`} className="asset-card">
+                <div className="card-cover">
+                  {r.v.hasOutput ? (
+                    <video
+                      src={`${jobUrl(client.id, r.v.id)}#t=0.5`}
+                      preload="metadata"
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <span className="cover-none" />
+                  )}
+                  <span className="badge st-on">
+                    <i className="dot" />
+                    成片
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="card-body"
+                  onClick={() => navigate(`/library/${r.v.id}`)}
+                >
+                  <b className="card-title">{r.v.standardName || videoName(r.v)}</b>
+                  <span className="card-meta num">{day(r.v.createdAt)}</span>
+                </button>
+              </article>
+            ) : (
+              <article key={`a-${r.a.id}`} className="asset-card">
+                <div className="card-cover">
+                  {r.a.mime.startsWith('image/') ? (
+                    <img src={fileUrl(client.id, r.a.id)} alt="" loading="lazy" />
+                  ) : (
+                    <span className="cover-none" />
+                  )}
+                  <span className="badge">{kindLabel(r.a.kind)}</span>
+                </div>
+                <div className="card-body">
+                  <b className="card-title">{r.a.name}</b>
+                  <span className="card-meta num">{day(r.a.createdAt)}</span>
+                </div>
+              </article>
+            ),
+          )}
+          {!paged.rows.length && (
+            <p className="cards-empty">
+              {error
+                ? `加载失败：${(error as Error).message}`
+                : pending
+                  ? '正在加载素材…'
+                  : '这个客户还没有任何素材'}
+            </p>
+          )}
+        </section>
+        {paged.footer}
+      </main>
+    </>
+  );
+}
+
+/** 我的收藏：真接口（asset_favorites 落库，刷新不丢） */
+function FavoritesGrid({ assets }: { assets: Asset[] }) {
+  const { client, notify } = useWorkspace();
+  const cache = useQueryClient();
+  const favorites = useQuery({
+    queryKey: [client.id, 'favorites'],
+    queryFn: () => request<string[]>(`/clients/${client.id}/favorites`),
+  });
+  const unfav = async (assetId: string) => {
+    await del(`/clients/${client.id}/favorites/${assetId}`);
+    await cache.invalidateQueries({ queryKey: [client.id, 'favorites'] });
+    notify('已取消收藏');
+  };
+  const list = assets.filter((a) => (favorites.data ?? []).includes(a.id));
+  return (
+    <main className="main">
+      <section className="cards-grid" aria-label="我的收藏">
+        {list.map((a) => (
+          <article key={a.id} className="asset-card">
+            <div className="card-cover">
+              {a.mime.startsWith('image/') ? (
+                <img src={fileUrl(client.id, a.id)} alt="" loading="lazy" />
+              ) : (
+                <span className="cover-none" />
+              )}
+              <span className="badge">{kindLabel(a.kind)}</span>
+            </div>
+            <div className="card-body">
+              <b className="card-title">{a.name}</b>
+              <span className="card-meta">
+                <span className="num">{day(a.createdAt)}</span>
+                <button type="button" className="sl-addtag" onClick={() => void unfav(a.id)}>
+                  取消收藏
+                </button>
+              </span>
+            </div>
+          </article>
+        ))}
+        {!list.length && (
+          <p className="cards-empty">
+            {favorites.isPending
+              ? '正在加载收藏…'
+              : '还没有收藏。在素材卡片上点收藏就会出现在这里。'}
+          </p>
+        )}
+      </section>
     </main>
   );
 }

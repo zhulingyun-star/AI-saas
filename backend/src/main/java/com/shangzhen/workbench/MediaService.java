@@ -13,7 +13,7 @@ import static com.shangzhen.workbench.Models.*;
 @Service
 public class MediaService {
     final Store s; final Path root;
-    static final Set<String> KINDS=Set.of("PRODUCT","REFERENCE","MODEL","GARMENT","VOICE","OTHER");
+    static final Set<String> KINDS=Set.of("PRODUCT","REFERENCE","MODEL","GARMENT","VOICE","TEMPLATE","SCENE","IP","OTHER");
     // Exclude SVG/HTML and arbitrary executable formats from inline serving.
     static final Map<String,String> MIMES=Map.of("image/jpeg","jpg","image/png","png","image/webp","webp","video/mp4","mp4","video/webm","webm","video/quicktime","mov","audio/mpeg","mp3","audio/wav","wav","audio/x-wav","wav","audio/ogg","ogg");
     public MediaService(Store s,@Value("${app.storage}") String root) throws IOException {this.s=s;this.root=Path.of(root).toAbsolutePath().normalize();Files.createDirectories(this.root);}
@@ -35,6 +35,20 @@ public class MediaService {
         catch(RuntimeException e) {Files.deleteIfExists(path);throw e;}
         s.audit(client,user,"上传素材",name);return s.asset(client,id);
     }
+    /** 删除素材：被项目脚本或产单快照引用时拒绝（409），文件随行一并删除 */
+    public void delete(String client,String user,String id) throws IOException {
+        Asset asset=s.asset(client,id);
+        Integer inJobs=s.db.queryForObject("SELECT COUNT(*) FROM jobs WHERE client_id=? AND snapshot LIKE ?",Integer.class,client,"%"+id+"%");
+        Integer inProjects=s.db.queryForObject("SELECT COUNT(*) FROM projects WHERE client_id=? AND (config LIKE ? OR shots LIKE ?)",Integer.class,client,"%"+id+"%","%"+id+"%");
+        if((inJobs!=null&&inJobs>0)||(inProjects!=null&&inProjects>0))
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"这条素材已被项目或产单引用，先解除引用再删除");
+        s.db.update("DELETE FROM asset_favorites WHERE client_id=? AND asset_id=?",client,id);
+        String stored=s.db.queryForObject("SELECT storage_name FROM assets WHERE id=?",String.class,id);
+        if(s.db.update("DELETE FROM assets WHERE client_id=? AND id=?",client,id)==0) throw Store.bad("没有找到这条素材");
+        if(stored!=null)Files.deleteIfExists(root.resolve(stored));
+        s.audit(client,user,"删除素材",asset.name());
+    }
+
     static String productKey(Asset asset) {
         String group=Objects.toString(asset.metadata().get("productGroupId"),"");
         String name=Objects.toString(asset.metadata().get("productName"),"").trim();

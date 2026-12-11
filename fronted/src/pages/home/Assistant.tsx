@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { I, type IconName } from '../../dz/Icon';
 import ChatNodeRail from '../../components/ChatNodeRail';
+import { post } from '../../api';
+import { useWorkspace } from '../../components/UI';
 import { useLibrary } from '../products/data';
 import { useProjectLibrary } from '../projects/data';
 import { useReferenceLibrary } from '../references/data';
@@ -121,6 +123,7 @@ export default function Assistant({
   const threadRef = useRef<HTMLDivElement>(null);
   const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const seq = useRef(0);
+  const { client } = useWorkspace();
   const { products } = useLibrary();
   const { projects } = useProjectLibrary();
   const { refs } = useReferenceLibrary();
@@ -153,7 +156,9 @@ export default function Assistant({
   };
 
   const current = SKILLS.find((x) => x.key === skill);
-  const submit = () => {
+  const [sending, setSending] = useState(false);
+  /** 真实数据助手：POST /assistant/chat 查当前客户空间真实数据；接口不通时回退本地检索 */
+  const submit = async () => {
     const t = text.trim();
     if (current) {
       const q = t.replace(/@\S+/g, '').trim();
@@ -162,25 +167,55 @@ export default function Assistant({
       );
       return;
     }
-    if (!t) return;
-    const t0 = performance.now();
-    const found = search(t);
-    const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
+    if (!t || sending) return;
+    setSending(true);
     seq.current += 2;
+    const aid = `a${seq.current}`;
     setMessages((m) => [
       ...m,
       { id: `u${seq.current - 1}`, role: 'user', text: t, hits: [] },
-      {
-        id: `a${seq.current}`,
-        role: 'assistant',
-        text: found.length
-          ? `在当前客户空间的商品、项目和参考视频里找到 ${found.length} 条相关内容：`
-          : `没在商品、项目和参考视频里找到「${t}」。可以换个关键词，或者选一个技能。`,
-        hits: found,
-        elapsedMs,
-      },
+      { id: aid, role: 'assistant', text: '正在查当前客户空间的真实数据…', hits: [] },
     ]);
     setText('');
+    try {
+      const r = await post<{
+        summary: string;
+        elapsedMs: number;
+        hits: Hit[];
+        table?: { columns: string[]; rows: string[][] };
+        actions?: { label: string; to: string }[];
+      }>(`/clients/${client.id}/assistant/chat`, { message: t });
+      setMessages((m) =>
+        m.map((x) =>
+          x.id === aid
+            ? {
+                ...x,
+                text: r.summary,
+                hits: r.hits ?? [],
+                table: r.table,
+                actions: r.actions,
+                elapsedMs: r.elapsedMs,
+              }
+            : x,
+        ),
+      );
+    } catch (e) {
+      const found = search(t);
+      setMessages((m) =>
+        m.map((x) =>
+          x.id === aid
+            ? {
+                ...x,
+                text: `数据接口暂时不通（${(e as Error).message}），先用本地检索：${found.length ? `找到 ${found.length} 条相关内容` : `没找到和「${t}」相关的内容`}`,
+                hits: found,
+                elapsedMs: 1,
+              }
+            : x,
+        ),
+      );
+    } finally {
+      setSending(false);
+    }
   };
   // 新消息自动滚到底
   useEffect(() => {
@@ -249,7 +284,9 @@ export default function Assistant({
                         {m.table.rows.map((r, i) => (
                           <div className="ai-row" role="row" key={i}>
                             {r.map((c, j) => (
-                              <span key={j} className={j > 0 ? 'num' : ''}>{c}</span>
+                              <span key={j} className={j > 0 ? 'num' : ''}>
+                                {c}
+                              </span>
                             ))}
                           </div>
                         ))}
@@ -308,7 +345,7 @@ export default function Assistant({
         aria-label="光影电商数据助手"
         onSubmit={(e) => {
           e.preventDefault();
-          submit();
+          void submit();
         }}
       >
         <div className="composer-top">
@@ -431,7 +468,7 @@ export default function Assistant({
               type="submit"
               className="send-btn"
               aria-label={current ? '打开' : '查找'}
-              disabled={!current && !text.trim()}
+              disabled={(!current && !text.trim()) || sending}
             >
               <I n="up" />
             </button>
