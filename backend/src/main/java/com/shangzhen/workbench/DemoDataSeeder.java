@@ -127,14 +127,14 @@ public class DemoDataSeeder implements CommandLineRunner {
         // ===== 3) 商品 31 个（gy-app 商品库：男款 18 / 女款 11 / 男女同款 2；上衣 9 / 裤子 7 / 鞋子 15；已锁形 21 / 待核对 2 / 基础建档 8） =====
         String[][] af1 = {{"白/白 · 42 码", "CW2288-111", "749", "", "主推规格", "6", "1"}, {"黑/黑 · 42 码", "CW2288-001", "749", "", "常规", "5", "1"}, {"白/白 · 38 码", "CW2288-100", "729", "", "女码", "4", "0"}};
         List<Product> products = new ArrayList<>(List.of(
-                new Product("Nike Air Force 1 '07", "CW2288", "鞋子", "男款", "经典复古廓形；翻毛皮拼接网布；EVA 中底回弹缓震", "demo-shoe.jpg", "LOCKED", "12-08 10:24", af1, 12, "男款/鞋子"),
-                new Product("Nike Sportswear Club Fleece 连帽卫衣", "BV2654", "上衣", "男款", "内里加绒保暖；重磅棉面料不起球；落肩廓形", "demo-outfit.jpg", "LOCKED", "12-07 19:12",
+                new Product("Nike Air Force 1 '07", "CW2288", "鞋子", "男款", "经典复古廓形；翻毛皮拼接网布；EVA 中底回弹缓震", "demo-prod-af1.jpg", "LOCKED", "12-08 10:24", af1, 12, "男款/鞋子"),
+                new Product("Nike Sportswear Club Fleece 连帽卫衣", "BV2654", "上衣", "男款", "内里加绒保暖；重磅棉面料不起球；落肩廓形", "demo-prod-hoodie.jpg", "LOCKED", "12-07 19:12",
                         new String[][]{{"黑色 · L", "BV2654-010", "499", "449"}, {"灰色 · L", "BV2654-063", "499", "449"}}, 8, "男款/上衣"),
-                new Product("Nike Dri-FIT 速干训练T恤", "DV9840", "上衣", "男款", "Dri-FIT 速干科技；训练排汗不粘身；轻量透气", "demo-shirt.jpg", "BASIC", "12-05 11:30",
+                new Product("Nike Dri-FIT 速干训练T恤", "DV9840", "上衣", "男款", "Dri-FIT 速干科技；训练排汗不粘身；轻量透气", "demo-prod-drifit.jpg", "BASIC", "12-05 11:30",
                         new String[][]{{"白色 · M", "DV9840-100", "249", ""}, {"白色 · L", "DV9840-101", "249", ""}, {"黑色 · L", "DV9840-010", "249", ""}}, 6, "男款/上衣"),
-                new Product("Nike Tech Fleece 运动长裤", "CU4495", "裤子", "男款", "多口袋工装风；耐磨斜纹布；直筒版型显腿长", "demo-fashion.jpg", "LOCKED", "12-04 16:22",
+                new Product("Nike Tech Fleece 运动长裤", "CU4495", "裤子", "男款", "多口袋工装风；耐磨斜纹布；直筒版型显腿长", "demo-prod-pants.jpg", "LOCKED", "12-04 16:22",
                         new String[][]{{"黑色 · M", "CU4495-010", "599", "549"}, {"黑色 · L", "CU4495-011", "599", "549"}, {"深灰 · L", "CU4495-063", "599", "549"}}, 7, "男款/裤子"),
-                new Product("Nike Air Jordan 1 Low", "553558", "鞋子", "男女同款", "复古低帮廓形；皮革鞋面；致敬 1985 元年", "demo-shoe.jpg", "LOCKED", "12-03 09:48",
+                new Product("Nike Air Jordan 1 Low", "553558", "鞋子", "男女同款", "复古低帮廓形；皮革鞋面；致敬 1985 元年", "demo-prod-jordan.jpg", "LOCKED", "12-03 09:48",
                         new String[][]{{"白红 · 42 码", "553558-161", "899", "849"}, {"白红 · 38 码", "553558-160", "899", "849"}, {"黑白 · 42 码", "553558-132", "899", "849"}, {"黑白 · 38 码", "553558-131", "899", "849"}}, 10, ""),
                 new Product("Nike Air Zoom Pegasus 40", "DV3853", "鞋子", "女款", "Zoom Air 气垫；工程网眼透气；日常慢跑", null, "CHECK", "12-01 13:10",
                         new String[][]{{"白色 · 36 码", "DV3853-100", "999", "899"}, {"白色 · 37 码", "DV3853-101", "999", "899"}, {"白色 · 38 码", "DV3853-102", "999", "899"}, {"粉色 · 37 码", "DV3853-600", "999", "899"}, {"粉色 · 38 码", "DV3853-601", "999", "899"}}, 0, "女款")));
@@ -162,7 +162,8 @@ public class DemoDataSeeder implements CommandLineRunner {
             String[][] specs = new String[2 + i % 2][];
             for (int k = 0; k < specs.length; k++)
                 specs[k] = new String[]{colorways[k % 3] + " · " + (shoe ? (40 + k * 2) + " 码" : (k == 0 ? "M" : "L")), m[1] + "-" + (100 + k * 10), (String) m[4], ""};
-            String image = shoe ? "demo-shoe.jpg" : cat.equals("裤子") ? "demo-fashion.jpg" : (i % 2 == 0 ? "demo-shirt.jpg" : "demo-outfit.jpg");
+            // 白底商品图（设计稿同款）：鞋子轮换 AF1 / Jordan，上衣轮换卫衣 / T 恤，裤子用长裤
+            String image = shoe ? (i % 2 == 0 ? "demo-prod-af1.jpg" : "demo-prod-jordan.jpg") : cat.equals("裤子") ? "demo-prod-pants.jpg" : (i % 2 == 0 ? "demo-prod-drifit.jpg" : "demo-prod-hoodie.jpg");
             String when = String.format("11-%02d %02d:%02d", 30 - i, 9 + i % 9, (i * 7) % 60);
             products.add(new Product((String) m[0], (String) m[1], cat, (String) m[3], "", image, (String) m[5], when, specs, 1 + i % 3, (String) m[6]));
         }
@@ -179,7 +180,6 @@ public class DemoDataSeeder implements CommandLineRunner {
             productFolder.put("男款/" + n, id);
         }
         Map<String, String> anchorOf = new LinkedHashMap<>(), nameOf = new LinkedHashMap<>(), imageOf = new LinkedHashMap<>();
-        List<String> gallery = List.of("demo-shoe.jpg", "demo-outfit.jpg", "demo-model-lin.jpg", "demo-shirt.jpg", "demo-fashion.jpg");
         for (Product pr : products) {
             String group = "sku:" + pr.sku();
             LocalDateTime when = at(pr.when());
@@ -196,7 +196,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                 String short_ = pr.name().replace("Nike ", "").replace(" ", "-");
                 anchor = asset(client, short_ + "-白底主图.jpg", "PRODUCT", pr.sku(), "白底图,主推", "image/jpeg", stored, map("productName", pr.name(), "productGroupId", group), when);
                 for (int g = 1; g < pr.images(); g++) {
-                    String extra = copy(gallery.get(g % gallery.size()));
+                    String extra = copy(pr.image()); // 细节图沿用同一张白底图（每条素材一份文件）
                     asset(client, short_ + "-细节图-" + g + ".jpg", "PRODUCT", pr.sku(), "细节图", "image/jpeg", extra, map("productName", pr.name(), "productGroupId", group), when.minusMinutes(g));
                 }
             }
@@ -572,23 +572,28 @@ public class DemoDataSeeder implements CommandLineRunner {
                 {"这双 AF1 凭什么年销百万双", "抖音·挂车", 96, 22, "鞋类", "CU4495"}, {"健身房速干实测，30 天真穿", "蝉妈妈·挂车", 93, 34, "鞋类", "TEMPLATE"},
                 {"踩屎感还是智商税？实测对比", "抖音·挂车", 89, 18, "鞋类", "CW2288"}, {"City Walk 一鞋多搭公式", "蝉妈妈·挂车", 85, 27, "鞋类", "BV2654"},
         };
-        String template = s.db.queryForList("SELECT id FROM assets WHERE client_id=? AND kind='TEMPLATE'", String.class, client).stream().findFirst().orElse(null);
+        // 爆款卡封面：设计稿用的是街拍 / 场景照片（不是白底商品图），单独存成「其他」素材
+        List<String> hotCovers = new ArrayList<>();
+        String[][] coverFiles = {{"demo-fashion.jpg", "街拍"}, {"demo-beauty.jpg", "速干实测"}, {"demo-shoe.jpg", "跑鞋特写"}, {"demo-outfit.jpg", "一鞋多搭"}, {"demo-shirt.jpg", "白T上身"}, {"demo-model-lin.jpg", "模特上身"}};
+        for (String[] c : coverFiles) {
+            String stored = copy(c[0]);
+            if (stored != null) hotCovers.add(asset(client, "爆款封面·" + c[1] + ".jpg", "OTHER", "", "爆款选片封面", "image/jpeg", stored, Map.of(), at("12-08 10:00")));
+        }
         String[] hooks = {"上脚实测", "一周真穿", "开箱对比", "通勤穿搭", "雨天实测", "健身房实测", "价格拆解", "一衣多穿", "细节放大", "反转剧情", "真实测评", "平替对比"};
         String[] goods = {"AF1", "Dunk", "Jordan 1", "Air Max 90", "卫衣", "速干T", "工装裤", "Pegasus", "紧身裤", "夹克", "Blazer", "Court Vision"};
         String[] cats = {"鞋类", "鞋类", "鞋类", "鞋类", "上衣", "上衣", "裤子", "鞋类", "裤子", "上衣", "鞋类", "鞋类"};
-        String[] coverSku = {"CW2288", "DD1391", "553558", "CN8490", "BV2654", "DV9840", "CU4495", "FD2722", "DQ6015", "DA0001", "BQ6806", "DH2987"};
         for (int i = 0; i < 618; i++) {
             String title, src, cat, cover;
             int hot, secs;
             if (i < picks.length) {
                 Object[] p = picks[i];
                 title = (String) p[0]; src = (String) p[1]; hot = (int) p[2]; secs = (int) p[3]; cat = (String) p[4];
-                cover = "TEMPLATE".equals(p[5]) ? template : anchorOf.get((String) p[5]);
+                cover = hotCovers.isEmpty() ? null : hotCovers.get(i % hotCovers.size()); // 街拍 / 速干实测 / 跑鞋特写 / 一鞋多搭
             } else {
                 int g = i % goods.length;
                 title = goods[g] + " " + hooks[(i / goods.length) % hooks.length] + (i >= goods.length * hooks.length ? " · 第 " + (i / (goods.length * hooks.length) + 1) + " 期" : "");
                 src = i % 2 == 0 ? "抖音·挂车" : "蝉妈妈·挂车"; hot = Math.max(20, 84 - i / 10); secs = 15 + i % 30; cat = cats[g];
-                cover = anchorOf.get(coverSku[g]);
+                cover = hotCovers.isEmpty() ? null : hotCovers.get((i + g) % hotCovers.size());
             }
             s.db.update("INSERT INTO client_hot_picks(id,client_id,title,source,heat,duration_sec,category,cover_asset_id,sample,sort_order,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                     Store.id(), client, title, src, hot, secs, cat, cover, false, i, at("12-08 10:00"));
