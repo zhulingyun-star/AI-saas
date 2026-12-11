@@ -160,7 +160,7 @@ function RegisterCard({ onBack }: { onBack: () => void }) {
     e.preventDefault();
     if (!phoneOk) return setError('请输入正确的 11 位手机号');
     if (!/^\d{6}$/.test(code)) return setError('请输入 6 位数字验证码');
-    if (pwd.length < 8) return setError('密码至少 8 位');
+    if (pwd.length < 12) return setError('密码至少 12 位');
     setError('');
     setDone(true);
   };
@@ -219,7 +219,7 @@ function RegisterCard({ onBack }: { onBack: () => void }) {
                 name="new-password"
                 type={show ? 'text' : 'password'}
                 autoComplete="new-password"
-                placeholder="至少 8 位"
+                placeholder="至少 12 位"
                 maxLength={200}
                 value={pwd}
                 onChange={(e) => setPwd(e.target.value)}

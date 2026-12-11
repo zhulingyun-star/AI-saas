@@ -32,7 +32,7 @@
   --gy-card: #ffffff;
   --gy-top-h: 56px;
 }
-.gy-app {
+.gy-app:not(.dz) {
   grid-template-rows: 56px 1fr;
   background: var(--gy-ground);
 }

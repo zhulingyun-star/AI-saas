@@ -18,6 +18,7 @@ import './home.css';
 /** 四种创作方式（设计稿 .modes-grid）：对应新建项目里的 mode 参数，专业进「对话 + 确认」的界面预览。 */
 const MODES: { to: string; icon: IconName; title: string; flow: string }[] = [
   { to: '/p/new?mode=oneclick', icon: 'spark', title: '简易', flow: '选品 › 卖点 › 分镜 › 出片' },
+  { to: '/create?preset=pro', icon: 'msg', title: '专业', flow: '方向 › 剧本 › 分镜 › 出片' },
   { to: '/p/new?mode=remake', icon: 'film', title: '复刻', flow: '选品 › 参考片 › 改编 › 出片' },
   { to: '/p/new?mode=story', icon: 'clap', title: '短剧', flow: '选品 › 设定 › 剧本 › 出片' },
 ];
@@ -166,7 +167,7 @@ export default function Home() {
 
         <main className="stage">
           <div className="stage-inner">
-            <h1 className="stage-title">光影电商数据助手</h1>
+            <h1 className="stage-title">光影云电商数据助手</h1>
             <Assistant />
             <nav className="modes-grid" aria-label="创作方式">
               {MODES.map((m) => (

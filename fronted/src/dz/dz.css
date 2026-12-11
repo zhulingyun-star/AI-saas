@@ -392,7 +392,7 @@
 .view-home .q-pill .ic { color: var(--design-text-muted); }
 .view-home .modes-grid {
   width: 100%;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
   margin-top: 28px;
 }
 .view-home .mode-card {
@@ -2800,7 +2800,7 @@
 .view-studio .tag-pill.is-dark { background: var(--design-primary); color: var(--design-surface); }
 .view-studio .stepper {
   list-style: none;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   background: var(--design-surface);
   border: 1px solid var(--design-border);
   border-radius: var(--design-radius);
@@ -3188,7 +3188,7 @@
 .view-output .tag-pill.is-dark { background: var(--design-primary); color: var(--design-surface); }
 .view-output .stepper {
   list-style: none;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   background: var(--design-surface);
   border: 1px solid var(--design-border);
   border-radius: var(--design-radius);

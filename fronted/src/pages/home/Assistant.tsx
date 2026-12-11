@@ -261,7 +261,7 @@ export default function Assistant() {
             className="composer-input"
             aria-label="想找什么"
             value={text}
-            placeholder="查近 7 天的商品、项目和参考视频，拆解竞品卖点，或输入 @ 引用商品"
+            placeholder="查当前客户空间的商品、项目和参考视频，拆解竞品卖点，或输入 @ 引用商品"
             onChange={(e) => {
               setText(e.target.value);
               if (e.target.value.endsWith('@')) setOpen('at');
