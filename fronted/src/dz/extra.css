@@ -409,3 +409,17 @@
 /* 黑名单「加词」签：鼠标移到便签区才出现 */
 .view-knowledge .notes-grid .note.is-new { display: none; }
 .view-knowledge .bl-notes:hover .note.is-new, .view-knowledge .bl-notes:focus-within .note.is-new { display: flex; }
+
+/* ===== 动效补齐（设计稿用 :target 触发，React 页面改成挂载时触发；关键帧沿用设计稿 viewFade / chatIn / cardFade / modalIn）=====
+   fill 用 backwards：动画结束后不留样式，不会给页面多出层叠上下文、挡住固定定位的弹层 */
+.dz .dz-view { animation: viewFade 0.15s var(--ease) backwards; }
+/* 首页从欢迎态进入对话：对话区上浮淡入，输入框晚 0.14s 跟上 */
+.view-home .stage.is-chat .chat-thread-wrap { animation: chatIn 0.3s var(--ease) backwards; }
+.view-home .stage.is-chat .composer { animation: chatIn 0.3s var(--ease) 0.14s backwards; }
+/* 弹窗：遮罩淡入，卡片上浮放大 */
+.gy-overlay { animation: cardFade 0.15s var(--ease) backwards; }
+.gy-overlay > .gy-dialog { animation: modalIn 0.22s var(--ease) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .dz .dz-view, .view-home .stage.is-chat .chat-thread-wrap, .view-home .stage.is-chat .composer,
+  .gy-overlay, .gy-overlay > .gy-dialog { animation: none; }
+}
