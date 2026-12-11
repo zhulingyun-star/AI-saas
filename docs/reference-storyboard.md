@@ -50,7 +50,7 @@ V6迁移新增 `reference_storyboards`，以 `(client_id,asset_id)` 保存任务
 
 ## 恢复
 
-修改前文件及SHA256清单位于 `G:/TempUser/ai-saas-storyboard-before/`。部署前数据库备份为 `G:/TempUser/ai-saas-before-storyboard-v6.dump`。
+修改前文件见 Git 历史；部署前数据库备份按 deploy/README.md 运维流程执行。
 
 回退界面时只恢复本次 `VideoRemake.tsx` 和新增样式，保留更早的商品资源改动。数据库V6是新增表，回退旧服务时可保留它；不要直接删迁移记录或覆盖数据库。若需整库恢复，应先停止服务、另备份恢复时的数据库，再恢复到新库核验，避免丢失本次部署后的用户数据。恢复步骤未执行。
 

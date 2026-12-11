@@ -62,7 +62,7 @@ const ROWS = [
   ],
 ] as const;
 
-/** 账单管理（参考 Wellflow 账单页）：标题 + 日期区间、五个统计卡、三个页签、筛选、趋势 + 模型排行、最近消费。 */
+/** 账单管理：标题 + 日期区间、五个统计卡、三个页签、筛选、趋势 + 模型排行、最近消费。 */
 export default function Billing() {
   const [range, setRange] = useState('近7天');
   const [tab, setTab] = useState('我的概览');

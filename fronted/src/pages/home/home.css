@@ -1,4 +1,4 @@
-/* 首页左栏、专家团、项目文件夹、制作台（布局参考 Wellflow；颜色用光影云 token） */
+/* 首页左栏、项目文件夹与制作台（颜色用光影云 token） */
 
 /* 左栏分组 */
 .gy-side-sec {
@@ -1115,7 +1115,7 @@
   color: inherit;
 }
 
-/* 首页：做法标签放进工具栏（参考 Wellflow 选中技能后的样子） */
+/* 首页：做法标签放进工具栏 */
 .gy-composer-chip.on.in-bar {
   height: 30px;
   padding: 0 6px 0 10px;

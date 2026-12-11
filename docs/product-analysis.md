@@ -1,6 +1,6 @@
 # 商品广告分析
 
-来源流程参考（只读）：`G:/manjupingtai/mj_system/manjupingtai2/backend/app/services/ad_identify.py`、`backend/app/prompts/zh/ad_prompt.py`、`frontend/src/components/ad/IdentifyPanel.tsx`、`IdentifyEditor.tsx`。
+来源流程参考（只读）：历史内部系统的广告识别实现（识别服务、提示词、识别面板/编辑器），原文不随仓库分发。
 
 本项目以 Java / React 实现核光影云程：整组带编号图片 + 商品说明 → 外观/细节/用法/证据/受众与广告建议 → 后台保存 → 人工编辑。使用现有 AI_MODE / AI_BASE_URL / AI_API_KEY / AI_MODEL；不复制来源项目凭据。
 
