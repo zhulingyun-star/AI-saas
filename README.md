@@ -4,7 +4,7 @@
 >
 > **当前主线是 `fronted/` + `backend/`（全栈版「光影云」）。**
 >
-> `xinliu/` 保留独立 Node API、提示词策略和历史业务源码。应用入口为下方的 React + Java 服务。
+> 旧版「心流」工作台的独立 Node API 与历史业务源码已移除存档，可查 Git 历史。应用入口为下方的 React + Java 服务。
 >
 > 正确启动方式：
 > - 后端：`cd backend && mvn spring-boot:run`（端口 8080）
@@ -22,7 +22,6 @@
 | 实现 | 目录 | 说明 |
 | --- | --- | --- |
 | **光影云全栈版（当前主线）** | `fronted/`、`backend/`、`deploy/` | React 19 + Java 17 / Spring AI + Docker，启动说明见下文 |
-| 独立 Node API | [`xinliu/`](./xinliu/README.md) | 供应商联调、出片策略和历史任务存储 |
 
 ---
 

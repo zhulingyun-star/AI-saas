@@ -12,10 +12,18 @@ export default function Login({ onLogin }: { onLogin: () => void }) {
   const [caps, setCaps] = useState(false);
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  /** 登录后回跳：只允许站内路径（单个 / 开头，且不是 // 或 /login），其余回首页 */
+  /** 登录后回跳：只允许本站路径——禁反斜杠，用 URL 解析校验同源，且不以 /login 开头；不合法一律回首页 */
   const redirectTarget = () => {
     const raw = new URLSearchParams(window.location.search).get('redirect') ?? '';
-    return /^\/(?!\/)(?!login\b)/.test(raw) ? raw : '';
+    if (!raw || raw.includes('\\')) return '';
+    try {
+      const url = new URL(raw, window.location.origin);
+      if (url.origin !== window.location.origin) return '';
+      if (url.pathname.startsWith('/login')) return '';
+      return url.pathname + url.search + url.hash;
+    } catch {
+      return '';
+    }
   };
   const capsOf = (e: React.KeyboardEvent) => e.getModifierState?.('CapsLock') ?? false;
 

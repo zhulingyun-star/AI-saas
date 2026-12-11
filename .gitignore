@@ -19,3 +19,7 @@
 backups/
 .playwright-mcp/
 [Aa][Gg][Ee][Nn][Tt][Ss]*.[Mm][Dd]
+
+# 后端本地产物（构建/数据）
+backend/target/
+backend/data/

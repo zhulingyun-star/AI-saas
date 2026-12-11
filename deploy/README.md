@@ -2,7 +2,7 @@
 
 ## 当前运行版本（2026-11-25）
 
-产品入口使用 `fronted/` React 与 `backend/` Java，页面包括 `/p/new`、商品库、参考视频、资产库和团队管理。`xinliu/` 近期功能源码保留，但不是这次发布的页面入口。
+产品入口使用 `fronted/` React 与 `backend/` Java，页面包括 `/p/new`、商品库、参考视频、资产库和团队管理。旧版 xinliu 源码存档已移除（可查 Git 历史），本次发布不含该入口。
 
 当前线上访问端口为 **58271**，React 静态资源由 `deploy/react-server.cjs` 提供，同源代理到仅回环监听的 Java **58372**；只需开放 58271。两个用户级服务分别为 `lightshadow-cloud.service` 和 `lightshadow-java.service`。
 
