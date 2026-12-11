@@ -46,6 +46,8 @@ interface Msg {
   role: 'user' | 'assistant';
   text: string;
   hits: Hit[];
+  /** 本地检索真实耗时（毫秒） */
+  elapsedMs?: number;
 }
 
 /** 底部工具栏的下拉：点外面或按 Esc 收起 */
@@ -99,7 +101,13 @@ function Pop({
   );
 }
 
-export default function Assistant() {
+export default function Assistant({
+  onThreadChange,
+  modes,
+}: {
+  onThreadChange?: (count: number) => void;
+  modes?: { to: string; icon: IconName; title: string; flow: string }[];
+}) {
   const navigate = useNavigate();
   const [text, setText] = useState('');
   const [skill, setSkill] = useState<string | null>(null);
@@ -151,7 +159,9 @@ export default function Assistant() {
       return;
     }
     if (!t) return;
+    const t0 = performance.now();
     const found = search(t);
+    const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
     seq.current += 2;
     setMessages((m) => [
       ...m,
@@ -163,6 +173,7 @@ export default function Assistant() {
           ? `在当前客户空间的商品、项目和参考视频里找到 ${found.length} 条相关内容：`
           : `没在商品、项目和参考视频里找到「${t}」。可以换个关键词，或者选一个技能。`,
         hits: found,
+        elapsedMs,
       },
     ]);
     setText('');
@@ -172,6 +183,10 @@ export default function Assistant() {
     const t = threadRef.current;
     if (t) t.scrollTop = t.scrollHeight;
   }, [messages.length]);
+  // 通知首页：有消息即进入对话态（隐藏大标题与方式大卡）
+  useEffect(() => {
+    onThreadChange?.(messages.length);
+  }, [messages.length, onThreadChange]);
   const mention = (name: string) => {
     setText((cur) => {
       const base = cur.replace(/@$/, '').trimEnd();
@@ -213,6 +228,12 @@ export default function Assistant() {
                   <div className="msg-bubble">{m.text}</div>
                 ) : (
                   <div className="msg-ai-body">
+                    <div className="ai-status">
+                      <I n="bot" size="xs" />
+                      <span>
+                        数据 Agent · 找到 {m.hits.length} 条 · 用时 {m.elapsedMs ?? 1}ms
+                      </span>
+                    </div>
                     <p>{m.text}</p>
                     {m.hits.length > 0 && (
                       <ul className="ast-hits-list">
@@ -243,8 +264,18 @@ export default function Assistant() {
           />
         </div>
       )}
+      {messages.length > 0 && modes && (
+        <nav className="chat-modes" aria-label="创作方式">
+          {modes.map((m) => (
+            <Link key={m.title} className="cm-card" to={m.to} title={m.flow}>
+              <I n={m.icon} size="sm" />
+              <span>{m.title}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       <form
-        className="composer"
+        className={`composer${messages.length ? ' is-compact' : ''}`}
         aria-label="光影电商数据助手"
         onSubmit={(e) => {
           e.preventDefault();
@@ -379,14 +410,16 @@ export default function Assistant() {
         </div>
       </form>
 
-      <div className="quick-pills" aria-label="技能">
-        {SKILLS.map((s) => (
-          <Link key={s.key} className="q-pill" to={s.to} title={s.hint}>
-            <I n={s.icon} size="sm" />
-            <span>{s.label}</span>
-          </Link>
-        ))}
-      </div>
+      {messages.length === 0 && (
+        <div className="quick-pills" aria-label="技能">
+          {SKILLS.map((s) => (
+            <Link key={s.key} className="q-pill" to={s.to} title={s.hint}>
+              <I n={s.icon} size="sm" />
+              <span>{s.label}</span>
+            </Link>
+          ))}
+        </div>
+      )}
     </>
   );
 }

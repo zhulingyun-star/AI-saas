@@ -44,6 +44,7 @@ export default function Home() {
   const refresh = useRefreshProjects();
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [creating, setCreating] = useState(false);
+  const [hasMessages, setHasMessages] = useState(false);
   const [q, setQ] = useState('');
   const recent = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
   const top = folders.filter((f) => !f.parentId);
@@ -165,22 +166,24 @@ export default function Home() {
           </form>
         </aside>
 
-        <main className="stage">
+        <main className={`stage${hasMessages ? ' is-chat' : ''}`}>
           <div className="stage-inner">
-            <h1 className="stage-title">光影云电商数据助手</h1>
-            <Assistant />
-            <nav className="modes-grid" aria-label="创作方式">
-              {MODES.map((m) => (
-                <Link key={m.title} className="mode-card" to={m.to}>
-                  <div className="mode-top">
-                    <I n={m.icon} />
-                    <I n="chev-r" size="xs" />
-                  </div>
-                  <b>{m.title}</b>
-                  <span className="mode-flow">{m.flow}</span>
-                </Link>
-              ))}
-            </nav>
+            {!hasMessages && <h1 className="stage-title">光影云电商数据助手</h1>}
+            <Assistant onThreadChange={(n) => setHasMessages(n > 0)} modes={MODES} />
+            {!hasMessages && (
+              <nav className="modes-grid" aria-label="创作方式">
+                {MODES.map((m) => (
+                  <Link key={m.title} className="mode-card" to={m.to}>
+                    <div className="mode-top">
+                      <I n={m.icon} />
+                      <I n="chev-r" size="xs" />
+                    </div>
+                    <b>{m.title}</b>
+                    <span className="mode-flow">{m.flow}</span>
+                  </Link>
+                ))}
+              </nav>
+            )}
           </div>
         </main>
       </div>

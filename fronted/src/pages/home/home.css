@@ -1849,3 +1849,32 @@ a.hm-mode:hover .hm-go {
 }
 .view-home .ast-hits-list button:hover { background: rgba(15, 15, 36, 0.04); }
 .view-home .ast-hits-list small { min-width: 52px; font-size: 11.5px; color: rgba(15, 15, 36, 0.5); }
+/* ===== 首页「空态 → 对话态」双状态布局（对齐 gy-app 设计稿） ===== */
+/* 对话态：消息流铺满主区，输入框沉底紧凑，方式卡折叠为输入框上方一排小胶囊 */
+.view-home .stage.is-chat { padding: 16px 48px 24px 24px; justify-content: flex-start; }
+.view-home .stage.is-chat .stage-inner {
+  margin: 0 auto; width: 100%; max-width: 860px; height: 100%;
+  display: flex; flex-direction: column; padding-top: 8px;
+}
+.view-home .stage.is-chat .chat-thread-wrap { flex: 1 1 0%; min-height: 0; max-height: none; width: 100%; margin: 0; }
+.view-home .stage.is-chat .composer { margin-top: 10px; flex-shrink: 0; }
+.view-home .stage.is-chat .composer .composer-input { min-height: 44px; max-height: 120px; }
+/* 富结构回复卡状态行 */
+.view-home .ai-status {
+  display: flex; align-items: center; gap: 6px;
+  font-size: var(--fs-meta); color: var(--design-text-muted); margin-bottom: 4px;
+}
+.view-home .ai-status .ic { color: var(--design-text-muted); }
+/* 方式卡压缩胶囊（对话态） */
+.view-home .chat-modes {
+  display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  margin: 8px 0 2px; flex-shrink: 0;
+}
+.view-home .cm-card {
+  height: 30px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px;
+  border-radius: 999px; border: 1px solid var(--design-border); background: var(--design-surface);
+  font-size: var(--fs-caption); color: var(--ink-secondary);
+  transition: background 0.1s var(--ease), color 0.1s var(--ease);
+}
+.view-home .cm-card:hover { background: var(--surface-subtle); color: var(--design-text); }
+.view-home .cm-card .ic { width: 14px; height: 14px; }
