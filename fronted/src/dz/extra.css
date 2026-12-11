@@ -278,7 +278,7 @@
 .view-team .btn-dark, .view-team .btn-outline { cursor: pointer; font: inherit; }
 .view-team .btn-outline { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--design-border); background: var(--design-surface); font-size: var(--fs-caption); font-weight: 500; color: var(--design-text); }
 .view-team .btn-outline:hover { background: var(--surface-subtle); }
-.view-team .kpi-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.view-team .kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } /* 设计稿团队页 6 张统计卡一行 */
 .view-team .role-pill { cursor: pointer; font: inherit; }
 .view-team .role-pill em { font-style: normal; margin-left: 2px; opacity: 0.6; }
 .view-team .search-box input { flex: 1; min-width: 0; font: inherit; font-size: var(--fs-caption); color: var(--design-text); background: transparent; border: 0; outline: 0; }
@@ -353,3 +353,38 @@
   .view-studio .col-left, .view-studio .col-right { position: static; }
   .view-studio .col-center { order: -1; }
 }
+
+/* ===== 投放台：设计稿 view-launch 版式补充（gy-page 外壳里套用 dz 的 page-head / kpi / trend / sku 类） ===== */
+.view-launch .lb-board { display: flex; flex-direction: column; gap: 16px; }
+.view-launch .lb-board > .page-head { margin-bottom: 0; }
+.view-launch .dim-tab { position: relative; isolation: isolate; cursor: pointer; }
+.view-launch .delta.is-down { color: var(--design-text-muted); }
+.view-launch .delta.is-flat { color: var(--ink-placeholder); }
+.view-launch .trend-card .lb-plot svg.trend-chart { height: auto; overflow: visible; }
+.view-launch .trend-card .lb-hits { margin: 0 calc(24 / 960 * -100%); }
+.view-launch .sku-card { transition: box-shadow 0.15s var(--ease), transform 0.18s var(--ease); }
+.view-launch .sku-card:hover { box-shadow: var(--design-shadow); transform: translateY(-1px); }
+.view-launch span.sku-thumb { display: block; }
+/* 筛选默认收起：顶部保持「标题 + 维度胶囊」干净版式 */
+.view-launch .lb-filters { border: 1px solid var(--design-border); border-radius: var(--design-radius); background: var(--design-surface); }
+.view-launch .lb-filters > summary {
+  list-style: none; cursor: pointer; height: 40px; padding: 0 14px;
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--fs-td); color: var(--ink-secondary);
+}
+.view-launch .lb-filters > summary::-webkit-details-marker { display: none; }
+.view-launch .lb-filters > summary:hover { color: var(--design-text); }
+.view-launch .lb-filters[open] > summary { border-bottom: 1px solid var(--border-subtle); }
+.view-launch .lb-filters .gy-cpbar { padding: 10px 14px; margin: 0; }
+.view-launch .lb-filters-on { margin-left: auto; font-size: var(--fs-meta); color: var(--design-accent); }
+
+/* 资产库「全部」工具栏：类型胶囊 | 批量导出（纯黑主按钮）| AI 去水印 · AI 混剪（描边） */
+.view-assets .btn-outline { height: 34px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid var(--design-border); background: var(--design-surface); font-size: var(--fs-caption); color: var(--ink-secondary); cursor: pointer; }
+.view-assets .btn-outline:hover { border-color: var(--ink-placeholder); color: var(--design-text); }
+.view-assets .toolbar .tool-group { display: inline-flex; gap: 8px; }
+/* 主按钮全站纯黑实心白字：没勾选时也不变灰，点了会提示先勾选 */
+.view-assets .btn-dark.is-disabled { opacity: 1; pointer-events: auto; }
+
+/* 参考视频「爆款选片」：示例数据提示 */
+.view-references .hot-sec { display: flex; flex-direction: column; gap: 10px; }
+.view-references .hot-sample { font-size: var(--fs-meta); color: var(--design-text-muted); }

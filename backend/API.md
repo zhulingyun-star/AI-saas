@@ -256,7 +256,7 @@ duration 5–60 秒，最多 20 镜，每镜 1–60 秒；镜头非空时，总�
 | GET `/analytics/suggestion-rules`、PUT `/analytics/suggestion-rules/{key}` | 四条规则：`HIGH_REFUND` 高退款预警（1 小时退款率 > 30% 且累计消耗 > 100 元 → 建议停投）、`HIGH_ROI` 高 ROI 加码（净 ROI ≥ 3、净订单 ≥ 10、数据 ≥ 3 天 → 建议加预算）、`LOW_ROI` 低效止损（净 ROI < 1 且累计消耗 > 500 元 → 建议停投迭代）、`LOW_SETTLE` 结算率异常（净结算率 < 50% → 建议检查），默认都启用。PUT `{enabled,params?,revision}` 改启停和阈值（比例 0–100） |
 
 - 建议怎么提：按每条成片的累计数字（所有账户、全部日期）判断；数字不够判断（比如没有退款率）就不提。同一条成片同一条规则：还有待处理的就更新它的数据；处理过的要等数据截至日期变了才会再提。触发：导入完成后 + 每天北京时间 7:30（`app.suggestions.cron`，复用已有的 `@EnableScheduling`，设成 `-` 关掉）。文案一律「建议…」，不出现「自动…」。
-- 角色（`RoleGuard`，后端拦）：导入、千川账户管理、处理建议、改规则（`/analytics/**` 的修改）= 管理员 / 客户负责人 / 投手；内容制作和只读 403；看板、导出所有角色都能看。改命名：只读不能改，其他角色能改。
+- 角色（`RoleGuard`，后端拦）：导入、千川账户管理、处理建议、改规则（`/analytics/**` 的修改）= 管理员 / 项目负责人 / 投手；内容制作和只读 403；看板、导出所有角色都能看。改命名：只读不能改，其他角色能改。
 - 新表 / 列：`jobs.created_by`；`job_names`（命名）；`qianchuan_accounts`；`job_performance` 加 `account_id,material_id,material_name,cost,gmv,refund_gmv,refund_orders,net_gmv,net_orders,refund_rate_1h,coupon`，`impressions/clicks` 改为可空，唯一索引 `(account_id,material_id,date_from,date_to)`；`performance_imports` 加 `account_id,range_from,range_to,updated_rows`；`suggestion_rules`（按客户存启停和阈值）、`campaign_suggestions`。旧的 `job_performance` 记录原样保留，新列为空。旧的 `metrics` 表和 `/analytics` 旧页不动。
 
 ## 团队管理（V13）
@@ -264,7 +264,7 @@ duration 5–60 秒，最多 20 镜，每镜 1–60 秒；镜头非空时，总�
 一支团队 = 一个主账号（部署时用 `ADMIN_USERNAME` 建的账号，`app_users.team_owner` 指向它）和它开通的账号；团队的客户就是主账号名下的客户。已有账号迁移后都是自己团队的主账号 + 管理员，原来的访问范围不变。
 
 - 能进哪些客户（`Store.access`，所有 `/clients/{clientId}` 接口都走它）：主账号自己的客户；同团队的管理员能进全部；其他角色只能进 `client_members` 里分给他的客户。停用的账号哪里都进不去，进不去统一 404。
-- 角色：`ADMIN` 管理员、`LEAD` 客户负责人、`BUYER` 投手、`MAKER` 内容制作、`VIEWER` 只读。客户空间里的修改操作（非 GET）按角色拦（`RoleGuard`，403 + 中文原因）：只读什么都不能改；内容制作不能审片（`/jobs/{id}/verdict`、`/jobs/{id}/reviews`）、不能填或导入投放数据（`/jobs/{id}/performance*`、`/performance-imports*`、`/metrics/import`）、不能做 `/analytics/**` 的修改（导入、千川账户、投放建议）、不能改客户知识（`/presets*`）；投手不能改客户知识。
+- 角色：`ADMIN` 管理员、`LEAD` 项目负责人、`BUYER` 投手、`MAKER` 内容制作、`VIEWER` 只读。客户空间里的修改操作（非 GET）按角色拦（`RoleGuard`，403 + 中文原因）：只读什么都不能改；内容制作不能审片（`/jobs/{id}/verdict`、`/jobs/{id}/reviews`）、不能填或导入投放数据（`/jobs/{id}/performance*`、`/performance-imports*`、`/metrics/import`）、不能做 `/analytics/**` 的修改（导入、千川账户、投放建议）、不能改客户知识（`/presets*`）；投手不能改客户知识。
 - 状态：`PENDING` 待首次登录（第一次登录成功后变 `ACTIVE`）、`ACTIVE` 正常、`DISABLED` 已停用（登录返回 401「这个账号已停用，请联系管理员」；其余登录失败返回「账号或密码错误」）
 - 密码：管理员开通或重设时设定，至少 12 位、不超过 72 字节、不能和登录账号一样；只存 BCrypt 摘要，任何接口都不返回，操作记录里也不写。
 
@@ -279,6 +279,6 @@ duration 5–60 秒，最多 20 镜，每镜 1–60 秒；镜头非空时，总�
 | PUT `/members/{username}/password` | 管理员 | `{password,revision}` 重设别人的密码；主账号的密码只能主账号自己改 |
 | PUT `/me/password` | 自己 | `{current,next}`，要先输对现在的密码 |
 | GET `/events` | 管理员 | 最近 20 条成员变更（开通、改角色和负责客户、停用、重设密码），不含任何密码 |
-| GET `/workload` | 团队里没停用的账号 | 只算当前账号能进的客户。`members[]`：每人手上的项目数、进行中（还没有可投放版本）、待审片、出片中、最近 7 天审片数和项目列表；`clients[]`：客户负责人、分到的成员、进行中 / 待审片 / 出片中；`unassignedProjects`：负责人不是团队账号的项目数。项目的负责人 = `work_flow.assignee`（新建项目时默认是建项目的账号） |
+| GET `/workload` | 团队里没停用的账号 | 只算当前账号能进的客户。`members[]`：每人手上的项目数、进行中（还没有可投放版本）、待审片、出片中、最近 7 天审片数和项目列表；`clients[]`：项目负责人、分到的成员、进行中 / 待审片 / 出片中；`unassignedProjects`：负责人不是团队账号的项目数。项目的负责人 = `work_flow.assignee`（新建项目时默认是建项目的账号） |
 
 新表：`client_members(client_id, username)`、`team_events`；`app_users` 加了 `display_name, role, status, team_owner, created_at, last_login_at, revision`。旧的分工联系人（`/clients/{clientId}/team`）不动，页面挪到 `/team/contacts`。

@@ -171,7 +171,7 @@ export default function Workload() {
                 <thead>
                   <tr>
                     <th>客户</th>
-                    <th>客户负责人</th>
+                    <th>项目负责人</th>
                     <th className="num">分到的成员</th>
                     <th className="num">进行中的项目</th>
                     <th className="num">待审片</th>
@@ -184,7 +184,7 @@ export default function Workload() {
                       <td>
                         <b style={{ fontWeight: 500 }}>{c.name}</b>
                       </td>
-                      <td data-label="客户负责人">
+                      <td data-label="项目负责人">
                         {c.leads.length ? (
                           c.leads.join('、')
                         ) : (

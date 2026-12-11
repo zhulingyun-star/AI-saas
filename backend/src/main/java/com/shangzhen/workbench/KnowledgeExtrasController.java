@@ -69,10 +69,17 @@ public class KnowledgeExtrasController {
         String q = in.question().trim();
         String needle = q.toLowerCase(Locale.ROOT);
         List<String> found = new ArrayList<>();
-        s.db.query("SELECT name,content FROM presets WHERE client_id=? AND kind='RULE' AND enabled=TRUE", rs -> {
-            if ((rs.getString(1) + rs.getString(2)).toLowerCase(Locale.ROOT).contains(firstWord(needle)))
+        List<String> hitRules = new ArrayList<>();
+        s.db.query("SELECT name,content,id FROM presets WHERE client_id=? AND kind='RULE' AND enabled=TRUE", rs -> {
+            if ((rs.getString(1) + rs.getString(2)).toLowerCase(Locale.ROOT).contains(firstWord(needle))) {
                 found.add("规则「" + rs.getString(1) + "」：" + clip(rs.getString(2)));
+                hitRules.add(rs.getString(3));
+            }
         }, client);
+        // 召回次数：问答命中一次记一次（知识卡右上角的「召回 N」）
+        for (String rid : hitRules)
+            if (s.db.update("UPDATE preset_meta SET recalls=recalls+1 WHERE preset_id=? AND client_id=?", rid, client) == 0)
+                s.db.update("INSERT INTO preset_meta(preset_id,client_id,category,recalls,level,updated_at) VALUES(?,?,?,?,?,?)", rid, client, "", 1, "", Store.now());
         s.db.query("SELECT word,note FROM client_guard_words WHERE client_id=?", rs -> {
             if (needle.contains(rs.getString(1).toLowerCase(Locale.ROOT)))
                 found.add("防串牌黑名单命中「" + rs.getString(1) + "」" + (rs.getString(2) != null ? "：" + rs.getString(2) : ""));

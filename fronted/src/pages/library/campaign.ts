@@ -69,6 +69,8 @@ export interface TrendPoint {
 export interface SkuRow {
   productId?: string | null;
   productName: string;
+  /** 商品货号（SKU 卡副标题 SPU-xxx） */
+  sku?: string;
   coverId?: string | null;
   materialCount: number;
   totalCost?: number | null;
@@ -152,9 +154,9 @@ export interface CampaignStats {
 
 export const base = (client: string) => `/clients/${client}/analytics`;
 
-/** 投手、客户负责人、管理员能导入、管账户、处理建议；内容制作和只读只能看（后端同样拦着） */
+/** 投手、项目负责人、管理员能导入、管账户、处理建议；内容制作和只读只能看（后端同样拦着） */
 export function useCanOperate() {
-  const me = useQuery<Me | null>({ queryKey: ['me'], queryFn: () => request<Me>('/auth/me') });
+  const me = useQuery<Me | null>({ queryKey: ['me'], queryFn: () => request<Me>('/auth/me').then((m) => m ?? null) });
   const role = me.data?.role;
   return !role || role === 'ADMIN' || role === 'LEAD' || role === 'BUYER';
 }

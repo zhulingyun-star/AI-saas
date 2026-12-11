@@ -265,7 +265,7 @@ export default function ProjectList() {
                 {inView.length}
               </span>
             </h1>
-            <Link className="gy-btn secondary" to={newLink}>
+            <Link className="btn-dark" to={newLink}>
               <I n="plus" size="sm" />
               <span>新建项目</span>
             </Link>

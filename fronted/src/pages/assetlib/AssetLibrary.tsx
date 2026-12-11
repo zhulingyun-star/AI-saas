@@ -9,6 +9,7 @@ import { A } from '../../dz/Pager';
 import { MODE_LABEL, utc } from '../projects/data';
 import { reviewState, useVideoLibrary, videoName, type VideoItem } from '../library/data';
 import SubLib from './SubLib';
+import { Btn, Dialog } from '../../gy/ui';
 import './assetlib.css';
 
 type LibTab =
@@ -42,6 +43,7 @@ const KIND_LABEL: Record<string, string> = {
   RULE: '规范文档',
 };
 const kindLabel = (k: string) => KIND_LABEL[k] ?? '其他';
+const isVideo = (a: Asset) => a.mime.startsWith('video/');
 const mb = (bytes: number) =>
   bytes >= 1024 * 1024
     ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -102,7 +104,10 @@ export default function AssetLibrary() {
 
   let body;
   if (tab === 'all')
-    body = (
+    body =
+      view === 'tasks' ? (
+        <TaskView videos={videos.videos} pending={videos.isPending} />
+      ) : (
       <AllGrid
         videos={videos.videos}
         assets={assets.data ?? []}
@@ -151,7 +156,7 @@ export default function AssetLibrary() {
             <I n="refresh" size="sm" />
           </A>
         </div>
-        {tab === 'production' && (
+        {(tab === 'production' || tab === 'all') && (
           <div className="view-switch" role="group" aria-label="视图">
             <A
               className={`view-item${view === 'materials' ? ' is-active' : ''}`}
@@ -171,7 +176,7 @@ export default function AssetLibrary() {
         )}
       </div>
       <div
-        className={`body-frame${['production', 'uploads'].includes(tab) && view === 'materials' ? '' : ' is-single'}`}
+        className={`body-frame${['all', 'production', 'uploads'].includes(tab) && view === 'materials' ? '' : ' is-single'}`}
       >
         {body}
       </div>
@@ -391,9 +396,8 @@ function VideoGrid({
             })}
           </nav>
           <A
-            className={`btn-dark${downloadable.length ? '' : ' is-disabled'}`}
-            disabled={!downloadable.length}
-            onClick={exportPicked}
+            className="btn-dark"
+            onClick={() => (downloadable.length ? exportPicked() : notify('先勾选要导出的成片'))}
           >
             <I n="download" size="sm" />
             <span>{downloadable.length ? `批量导出 ${downloadable.length}` : '批量导出'}</span>
@@ -416,15 +420,15 @@ function VideoGrid({
                       setPicked((p) => (on ? p.filter((x) => x !== v.id) : [...p, v.id]))
                     }
                   />
-                  {v.hasOutput ? (
+                  {v.product?.coverId ? (
+                    <img src={fileUrl(client.id, v.product.coverId)} alt="" loading="lazy" />
+                  ) : v.hasOutput ? (
                     <video
                       src={`${jobUrl(client.id, v.id)}#t=0.5`}
                       preload="metadata"
                       muted
                       playsInline
                     />
-                  ) : v.product?.coverId ? (
-                    <img src={fileUrl(client.id, v.product.coverId)} alt="" loading="lazy" />
                   ) : (
                     <span className="cover-none" />
                   )}
@@ -497,7 +501,6 @@ function UploadGrid({
     }));
   }, [media]);
   const inGroup = media.filter((a) => group === 'all' || a.kind === group);
-  const isVideo = (a: Asset) => a.mime.startsWith('video/');
   const rows = inGroup.filter((a) => type === '全部' || (type === '视频') === isVideo(a));
   const paged = usePaged(rows);
   return (
@@ -652,7 +655,7 @@ function TaskView({ videos, pending }: { videos: VideoItem[]; pending: boolean }
   );
 }
 
-/** 全部：成片 + 上传素材合并视图——单一「素材分类」树 + 单一工具栏 + 单一高密度网格 + 单一分页 */
+/** 全部（设计稿 lib-all）：成片 + 上传素材合并成一张网格；左栏素材分类，右边类型胶囊 + 批量导出 + AI 处理入口 */
 function AllGrid({
   videos,
   assets,
@@ -664,10 +667,12 @@ function AllGrid({
   pending: boolean;
   error: unknown;
 }) {
-  const { client } = useWorkspace();
+  const { client, notify } = useWorkspace();
   const navigate = useNavigate();
   const [group, setGroup] = useState('all');
-  const [kind, setKind] = useState('全部');
+  const [kind, setKind] = useState<'全部' | '视频' | '图片'>('全部');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [aiTool, setAiTool] = useState<'' | '去水印' | '混剪'>('');
   type Row = { type: 'video'; v: VideoItem } | { type: 'asset'; a: Asset };
   const allRows: Row[] = useMemo(
     () => [
@@ -676,31 +681,69 @@ function AllGrid({
     ],
     [videos, assets],
   );
-  const groups = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of allRows) {
-      const k = r.type === 'video' ? r.v.product?.name || '没选商品' : kindLabel(r.a.kind);
-      m.set(k, (m.get(k) ?? 0) + 1);
-    }
-    return [...m].map(([label, count]) => ({ key: label, label, count, icon: 'box' as IconName }));
-  }, [allRows]);
   const groupOf = (r: Row) =>
     r.type === 'video' ? r.v.product?.name || '没选商品' : kindLabel(r.a.kind);
-  const rows = allRows.filter(
-    (r) =>
-      (group === 'all' || groupOf(r) === group) &&
-      (kind === '全部' || (kind === '成片' ? r.type === 'video' : r.type === 'asset')),
+  const groups = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const r of allRows) m.set(groupOf(r), (m.get(groupOf(r)) ?? 0) + 1);
+    return [...m].map(([label, count]) => ({
+      key: label,
+      label,
+      count,
+      icon: (videos.some((v) => v.product?.name === label) ? 'box' : 'folder') as IconName,
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allRows]);
+  const isVideoRow = (r: Row) => r.type === 'video' || isVideo(r.a);
+  const inGroup = allRows.filter((r) => group === 'all' || groupOf(r) === group);
+  const rows = inGroup.filter(
+    (r) => kind === '全部' || (kind === '视频' ? isVideoRow(r) : !isVideoRow(r)),
   );
   const paged = usePaged(rows);
-  const kindCounts = {
-    成片: allRows.filter((r) => r.type === 'video').length,
-    上传素材: allRows.filter((r) => r.type === 'asset').length,
+  const keyOf = (r: Row) => (r.type === 'video' ? `v-${r.v.id}` : `a-${r.a.id}`);
+  const toggle = (k: string) =>
+    setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
+  const exportPicked = () => {
+    const hrefs = picked
+      .map((k) => {
+        if (k.startsWith('v-')) {
+          const v = videos.find((x) => `v-${x.id}` === k);
+          return v?.hasOutput ? jobUrl(client.id, v.id, 'mp4', true) : null;
+        }
+        const a = assets.find((x) => `a-${x.id}` === k);
+        return a ? fileUrl(client.id, a.id) : null;
+      })
+      .filter((h): h is string => !!h);
+    if (!hrefs.length) return notify('先勾选要导出的素材');
+    for (const href of hrefs) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = '';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+    notify(`开始下载 ${hrefs.length} 个素材`);
+    setPicked([]);
   };
+  const counts = {
+    视频: inGroup.filter(isVideoRow).length,
+    图片: inGroup.filter((r) => !isVideoRow(r)).length,
+  };
+  const pickBox = (k: string, title: string) => (
+    <button
+      type="button"
+      className={`pick${picked.includes(k) ? ' is-on' : ''}`}
+      aria-label={`选择 ${title}`}
+      aria-pressed={picked.includes(k)}
+      onClick={() => toggle(k)}
+    />
+  );
   return (
     <>
       <SideTree
         total={allRows.length}
-        groupTitle="系列 / 分类"
+        groupTitle="系列 / 商品"
         groups={groups}
         current={group}
         onSelect={(g) => {
@@ -711,7 +754,7 @@ function AllGrid({
       <main className="main">
         <div className="toolbar">
           <nav className="type-pills" aria-label="类型筛选">
-            {(['全部', '成片', '上传素材'] as const).map((s) => (
+            {(['全部', '视频', '图片'] as const).map((s) => (
               <A
                 key={s}
                 className={`type-pill${kind === s ? ' is-active' : ''}`}
@@ -722,59 +765,114 @@ function AllGrid({
                 }}
               >
                 <span>{s}</span>
-                {s !== '全部' && (
-                  <span className="cnt num">{kindCounts[s as '成片' | '上传素材']}</span>
-                )}
+                {s !== '全部' && <span className="cnt num">{counts[s]}</span>}
               </A>
             ))}
           </nav>
+          <A className="btn-dark" onClick={exportPicked}>
+            <I n="download" size="sm" />
+            <span>{picked.length ? `批量导出 ${picked.length}` : '批量导出'}</span>
+          </A>
+          <span className="tool-group">
+            <A className="btn-outline" onClick={() => setAiTool('去水印')}>
+              <I n="spark" size="sm" />
+              <span>AI 去水印</span>
+            </A>
+            <A className="btn-outline" onClick={() => setAiTool('混剪')}>
+              <I n="scissors" size="sm" />
+              <span>AI 混剪</span>
+            </A>
+          </span>
         </div>
         <section className="cards-grid" aria-label="全部素材">
-          {paged.rows.map((r) =>
-            r.type === 'video' ? (
-              <article key={`v-${r.v.id}`} className="asset-card">
+          {paged.rows.map((r) => {
+            if (r.type === 'video') {
+              const v = r.v;
+              const [label, tone] = reviewState(v);
+              const title = v.standardName || videoName(v);
+              return (
+                <article key={keyOf(r)} className="asset-card">
+                  <div className="card-cover">
+                    {pickBox(keyOf(r), title)}
+                    {v.product?.coverId ? (
+                      <img src={fileUrl(client.id, v.product.coverId)} alt="" loading="lazy" />
+                    ) : v.hasOutput ? (
+                      <video
+                        src={`${jobUrl(client.id, v.id)}#t=0.5`}
+                        preload="metadata"
+                        muted
+                        playsInline
+                      />
+                    ) : (
+                      <span className="cover-none" />
+                    )}
+                    <span className={`badge ${badgeOf(tone, label)}`}>
+                      {label !== '待审片' && label !== '出片中' && <i className="dot" />}
+                      {label}
+                    </span>
+                    {v.duration > 0 && <span className="duration num">{clock(v.duration)}</span>}
+                  </div>
+                  <button
+                    type="button"
+                    className="card-body"
+                    aria-label={`查看成片 ${title}`}
+                    onClick={() => navigate(`/library/${v.id}`)}
+                  >
+                    <b className="card-title" title={title}>
+                      {title}
+                    </b>
+                    <span className="card-meta">
+                      <span>{v.naming?.creator || MODE_LABEL[v.mode] || '成片'}</span>
+                      <span className="sep">·</span>
+                      <span className="num">{v.ratio}</span>
+                      <span className="sep">·</span>
+                      <span>{day(v.createdAt)}</span>
+                    </span>
+                  </button>
+                </article>
+              );
+            }
+            const a = r.a;
+            return (
+              <article key={keyOf(r)} className="asset-card">
                 <div className="card-cover">
-                  {r.v.hasOutput ? (
+                  {pickBox(keyOf(r), a.name)}
+                  {isVideo(a) ? (
                     <video
-                      src={`${jobUrl(client.id, r.v.id)}#t=0.5`}
+                      src={`${fileUrl(client.id, a.id)}#t=0.5`}
                       preload="metadata"
                       muted
                       playsInline
                     />
+                  ) : a.mime.startsWith('image/') ? (
+                    <img src={fileUrl(client.id, a.id)} alt="" loading="lazy" />
                   ) : (
                     <span className="cover-none" />
                   )}
-                  <span className="badge st-on">
-                    <i className="dot" />
-                    成片
+                  <span className="badge badge-type">
+                    {isVideo(a) ? '视频' : a.mime.startsWith('image/') ? '图片' : '文件'} ·{' '}
+                    {kindLabel(a.kind)}
                   </span>
                 </div>
-                <button
-                  type="button"
+                <a
                   className="card-body"
-                  onClick={() => navigate(`/library/${r.v.id}`)}
+                  href={fileUrl(client.id, a.id)}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`打开 ${a.name}`}
                 >
-                  <b className="card-title">{r.v.standardName || videoName(r.v)}</b>
-                  <span className="card-meta num">{day(r.v.createdAt)}</span>
-                </button>
+                  <b className="card-title" title={a.name}>
+                    {a.name}
+                  </b>
+                  <span className="card-meta">
+                    <span className="num">{mb(a.sizeBytes)}</span>
+                    <span className="sep">·</span>
+                    <span>{day(a.createdAt)}</span>
+                  </span>
+                </a>
               </article>
-            ) : (
-              <article key={`a-${r.a.id}`} className="asset-card">
-                <div className="card-cover">
-                  {r.a.mime.startsWith('image/') ? (
-                    <img src={fileUrl(client.id, r.a.id)} alt="" loading="lazy" />
-                  ) : (
-                    <span className="cover-none" />
-                  )}
-                  <span className="badge">{kindLabel(r.a.kind)}</span>
-                </div>
-                <div className="card-body">
-                  <b className="card-title">{r.a.name}</b>
-                  <span className="card-meta num">{day(r.a.createdAt)}</span>
-                </div>
-              </article>
-            ),
-          )}
+            );
+          })}
           {!paged.rows.length && (
             <p className="cards-empty">
               {error
@@ -787,6 +885,19 @@ function AllGrid({
         </section>
         {paged.footer}
       </main>
+      {aiTool && (
+        <Dialog
+          title={`AI ${aiTool}`}
+          onClose={() => setAiTool('')}
+          width={420}
+          footer={<Btn onClick={() => setAiTool('')}>知道了</Btn>}
+        >
+          <p className="gy-muted">
+            {picked.length ? `已勾选 ${picked.length} 个素材。` : '先在网格里勾选要处理的素材。'}
+            当前空间还没有开通「{aiTool}」处理服务，开通后会在这里直接处理并把结果存回资产库。
+          </p>
+        </Dialog>
+      )}
     </>
   );
 }

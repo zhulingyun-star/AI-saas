@@ -1,3 +1,14 @@
+/* 顶部三色极光：.dz 和 gy.css 的 .gy 同为一级类选择器，而 gy.css 实际比 dz.css 晚进页面（main.tsx 先引 App→Shell→dz.css，
+   再引 gy.css），.gy 的纯色底会盖掉 .dz 的极光。这里用 .dz.gy 两级选择器把极光钉死，不再依赖样式表的先后。 */
+.dz.gy {
+  background:
+    radial-gradient(760px 430px at 16% -90px, var(--color-ext-aurora-peach), transparent 72%),
+    radial-gradient(820px 460px at 50% -110px, var(--color-ext-aurora-lilac), transparent 74%),
+    radial-gradient(720px 420px at 86% -80px, var(--color-ext-aurora-mint), transparent 72%),
+    linear-gradient(to bottom, rgba(251, 251, 252, 0) 0%, var(--design-page) 560px),
+    var(--design-page);
+  background-attachment: fixed;
+}
 /* 设计稿框架落地补充：稿里用 <details>/<a> 做的交互，这里换成可用的按钮和原生下拉，外观保持一致。 */
 .dz.gy-app { grid-template-rows: 56px 1fr; }
 .dz.gy-app::before { display: none; }

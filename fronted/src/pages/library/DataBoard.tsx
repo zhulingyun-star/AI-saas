@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query';
 import { ChartNoAxesCombined, Download } from 'lucide-react';
 import { fileUrl, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
-import { Btn, Card, EmptyState, Notice, PageHead, Tabs } from '../../gy/ui';
+import { Btn, Card, EmptyState, Notice } from '../../gy/ui';
+import { I } from '../../dz/Icon';
 import {
   base,
   FILTER_KEYS,
@@ -51,20 +52,51 @@ export default function DataBoard({ tab }: { tab: BoardKey }) {
     return PATH[t] + (t === '效果对比' ? '' : qs(p));
   };
   return (
-    <div className="gy-page gy-new">
-      <PageHead title="投流看板" description="千川素材的真实投放数据，支持净成交与整体成交对照。">
-        <Tabs
-          tabs={TABS}
-          value={TAB_OF[tab]}
-          label="看板维度"
-          onChange={(t) => navigate(keep(t))}
-        />
-      </PageHead>
+    <div className="gy-page gy-new lb-board">
+      {/* 设计稿 view-launch .page-head：标题 + 口径说明，右侧维度切换胶囊 */}
+      <div className="page-head">
+        <div className="head-title">
+          <h1>投流看板</h1>
+          <p className="head-sub">近 7 日 · 净成交口径</p>
+        </div>
+        <nav className="dim-tabs" aria-label="看板维度">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`dim-tab${TAB_OF[tab] === t ? ' is-active' : ''}`}
+              aria-current={TAB_OF[tab] === t ? 'page' : undefined}
+              onClick={() => navigate(keep(t))}
+            >
+              <span>{t}</span>
+            </button>
+          ))}
+        </nav>
+      </div>
       {tab === 'materials' && <Materials />}
       {tab === 'products' && <Products />}
       {tab === 'accounts' && <AccountsTab />}
       {tab === 'win' && <WinView embedded />}
     </div>
+  );
+}
+
+/** KPI 大卡里的金额取整（和设计稿一致），明细表仍保留两位小数 */
+const yuanInt = (x?: number | null) => (x == null ? '—' : `¥${Math.round(x).toLocaleString('en-US')}`);
+
+/** 筛选默认收起（设计稿顶部只放标题和维度胶囊）；有筛选条件时自动展开 */
+function FilterSlot({ children }: { children: ReactNode }) {
+  const [params] = useSearchParams();
+  const active = FILTER_KEYS.some((k) => params.get(k));
+  return (
+    <details className="lb-filters" open={active || undefined}>
+      <summary>
+        <I n="layers" size="sm" />
+        <span>筛选与导出</span>
+        {active && <span className="lb-filters-on">已筛选</span>}
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -255,10 +287,10 @@ function Materials() {
   const onlyJob = get('job');
   // 顶部 4 张核心大卡：整体消耗 / 净成交金额 / 净成交 ROI / 1小时退款率（有连续多天数据时显示环比胶囊）
   const cards: [string, string, boolean | undefined, number | null | undefined][] = [
-    ['整体消耗', yuan(S?.totalCost), false, delta((t) => t.cost)],
-    ['净成交金额', yuan(S?.netGmv), true, delta((t) => t.netGmv)],
+    ['整体消耗', yuanInt(S?.totalCost), false, delta((t) => t.cost)],
+    ['净成交金额', yuanInt(S?.netGmv), false, delta((t) => t.netGmv)],
     ['净成交 ROI', roi(S?.avgNetRoi), true, delta((t) => t.netRoi)],
-    ['1小时退款率', rate(S?.avgRefundRate1h), false, null],
+    ['1 小时退款率', rate(S?.avgRefundRate1h), false, null],
   ];
   const head = (key: string, label: string, kind: 'num' | 'text') => {
     const on = sort === key;
@@ -347,20 +379,6 @@ function Materials() {
   };
   return (
     <>
-      <FilterBar
-        options={d?.options}
-        right={
-          <a
-            className={`gy-btn secondary xs${d?.total ? '' : ' disabled'}`}
-            href={exportHref}
-            download
-            aria-disabled={!d?.total}
-          >
-            <Download size={13} aria-hidden="true" />
-            导出 CSV
-          </a>
-        }
-      />
       {onlyJob && (
         <Notice
           tone="info"
@@ -379,26 +397,46 @@ function Materials() {
         <EmptyBoard />
       ) : (
         <>
-          <div className="gy-cpsum" role="group" aria-label="汇总">
-            {cards.map(([label, value, key, d2]) => (
-              <div key={label} className={`t${key ? ' k' : ''}`}>
-                <small>
-                  {label}
-                  {d2 != null && (
-                    <span className={`lb-delta ${d2 >= 0 ? 'up' : 'down'}`}>
-                      {d2 >= 0 ? '▲' : '▼'}
+          <section className="kpi-grid" aria-label="核心指标">
+            {cards.map(([label, value, primary, d2]) => (
+              <div key={label} className="kpi-card">
+                <p className="kpi-label">{label}</p>
+                <p className={`kpi-value num${primary ? ' is-primary' : ''}`}>{value}</p>
+                <div className="kpi-foot">
+                  {d2 != null ? (
+                    <span className={`delta num${d2 >= 0 ? '' : ' is-down'}`}>
+                      <I n={d2 >= 0 ? 'arr-up' : 'arr-down'} />
+                      {d2 >= 0 ? '+' : '−'}
                       {Math.abs(d2).toFixed(1)}%
                     </span>
+                  ) : (
+                    <span className="delta num is-flat">—</span>
                   )}
-                </small>
-                <b>{value}</b>
+                  <span className="delta-note">环比</span>
+                </div>
               </div>
             ))}
-          </div>
+          </section>
           {!onlyJob && d.trend && d.trend.some((t) => t.netRoi != null) && (
             <RoiTrend points={d.trend} />
           )}
           {!onlyJob && d.skus && <SkuOverview items={d.skus} />}
+          <FilterSlot>
+          <FilterBar
+            options={d?.options}
+            right={
+              <a
+                className={`gy-btn secondary xs${d?.total ? '' : ' disabled'}`}
+                href={exportHref}
+                download
+                aria-disabled={!d?.total}
+              >
+                <Download size={13} aria-hidden="true" />
+                导出 CSV
+              </a>
+            }
+          />
+          </FilterSlot>
           <Card className="gy-pjs">
             <div className="gy-cptbl-wrap">
               <table className="gy-cptbl" aria-label="素材明细">

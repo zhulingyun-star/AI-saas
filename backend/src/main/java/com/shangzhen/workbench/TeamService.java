@@ -21,7 +21,7 @@ import static com.shangzhen.workbench.Models.*;
 @Service
 public class TeamService {
     public static final List<String> ROLES=List.of("ADMIN","LEAD","BUYER","MAKER","VIEWER");
-    static final Map<String,String> ROLE_LABEL=Map.of("ADMIN","管理员","LEAD","客户负责人","BUYER","投手","MAKER","内容制作","VIEWER","只读");
+    static final Map<String,String> ROLE_LABEL=Map.of("ADMIN","管理员","LEAD","项目负责人","BUYER","投手/复盘","MAKER","内容制作","VIEWER","只读");
     private static final Pattern USERNAME=Pattern.compile("[A-Za-z0-9][A-Za-z0-9._@-]{2,59}");
     private final Store s; private final PasswordEncoder encoder; private final ProjectFlowService flow;
     TeamService(Store s,PasswordEncoder encoder,ProjectFlowService flow){this.s=s;this.encoder=encoder;this.flow=flow;}
@@ -103,7 +103,7 @@ public class TeamService {
      */
     private Map<String,Object> output(List<Client> clients,Map<String,String> clientNames,List<Map<String,Object>> rows){
         Map<String,Object> out=new LinkedHashMap<>();
-        if(clients.isEmpty()){out.put("week",0);out.put("total",0);out.put("top",List.of());out.put("recent",List.of());return out;}
+        if(clients.isEmpty()){out.put("week",0);out.put("total",0);out.put("top",List.of());out.put("recent",List.of());out.put("pointsWeek",0);return out;}
         String in=String.join(",",Collections.nCopies(clients.size(),"?"));
         List<Object> ids=new ArrayList<>(clients.stream().map(Client::id).toList());
         java.time.LocalDateTime since=java.time.LocalDateTime.now().minusDays(7);
@@ -113,11 +113,17 @@ public class TeamService {
         },concat(since,ids));
         long week=0,total=0;
         for(long[] v:per.values()){total+=v[0];week+=v[1];}
+        // 本周积分消耗：调用流水（usage_records）最近 7 天按成员合计，只读真实记录
+        Map<String,Long> points=new HashMap<>();
+        s.db.query("SELECT created_by,COALESCE(SUM(points),0) FROM usage_records WHERE created_at>=? AND client_id IN ("+in+") GROUP BY created_by",rs->{
+            points.put(rs.getString(1),rs.getLong(2));
+        },concat(since,ids));
+        long pointsWeek=points.values().stream().mapToLong(Long::longValue).sum();
         Map<String,String> display=new HashMap<>();
         for(Map<String,Object> r:rows){
             display.put(r.get("username").toString(),Objects.toString(r.get("displayName"),"").isBlank()?r.get("username").toString():r.get("displayName").toString());
             long[] v=per.getOrDefault(r.get("username").toString(),new long[2]);
-            r.put("outputTotal",v[0]);r.put("outputWeek",v[1]);
+            r.put("outputTotal",v[0]);r.put("outputWeek",v[1]);r.put("pointsWeek",points.getOrDefault(r.get("username").toString(),0L));
         }
         List<Map<String,Object>> top=per.entrySet().stream().filter(e->e.getValue()[1]>0)
             .sorted((x,y)->Long.compare(y.getValue()[1],x.getValue()[1])).limit(5)
@@ -129,7 +135,7 @@ public class TeamService {
             m.put("client",clientNames.get(r.getString(4)));m.put("project",r.getString(5));m.put("no",r.getInt(6));
             return m;
         },ids.toArray());
-        out.put("week",week);out.put("total",total);out.put("top",top);out.put("recent",recent);
+        out.put("week",week);out.put("total",total);out.put("top",top);out.put("recent",recent);out.put("pointsWeek",pointsWeek);
         return out;
     }
     private static Object[] concat(Object first,List<Object> rest){List<Object> a=new ArrayList<>();a.add(first);a.addAll(rest);return a.toArray();}
@@ -151,7 +157,7 @@ public class TeamService {
     // ---------- 开通、修改、停用 ----------
     private static String role(String raw){
         String r=Objects.toString(raw,"").trim().toUpperCase(Locale.ROOT);
-        if(!ROLES.contains(r)) throw Store.bad("角色只能选管理员、客户负责人、投手、内容制作或只读");
+        if(!ROLES.contains(r)) throw Store.bad("角色只能选管理员、项目负责人、投手、内容制作或只读");
         return r;
     }
     private static String displayName(String raw){

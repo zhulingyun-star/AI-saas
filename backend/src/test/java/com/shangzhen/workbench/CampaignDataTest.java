@@ -366,7 +366,7 @@ class CampaignDataTest {
         String j1=job(xinyi,10);
         String n1=lib().get(j1).path("standardName").asText();
         Map<String,Object> acct=Map.of("name","主账户","advertiserId",adv(5));
-        // 只读、内容制作不能管账户、不能导入；投手、客户负责人可以
+        // 只读、内容制作不能管账户、不能导入；投手、项目负责人可以
         as(viewer,post(base+"/analytics/accounts"),acct).andExpect(status().isForbidden());
         as(maker,post(base+"/analytics/accounts"),acct).andExpect(status().isForbidden());
         String acc=json(as(buyer,post(base+"/analytics/accounts"),acct).andExpect(status().isOk())).path("id").asText();

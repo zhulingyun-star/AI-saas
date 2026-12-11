@@ -1887,3 +1887,20 @@ a.hm-mode:hover .hm-go {
 .view-home .ai-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .view-home .ai-chip { height: 26px; padding: 0 10px; display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--design-border); font-size: 12px; color: var(--ink-secondary, rgba(15,15,36,0.7)); background: var(--design-surface, #fff); }
 .view-home .ai-chip:hover { background: var(--surface-subtle, rgba(15,15,36,0.04)); color: var(--design-text); }
+/* 对话态视口锁定：整页固定为一屏高（减去 56px 顶栏），只有消息区滚动；
+   方式胶囊和紧凑输入框始终贴在视口底部，右侧节点轨跟随消息区。 */
+.view-home:has(.stage.is-chat) { height: calc(100dvh - 56px); min-height: 0; overflow: hidden; }
+.view-home:has(.stage.is-chat) > .body-frame {
+  flex: 1 1 0%; min-height: 0; grid-template-rows: minmax(0, 1fr);
+  padding-top: 12px; padding-bottom: 16px;
+}
+.view-home:has(.stage.is-chat) .sidebar { min-height: 0; overflow-y: auto; }
+.view-home .stage.is-chat { min-height: 0; height: 100%; overflow: hidden; padding: 0 48px 0 24px; }
+.view-home .stage.is-chat .stage-inner { margin-top: 0; margin-bottom: 0; min-height: 0; padding-top: 0; }
+.view-home .stage.is-chat .chat-thread { overscroll-behavior: contain; }
+/* 对话态输入框（设计稿 chat-composer）：只留输入区 + 底栏（Agent、SPU、抖音 CLI、发送）；
+   参考素材格子和「引用」一行收起，整块紧凑贴底。已选的引用商品 / 技能仍然显示。 */
+.view-home .composer.is-compact { padding: 12px 14px 10px; gap: 10px; }
+.view-home .composer.is-compact .ref-slot { display: none; }
+.view-home .composer.is-compact .composer-input { min-height: 44px; max-height: 120px; }
+.view-home .composer.is-compact .mention-row:not(:has(.skill-on)) { display: none; }

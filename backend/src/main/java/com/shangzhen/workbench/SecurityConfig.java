@@ -33,7 +33,7 @@ public class SecurityConfig {
     }
     @Bean SecurityFilterChain security(HttpSecurity http) throws Exception {
         return http.csrf(c->c.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
-            .authorizeHttpRequests(a->a.requestMatchers("/api/auth/csrf","/api/auth/login","/api/auth/register","/actuator/health","/error").permitAll().anyRequest().authenticated())
+            .authorizeHttpRequests(a->a.requestMatchers("/api/auth/csrf","/api/auth/login","/api/auth/register","/api/auth/me","/actuator/health","/error").permitAll().anyRequest().authenticated())
             .exceptionHandling(e->e.authenticationEntryPoint((req,res,ex)->{res.setStatus(401);res.setContentType("application/json;charset=UTF-8");res.getWriter().write("{\"message\":\"请先登录\"}");})
                 .accessDeniedHandler((req,res,ex)->{res.setStatus(403);res.setContentType("application/json;charset=UTF-8");res.getWriter().write("{\"message\":\"请求校验失败，请刷新后重试\"}");}))
             .headers(h->h.contentTypeOptions(c->{}).frameOptions(f->f.deny()))
@@ -61,6 +61,9 @@ class AuthController {
         team.loggedIn(result.getName());
         return Map.of("username",result.getName());
     }
-    /** 当前账号：账号名、显示名、角色。界面右上角和团队管理用 */
-    @GetMapping("/me") Map<String,Object> me(Principal user) { return team.me(user.getName()); }
+    /** 当前账号：账号名、显示名、角色。没登录时回 204（不是 401），登录页探测登录状态不在浏览器里留报错 */
+    @GetMapping("/me") org.springframework.http.ResponseEntity<Map<String,Object>> me(Principal user) {
+        if(user==null) return org.springframework.http.ResponseEntity.noContent().build();
+        return org.springframework.http.ResponseEntity.ok(team.me(user.getName()));
+    }
 }

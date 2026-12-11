@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { put } from '../../api';
+import { useQuery } from '@tanstack/react-query';
+import { put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, Dialog, Field, Notice } from '../../gy/ui';
 import {
@@ -19,6 +20,18 @@ import {
   type TeamOutput,
 } from './data';
 import TeamFrame from './TeamFrame';
+
+/** /billing/overview 里本页用到的部分 */
+interface UsageOverview {
+  records: { kind: string; label: string; points: number; by: string; at: string }[];
+}
+/** 调用流水的类型：种子数据直接写中文类型，系统记录写英文代号 */
+const USAGE_KIND: Record<string, string> = {
+  ASSISTANT: '数据助手',
+  KNOWLEDGE_QA: '知识问答',
+  VIDEO: '视频生成',
+  ANALYSIS: '商品分析',
+};
 import { I } from '../../dz/Icon';
 import { Avatar, ClientPicker, RolePicker, StatusDot } from './parts';
 
@@ -112,8 +125,8 @@ export default function Members() {
                 {!data.clients.length
                   ? '还没有客户'
                   : clientsWithoutLead.length
-                    ? `${clientsWithoutLead.length} 个还没有客户负责人`
-                    : '都有客户负责人'}
+                    ? `${clientsWithoutLead.length} 个还没有项目负责人`
+                    : '都有项目负责人'}
               </span>
             </div>
             <div className="kpi-card">
@@ -129,6 +142,13 @@ export default function Members() {
                 {active.filter((m) => m.role === 'ADMIN').length}
               </span>
               <span className="kpi-meta">能开通成员、改角色和新建客户</span>
+            </div>
+            <div className="kpi-card">
+              <span className="kpi-label">本周积分消耗</span>
+              <span className="kpi-value num">
+                {(data.output?.pointsWeek ?? 0).toLocaleString('en-US')}
+              </span>
+              <span className="kpi-meta">最近 7 天调用流水合计</span>
             </div>
             <div className="kpi-card">
               <span className="kpi-label">本周成片</span>
@@ -178,6 +198,7 @@ export default function Members() {
                   <th>角色</th>
                   <th>负责客户空间</th>
                   <th className="num">本周成片</th>
+                  <th className="num">本周积分消耗</th>
                   <th className="num">累计成片</th>
                   <th>状态</th>
                   <th>最近登录</th>
@@ -222,6 +243,7 @@ export default function Members() {
                     <td className="num">
                       <b className="cell-strong">{m.outputWeek ?? 0}</b>
                     </td>
+                    <td className="num">{m.pointsWeek ?? 0}</td>
                     <td className="num">{m.outputTotal ?? 0}</td>
                     <td>
                       <span className={`st ${STATUS_CLS[m.status]}`}>
@@ -265,7 +287,12 @@ export default function Members() {
             </p>
           )}
           <div className="gy-new tm-extra">
-            {data.output && <TeamOutputPanel output={data.output} />}
+            {data.output && (
+              <TeamOutputPanel
+                output={data.output}
+                names={Object.fromEntries(members.map((m) => [m.username, m.displayName || m.username]))}
+              />
+            )}
             {canManage && !!events.data?.length && (
               <Card className="gy-tm-events">
                 <h3>最近的成员变更</h3>
@@ -635,62 +662,74 @@ function OwnPassword({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** 最近出片记录 + 本周成片产出 TOP 5（设计稿团队页底部两块；没有积分体系，只数成片） */
-function TeamOutputPanel({ output }: { output: TeamOutput }) {
+/** 积分消耗明细 + 本周成片产出 TOP 5（设计稿团队页底部 duo-grid）：明细读当前客户真实的调用流水，产出只数真实成片 */
+function TeamOutputPanel({ output, names }: { output: TeamOutput; names: Record<string, string> }) {
+  const { client } = useWorkspace();
+  const usage = useQuery({
+    queryKey: [client.id, 'billing'],
+    queryFn: () => request<UsageOverview>(`/clients/${client.id}/billing/overview`),
+  });
+  const weekAgo = Date.now() - 7 * 86400_000;
+  const records = (usage.data?.records ?? []).filter((r) => new Date(r.at).getTime() >= weekAgo);
   const max = Math.max(1, ...output.top.map((t) => t.count));
+  const at = (iso: string) => iso.replace('T', ' ').slice(5, 16);
   return (
-    <div className="gy-tm-output">
-      <Card className="gy-tm-recent">
-        <h3>
-          最近出片 <small>按时间倒序 · 全部客户</small>
-        </h3>
-        {output.recent.length ? (
-          <table className="gy-goods">
+    <section className="duo-grid">
+      <div className="table-card sub-card">
+        <div className="sub-head">
+          <h2 className="card-title">积分消耗明细</h2>
+          <small>近 7 日 · 按时间倒序</small>
+        </div>
+        {records.length ? (
+          <table className="cost-table">
             <thead>
               <tr>
                 <th>时间</th>
-                <th>出片的人</th>
-                <th>项目</th>
-                <th>客户</th>
+                <th>成员</th>
+                <th>事项</th>
+                <th>类型</th>
+                <th className="num">积分</th>
               </tr>
             </thead>
             <tbody>
-              {output.recent.map((r) => (
-                <tr key={r.jobId}>
-                  <td className="gy-muted num">{r.at.slice(5, 16).replace('T', ' ')}</td>
-                  <td>{r.by ?? '—'}</td>
+              {records.slice(0, 8).map((r, i) => (
+                <tr key={`${r.at}-${i}`}>
+                  <td className="num muted">{at(r.at)}</td>
+                  <td>{names[r.by] ?? r.by}</td>
+                  <td>{r.label}</td>
                   <td>
-                    {r.project} · 第 {r.no} 版
+                    <span className="kind-pill">{USAGE_KIND[r.kind] ?? r.kind}</span>
                   </td>
-                  <td className="gy-muted">{r.client}</td>
+                  <td className="num cost-val">{r.points ? `-${r.points}` : '0'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         ) : (
-          <p className="gy-muted">还没有出过片。</p>
+          <p className="muted">{usage.isPending ? '正在加载…' : '最近 7 天还没有消耗记录。'}</p>
         )}
-      </Card>
-      <Card className="gy-tm-top">
-        <h3>
-          本周成片产出 <small>TOP 5 · 全队 {output.week} 条</small>
-        </h3>
+      </div>
+      <div className="table-card sub-card">
+        <div className="sub-head">
+          <h2 className="card-title">本周成片产出</h2>
+          <small>TOP 5 · 全队 {output.week} 条</small>
+        </div>
         {output.top.length ? (
-          <ol>
+          <div className="rank-list">
             {output.top.map((t) => (
-              <li key={t.username}>
-                <span>{t.name}</span>
-                <i aria-hidden="true">
-                  <em style={{ width: `${(t.count / max) * 100}%` }} />
-                </i>
-                <b className="num">{t.count}</b>
-              </li>
+              <div key={t.username} className="rank-row">
+                <span className="rank-name">{t.name}</span>
+                <div className="rank-bar">
+                  <i style={{ width: `${(t.count / max) * 100}%` }} />
+                </div>
+                <span className="rank-cnt num">{t.count}</span>
+              </div>
             ))}
-          </ol>
+          </div>
         ) : (
-          <p className="gy-muted">最近 7 天还没有人出片。</p>
+          <p className="muted">最近 7 天还没有人出片。</p>
         )}
-      </Card>
-    </div>
+      </div>
+    </section>
   );
 }

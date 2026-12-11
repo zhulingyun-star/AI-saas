@@ -209,7 +209,7 @@ export const DIMS: {
     key: 'mode',
     label: '按创作方式',
     of: (v) => MODE_LABEL[v.mode] ?? '其他',
-    order: ['复刻', '简易', '短剧', '框架模式', '快捷制作'],
+    order: ['复刻', '简易', '专业', '短剧', '快捷制作'],
   },
   { key: 'direction', label: '按方向', of: directionLabel },
   { key: 'hook', label: '按开头类型', of: hookLabel },

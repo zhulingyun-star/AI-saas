@@ -17,7 +17,19 @@ const dst = path.join(root, 'backend', 'data', 'demo');
 const apiPort = process.env.DEMO_API_PORT || '8082';
 const webPort = process.env.DEMO_WEB_PORT || '5174';
 
-if (process.argv.includes('--reset')) fs.rmSync(dst, { recursive: true, force: true });
+if (process.argv.includes('--reset')) {
+  // 逐个文件删：Windows 的中文路径下 fs.rmSync(recursive) 会悄悄删不干净，旧库留下来会让新迁移校验失败
+  const wipe = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).isDirectory()) wipe(p);
+      else fs.unlinkSync(p);
+    }
+    fs.rmdirSync(dir);
+  };
+  wipe(dst);
+}
 if (!fs.existsSync(path.join(dst, 'workbench.mv.db'))) {
   fs.mkdirSync(dst, { recursive: true });
   // 逐个文件复制：fs.cpSync 在 Windows 的中文路径下会漏文件

@@ -41,20 +41,32 @@ public class AssistantService {
         boolean dataIntent = q.matches(".*(投流|投放|千川|ROI|roi|消耗|成交|复盘|数据|排行|转化).*");
         Map<String, Object> table = null;
         String topLine = "";
+        String topProject = "";
         if (dataIntent) {
+            // 近 7 天按消耗排序（和 gy-app 示例一致：素材 / 消耗 / 净成交ROI / 热度）
             List<Map<String, Object>> rows = s.db.queryForList(
-                    "SELECT j.name name, SUM(p.cost) cost, SUM(p.net_gmv) net_gmv, SUM(p.orders) orders" +
-                    " FROM job_performance p JOIN jobs j ON j.id=p.job_id WHERE p.client_id=?" +
-                    " GROUP BY j.id, j.name ORDER BY SUM(p.net_gmv) DESC NULLS LAST LIMIT 5", client);
+                    "SELECT j.id id, COALESCE(n.standard_name, j.name) name, j.project_id project_id, SUM(p.cost) cost, SUM(p.net_gmv) net_gmv, SUM(p.clicks) clicks, SUM(p.impressions) imps" +
+                    " FROM job_performance p JOIN jobs j ON j.id=p.job_id LEFT JOIN job_names n ON n.job_id=j.id" +
+                    " WHERE p.client_id=? AND p.date_to >= ?" +
+                    " GROUP BY j.id, n.standard_name, j.name, j.project_id ORDER BY SUM(p.cost) DESC NULLS LAST LIMIT 5",
+                    client, java.sql.Date.valueOf(java.time.LocalDate.now().minusDays(7)));
             if (!rows.isEmpty()) {
+                // 热度：点击率相对本组最高者的百分位（0–100），只由真实曝光和点击算出
+                double best = 0;
+                for (Map<String, Object> r : rows) best = Math.max(best, ctr(r));
                 List<List<String>> tableRows = new ArrayList<>();
                 for (Map<String, Object> r : rows) {
                     BigDecimal cost = bd(r.get("cost")), net = bd(r.get("net_gmv"));
                     String roi = cost.signum() > 0 ? net.divide(cost, 2, RoundingMode.HALF_UP).toPlainString() : "—";
-                    tableRows.add(List.of(String.valueOf(r.get("name")), "¥" + cost.setScale(0, RoundingMode.HALF_UP), roi, String.valueOf(r.get("orders"))));
+                    String heat = best > 0 ? String.valueOf(Math.round(ctr(r) / best * 100)) : "—";
+                    tableRows.add(List.of(String.valueOf(r.get("name")), money(cost), roi, heat));
                 }
-                table = Map.of("columns", List.of("素材", "消耗", "净成交ROI", "成交订单"), "rows", tableRows);
-                topLine = "消耗最高的是「" + rows.get(0).get("name") + "」";
+                table = Map.of("columns", List.of("素材", "消耗", "净成交ROI", "热度"), "rows", tableRows);
+                Map<String, Object> first = rows.get(0);
+                BigDecimal c0 = bd(first.get("cost"));
+                String roi0 = c0.signum() > 0 ? bd(first.get("net_gmv")).divide(c0, 2, RoundingMode.HALF_UP).toPlainString() : "—";
+                topLine = "近 7 日消耗 TOP " + rows.size() + "：「" + first.get("name") + "」领跑，消耗 " + money(c0) + "，净成交 ROI " + roi0;
+                topProject = Objects.toString(first.get("project_id"), "");
             }
         }
 
@@ -63,8 +75,10 @@ public class AssistantService {
         String summary;
         List<Map<String, Object>> actions = new ArrayList<>();
         if (table != null) {
-            summary = "按当前客户空间的真实投流记录：" + topLine + "，完整明细见下表（仅取净成交前 5 的素材）。";
-            actions.add(Map.of("label", "去投放台看全部", "to", "/library/data/materials"));
+            summary = topLine + "。以下为当前客户空间真实投流记录，按消耗排序。";
+            if (!topProject.isBlank()) actions.add(Map.of("label", "打开领跑项目", "to", "/p/" + topProject));
+            actions.add(Map.of("label", "生成 3 个脚本方向", "to", "/p/new?mode=oneclick"));
+            actions.add(Map.of("label", "查看千川明细", "to", "/library/data/materials"));
         } else if (!hits.isEmpty()) {
             summary = "在当前客户空间找到 " + hitsFinal.size() + " 条相关内容，点击可直接跳过去。";
         } else {
@@ -88,6 +102,16 @@ public class AssistantService {
         return out;
     }
 
+    private static double ctr(Map<String, Object> r) {
+        double imps = bd(r.get("imps")).doubleValue();
+        return imps > 0 ? bd(r.get("clicks")).doubleValue() / imps : 0;
+    }
+    /** ¥48.2k 这种写法；不足 1 万直接写整数 */
+    private static String money(BigDecimal v) {
+        if (v.compareTo(BigDecimal.valueOf(10000)) >= 0)
+            return "¥" + v.divide(BigDecimal.valueOf(1000), 1, RoundingMode.HALF_UP).toPlainString() + "k";
+        return "¥" + v.setScale(0, RoundingMode.HALF_UP).toPlainString();
+    }
     private static boolean matches(String name, String needle) {
         if (name == null) return false;
         String n = name.toLowerCase(Locale.ROOT).replaceAll("\\s", "");

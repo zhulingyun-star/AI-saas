@@ -57,7 +57,7 @@ export default function App() {
   const navigate = useNavigate();
   const me = useQuery({
     queryKey: ['me'],
-    queryFn: () => request<Me>('/auth/me'),
+    queryFn: () => request<Me>('/auth/me').then((m) => m ?? null),
   });
   const clients = useQuery({
     queryKey: ['clients'],

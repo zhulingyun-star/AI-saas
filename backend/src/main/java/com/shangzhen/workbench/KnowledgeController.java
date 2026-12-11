@@ -13,7 +13,7 @@ import java.util.*;
 /**
  * 客户自己维护的两份清单：
  * 防串牌黑名单（知识库，广告用语检查会标出来）和热梗（参考视频页，人工维护，不接外部热榜）。
- * 改动权限和「客户知识」一样：管理员和客户负责人能改（见 RoleGuard）。
+ * 改动权限和「客户知识」一样：管理员和项目负责人能改（见 RoleGuard）。
  */
 @RestController
 @RequestMapping("/api/clients/{client}")
@@ -30,6 +30,16 @@ public class KnowledgeController {
     @GetMapping("/memes") List<Map<String,Object>> memes(Principal u,@PathVariable String client){s.access(client,u.getName());return service.memes(client);}
     @PostMapping("/memes") Map<String,Object> addMeme(Principal u,@PathVariable String client,@Valid @RequestBody MemeInput in){s.access(client,u.getName());return service.saveMeme(client,u.getName(),null,in);}
     @PutMapping("/memes/{id}") Map<String,Object> saveMeme(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody MemeInput in){s.access(client,u.getName());return service.saveMeme(client,u.getName(),id,in);}
+    /** 爆款选片（人工收录；sample=true 的是演示示例，前端会标出来） */
+    @GetMapping("/hot-picks") List<Map<String,Object>> hotPicks(Principal u,@PathVariable String client){
+        s.access(client,u.getName());
+        return s.db.query("SELECT id,title,source,heat,duration_sec,category,cover_asset_id,sample FROM client_hot_picks WHERE client_id=? ORDER BY sort_order,created_at",(r,n)->{
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("id",r.getString(1));m.put("title",r.getString(2));m.put("source",r.getString(3));m.put("heat",r.getInt(4));
+            m.put("duration",r.getInt(5));m.put("category",r.getString(6));m.put("coverId",r.getString(7));m.put("sample",r.getBoolean(8));
+            return m;
+        },client);
+    }
     @DeleteMapping("/memes/{id}") void deleteMeme(Principal u,@PathVariable String client,@PathVariable String id){s.access(client,u.getName());service.deleteMeme(client,u.getName(),id);}
 }
 
@@ -73,11 +83,13 @@ class KnowledgeService {
 
     // ---------- 热梗 ----------
     List<Map<String,Object>> memes(String client){
-        return s.db.query("SELECT id,name,meaning,fit,tags,revision,created_by,updated_at FROM client_hot_memes WHERE client_id=? ORDER BY sort_order,created_at",(r,n)->{
+        return s.db.query("SELECT m.id,m.name,m.meaning,m.fit,m.tags,m.revision,m.created_by,m.updated_at,h.heat,h.trend_pct FROM client_hot_memes m LEFT JOIN client_meme_heat h ON h.meme_id=m.id WHERE m.client_id=? ORDER BY m.sort_order,m.created_at",(r,n)->{
             Map<String,Object> m=new LinkedHashMap<>();
             m.put("id",r.getString(1));m.put("name",r.getString(2));m.put("meaning",r.getString(3));m.put("fit",r.getString(4));
             String t=r.getString(5);m.put("tags",t.isBlank()?List.of():Arrays.asList(t.split("\\|")));
             m.put("revision",r.getInt(6));m.put("createdBy",r.getString(7));m.put("updatedAt",r.getTimestamp(8).toLocalDateTime().toString());
+            // 热度和周环比（V20 client_meme_heat）；没有记录时不给，前端就不显示
+            long heat=r.getLong(9);if(!r.wasNull()){m.put("heat",heat);m.put("trendPct",r.getBigDecimal(10));}
             return m;
         },client);
     }
@@ -106,6 +118,7 @@ class KnowledgeService {
     @Transactional void deleteMeme(String client,String user,String id){
         List<String> w=s.db.queryForList("SELECT name FROM client_hot_memes WHERE client_id=? AND id=?",String.class,client,id);
         if(w.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"这条热梗已经删掉了");
+        s.db.update("DELETE FROM client_meme_heat WHERE client_id=? AND meme_id=?",client,id);
         s.db.update("DELETE FROM client_hot_memes WHERE client_id=? AND id=?",client,id);
         s.audit(client,user,"删除热梗",w.get(0));
     }

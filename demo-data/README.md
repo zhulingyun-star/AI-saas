@@ -61,3 +61,9 @@ demo-data/
 | `guangyingyunceshi` | `guangyingyun` | Nike 鞋服组（完整演示数据，与其他账号物理隔离） |
 
 该账号由 `DemoDataSeeder` 在 `app.demo.seed=true` 时写入，已存在即跳过，绝不影响其他账号数据。
+
+种子数据与 gy-app 设计稿一致：6 个 SPU（含规格行、品类、性别、价格，4 个已锁形 / 1 个待核对 / 1 个基础建档）、6 个项目（复刻 / 简易 / 专业 / 短剧，详情页都能打开）、18 版成片、2 条参考视频（已拆解）、4 条爆款选片（标「示例数据」）、热梗 TOP10（带热度与周环比）、10 条知识卡（分类 / 召回 / 级别单独存在 V20 的 `preset_meta`）、12 名成员与积分消耗流水、7 天投流明细。
+
+- 成片用 `media/demo-nike-*.mp4`：由设计稿的 Nike 实物图（`demo-shoe.jpg` 等）用 ffmpeg 合成的 12 秒竖版演示片，配套 `.srt` 字幕。
+- 演示数据只在新库首次启动时写入；改了种子要看效果，用 `node deploy/run-demo.cjs --reset` 重建。
+- 验收脚本：起好演示环境后，在 `fronted/` 下运行 `E2E_BASE_URL=http://127.0.0.1:5174 npx playwright test tests/gy-acceptance.spec.ts`（截图目录用 `SHOT_DIR` 指定）。

@@ -63,6 +63,12 @@ export interface Preset {
   kind: string;
   content: string;
   enabled: boolean;
+  /** V20 preset_meta：ALGO 平台算法 / BRAND 品牌硬规则 / OPS 运营话术，空串表示没分类 */
+  category?: string;
+  /** MUST 必达 / ON 生效中 */
+  level?: string;
+  recalls?: number;
+  updatedAt?: string;
 }
 export interface Review {
   author: string;

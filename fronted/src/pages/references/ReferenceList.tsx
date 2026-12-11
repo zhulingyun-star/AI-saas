@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { fileUrl, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
@@ -23,6 +24,70 @@ import { UploadFields, type UploadDraft } from './parts';
 import HotMemes from './HotMemes';
 
 const RANKS = ['带货爆款', '近期飙升', '点赞榜', '抖音', '蝉妈妈'];
+
+/** 爆款选片（GET /hot-picks）：团队人工收录的爆款参考；sample 的是演示示例 */
+interface HotPick {
+  id: string;
+  title: string;
+  source: string;
+  heat: number;
+  duration: number;
+  category: string;
+  coverId: string | null;
+  sample: boolean;
+}
+const mmss = (s: number) =>
+  `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+/** 爆款卡片网格（设计稿 hot-grid）：抖音 / 蝉妈妈按来源筛，其余按热度排；没有收录时说明还没接入榜单 */
+function HotPicks({ rank, picks }: { rank: string; picks: HotPick[] }) {
+  const { client } = useWorkspace();
+  const shown = picks
+    .filter((p) => (rank === '抖音' || rank === '蝉妈妈' ? p.source.startsWith(rank) : true))
+    .sort((a, b) => (rank === '带货爆款' ? 0 : b.heat - a.heat));
+  if (!shown.length)
+    return (
+      <div className="hot-empty">
+        <I n="flame" />
+        <b>「{rank}」还没有数据</b>
+        <span>
+          爆款选片要接入抖音 / 蝉妈妈的带货榜单，目前还没接入。先用自己上传的参考视频。
+        </span>
+      </div>
+    );
+  return (
+    <section className="hot-sec" aria-label="爆款选片">
+      {shown.some((p) => p.sample) && (
+        <p className="hot-sample">示例数据 · 带货榜单接入前为人工收录的演示条目</p>
+      )}
+      <div className="hot-grid">
+        {shown.map((p) => (
+          <article key={p.id} className="hot-card" data-src={p.source.split('·')[0]}>
+            <div className="cover">
+              {p.coverId ? <img src={fileUrl(client.id, p.coverId)} alt={p.title} /> : null}
+              <span className="src-badge">
+                <I n={p.source.startsWith('蝉妈妈') ? 'chart' : 'play'} size="xs" />
+                {p.source}
+              </span>
+              <span className="heat-pill num">热度 {p.heat}</span>
+              {p.duration > 0 && <span className="dur-pill num">{mmss(p.duration)}</span>}
+            </div>
+            <div className="card-body">
+              <b className="card-title">{p.title}</b>
+              <div className="card-meta">
+                <span className="cat-tag">{p.category}</span>
+                <Link className="sku-link" to="/p/new?mode=remake">
+                  选 SKU 复刻
+                  <I n="chev-r" size="xs" />
+                </Link>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
 const SIZES = [12, 24];
 
 export default function ReferenceList() {
@@ -30,6 +95,10 @@ export default function ReferenceList() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { folders, refs, analysisEnabled, isPending, error } = useReferenceLibrary();
+  const hotPicks = useQuery({
+    queryKey: [client.id, 'hot-picks'],
+    queryFn: () => request<HotPick[]>(`/clients/${client.id}/hot-picks`),
+  });
   const refresh = useRefreshReferences();
   const [collapsed, toggleSide] = useSideCollapse('references');
   const query = params.get('q') ?? '';
@@ -304,7 +373,7 @@ export default function ReferenceList() {
             >
               <I n="flame" />
               <span className="lbl">爆款选片</span>
-              <span className="cnt num">0</span>
+              <span className="cnt num">{hotPicks.data?.length ?? 0}</span>
             </button>
             <button
               type="button"
@@ -336,7 +405,7 @@ export default function ReferenceList() {
             <h1 className="stage-title">
               {title}{' '}
               <span className="cnt num" aria-hidden="true">
-                {mine ? inView.length : 0}
+                {mine ? inView.length : (hotPicks.data?.length ?? 0)}
               </span>
             </h1>
             <div className="view-switch" role="group" aria-label="视图">
@@ -384,13 +453,7 @@ export default function ReferenceList() {
           {!mine && (
             <>
               <HotMemes />
-              <div className="hot-empty">
-                <I n="flame" />
-                <b>「{rank}」还没有数据</b>
-                <span>
-                  爆款选片要接入抖音 / 蝉妈妈的带货榜单，目前还没接入。先用自己上传的参考视频。
-                </span>
-              </div>
+              <HotPicks rank={rank} picks={hotPicks.data ?? []} />
               <section className="mine-sec">
                 <div className="mine-head">
                   <b className="mine-title">我的参考视频</b>

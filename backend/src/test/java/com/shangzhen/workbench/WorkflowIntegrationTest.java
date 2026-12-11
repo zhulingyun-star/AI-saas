@@ -44,6 +44,7 @@ class WorkflowIntegrationTest {
  }
  @Test void authenticationCsrfAndSession() throws Exception {
   mvc.perform(get("/api/clients")).andExpect(status().isUnauthorized());
+  mvc.perform(get("/api/auth/me")).andExpect(status().isNoContent()); // 没登录：探测登录状态回 204，不当成错误
   mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"admin\",\"password\":\"change-me-local\"}")).andExpect(status().isForbidden());
   var result=mvc.perform(post("/api/auth/login").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"username\":\"admin\",\"password\":\"change-me-local\"}")).andExpect(status().isOk()).andReturn();
   mvc.perform(get("/api/auth/me").session((org.springframework.mock.web.MockHttpSession)result.getRequest().getSession())).andExpect(status().isOk()).andExpect(jsonPath("$.username").value("admin"));

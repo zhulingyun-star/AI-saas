@@ -51,6 +51,18 @@ export default function HotMemes() {
               <summary>
                 <span className="meme-rank num">{i + 1}</span>
                 <span className="meme-name">{m.name}</span>
+                {m.heat != null && (
+                  <span className="meme-hot num">
+                    <I n="flame" size="xs" />
+                    {Math.round(m.heat / 10000).toLocaleString('en-US')}万
+                  </span>
+                )}
+                {m.trendPct != null && (
+                  <span className={`meme-trend num ${m.trendPct >= 0 ? 'is-up' : 'is-down'}`}>
+                    {m.trendPct >= 0 ? '▲' : '▼'}
+                    {Math.abs(m.trendPct)}%
+                  </span>
+                )}
                 <I n="chev-d" size="sm" className="meme-chev" />
               </summary>
               <div className="meme-body">

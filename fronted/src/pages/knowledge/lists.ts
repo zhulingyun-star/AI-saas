@@ -14,9 +14,9 @@ export interface GuardWordItem {
 }
 export type GuardKind = 'PLATFORM' | 'BRAND' | 'USER';
 export const GUARD_KIND: Record<GuardKind, string> = {
-  PLATFORM: '平台规则',
-  BRAND: '品牌规则',
-  USER: '团队自定',
+  PLATFORM: '平台知识',
+  BRAND: '品牌知识',
+  USER: '用户知识',
 };
 
 /** 团队人工维护的热梗 */
@@ -29,6 +29,9 @@ export interface Meme {
   revision: number;
   createdBy: string;
   updatedAt: string;
+  /** 热度（次）与周环比（%），V20 client_meme_heat；没维护时没有 */
+  heat?: number;
+  trendPct?: number;
 }
 
 export function useGuardWords() {
@@ -55,7 +58,7 @@ export function useRefreshLists() {
       what === 'guard-words' ? qc.invalidateQueries({ queryKey: [client.id, 'project-flow'] }) : null,
     ]);
 }
-/** 和后端一样：管理员、客户负责人能改这两份清单 */
+/** 和后端一样：管理员、项目负责人能改这两份清单 */
 export function useCanEditKnowledge() {
   const me = useMe();
   return me.data?.role === 'ADMIN' || me.data?.role === 'LEAD' || !me.data?.role;

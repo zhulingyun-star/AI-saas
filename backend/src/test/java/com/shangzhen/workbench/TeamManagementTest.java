@@ -140,7 +140,7 @@ class TeamManagementTest {
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("只读账号只能查看，不能修改"));
         call(maker,post("/api/clients/"+a+"/product-folders"),Map.of("name","制作建的 "+tag.substring(0,4))).andExpect(status().isOk());
         call(maker,put("/api/clients/"+a+"/jobs/whatever/verdict"),Map.of("revision",0)).andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.message").value("内容制作不能审片，请让投手或客户负责人来审"));
+            .andExpect(jsonPath("$.message").value("内容制作不能审片，请让投手或项目负责人来审"));
         call(maker,post("/api/clients/"+a+"/performance-imports"),Map.of()).andExpect(status().isForbidden());
         call(maker,post("/api/clients/"+a+"/presets"),Map.of("name","x","kind","RULE","content","x","enabled",true)).andExpect(status().isForbidden());
         call(buyer,post("/api/clients/"+a+"/presets"),Map.of("name","x","kind","RULE","content","x","enabled",true)).andExpect(status().isForbidden());

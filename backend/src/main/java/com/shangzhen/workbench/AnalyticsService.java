@@ -160,6 +160,9 @@ public class AnalyticsService {
             m.put("productId",x.get("product_anchor"));m.put("productName",product==null?"商品不在了":product.get("name"));
             m.put("coverId",product==null?null:product.get("coverId"));m.put("materialCount",l(x.get("materials")));
             m.put("totalCost",r(x.get("cost"),2));m.put("netGmv",r(x.get("net_gmv"),2));m.put("netRoi",r(x.get("net_roi"),2));
+            // SKU 卡副标题「SPU-xxx」：商品锚点素材上的货号
+            List<String> sku=s.db.queryForList("SELECT sku FROM assets WHERE id=?",String.class,str(x.get("product_anchor")));
+            m.put("sku",sku.isEmpty()?"":Objects.toString(sku.get(0),""));
             out.add(m);
         }
         return out;

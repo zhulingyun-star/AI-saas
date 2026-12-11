@@ -34,8 +34,9 @@ function updatedAt(p: ProductItem) {
     .pop();
 }
 const num = (n: number) => n.toLocaleString('en-US');
-/** 性别：从商品分析的目标人群里读（写了男、女还是都有）；没写就不分 */
+/** 性别：建档时填的优先，没填再从商品分析的目标人群里读（写了男、女还是都有） */
 function genderOf(p: ProductItem) {
+  if (p.info?.spec?.gender) return p.info.spec.gender;
   const t = p.info?.analysis?.audience ?? '';
   const m = /男/.test(t);
   const f = /女/.test(t);
@@ -43,21 +44,39 @@ function genderOf(p: ProductItem) {
 }
 /** 品类：分析写的品类取第一段（「服装-上装/T恤」→「服装」） */
 function categoryOf(p: ProductItem) {
+  if (p.info?.spec?.category) return p.info.spec.category;
   const c = p.info?.analysis?.category?.trim() ?? '';
   return c.split(/[-（(/·]/)[0].trim() || c;
 }
-/** 状态：已核对 / 待核对（有结果没核对、分析中、资料改过）/ 分析失败 / 还没分析 */
+/** 状态（设计稿商品库）：已锁形（分析结果已核对）/ 待核对（有结果没核对、分析中、资料改过）/ 分析失败 / 基础建档（只建了档，还没分析） */
 function stateOf(p: ProductItem) {
   const [, tone] = analysisLabel(p);
   return tone === 'ok'
-    ? '已核对'
+    ? '已锁形'
     : tone === 'none'
-      ? '还没分析'
+      ? '基础建档'
       : tone === 'bad'
         ? '分析失败'
         : '待核对';
 }
-const STATES = ['已核对', '待核对', '分析失败', '还没分析'];
+const STATES = ['已锁形', '待核对', '分析失败', '基础建档'];
+/** 建档里的规格行（老商品没有建档时当作一个默认规格） */
+const skusOf = (p: ProductItem) => (p.info?.spec?.skus ?? []).filter((r) => r.spec || r.sku);
+const yuan = (v: string) => (v ? `¥${v}` : '');
+/** 价格：所有规格的到手价（有活动价用活动价）取区间，划线价是最高原价 */
+function priceOf(p: ProductItem): { now: string; was: string } | null {
+  const rows = skusOf(p);
+  const nums = (xs: string[]) => xs.map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  const now = nums(rows.map((r) => r.promoPrice || r.price));
+  if (!now.length) return null;
+  const lo = Math.min(...now);
+  const hi = Math.max(...now);
+  const orig = nums(rows.filter((r) => r.promoPrice).map((r) => r.price));
+  return {
+    now: lo === hi ? `¥${lo}` : `¥${lo}–${hi}`,
+    was: orig.length ? `¥${Math.max(...orig)}` : '',
+  };
+}
 
 /**
  * 商品库：上面一排聚合视图页签，左边商品导航（文件夹两层 + 待核对），右边搜索、商品表和翻页。
@@ -204,7 +223,7 @@ export default function ProductList() {
       return (
         <>
           <A className="op-main" onClick={() => openDetail(p)}>
-            去分析
+            AI 锁形
           </A>
           {edit}
         </>
@@ -222,9 +241,9 @@ export default function ProductList() {
     const [label, tone] = analysisLabel(p);
     const cls = tone === 'ok' ? ' is-ok' : tone === 'none' ? '' : ' is-warn';
     return (
-      <span className={`st${cls}`}>
+      <span className={`st${cls}`} title={label}>
         <i />
-        {label}
+        {stateOf(p)}
       </span>
     );
   };
@@ -439,39 +458,63 @@ export default function ProductList() {
                               </div>
                             </div>
                           </td>
-                          <td className="muted">{view === 'sku' ? '默认规格' : '1 个规格'}</td>
+                          <td className="muted">
+                            {view === 'sku' ? '默认规格' : `${Math.max(1, skusOf(p).length)} 个规格`}
+                          </td>
                           <td>{images(p)}</td>
                           <td title={p.info?.analysis?.category}>
                             {categoryOf(p) || <span className="muted">—</span>}
                           </td>
                           <td>{gender || <span className="muted">—</span>}</td>
-                          <td className="num price muted">—</td>
+                          <td className="num price">
+                            {(() => {
+                              const pr = priceOf(p);
+                              return pr ? (
+                                <>
+                                  {pr.now}
+                                  {pr.was && <s className="was">{pr.was}</s>}
+                                </>
+                              ) : (
+                                <span className="muted">—</span>
+                              );
+                            })()}
+                          </td>
                           <td>{status(p)}</td>
                           <td className="muted num">{when}</td>
                           <td className="col-op" onClick={(e) => e.stopPropagation()}>
                             {ops(p, true)}
                           </td>
                         </tr>
-                        {expanded && (
-                          <tr className="is-sku">
-                            <td>
-                              <div className="sku-indent">
-                                <b>默认规格</b>
-                                <small className="num">{p.group.sku || 'SKU 未设置'}</small>
-                              </div>
-                            </td>
-                            <td className="muted">默认规格</td>
-                            <td className="muted num">{p.images.length} 图</td>
-                            <td className="muted">—</td>
-                            <td className="muted">{gender || '—'}</td>
-                            <td className="num price muted">—</td>
-                            <td>{status(p)}</td>
-                            <td className="muted num">{when}</td>
-                            <td className="col-op" onClick={(e) => e.stopPropagation()}>
-                              {ops(p, false)}
-                            </td>
-                          </tr>
-                        )}
+                        {expanded &&
+                          (skusOf(p).length ? skusOf(p) : [null]).map((r, i) => (
+                            <tr key={r?.sku || i} className="is-sku">
+                              <td>
+                                <div className="sku-indent">
+                                  <b>{r?.spec || '默认规格'}</b>
+                                  <small className="num">{r?.sku || p.group.sku || 'SKU 未设置'}</small>
+                                </div>
+                              </td>
+                              <td className="muted">{i === 0 ? '主推规格' : '常规'}</td>
+                              <td className="muted num">{p.images.length} 图</td>
+                              <td className="muted">—</td>
+                              <td className="muted">{gender || '—'}</td>
+                              <td className="num price">
+                                {r ? (
+                                  <>
+                                    {yuan(r.promoPrice || r.price) || '—'}
+                                    {r.promoPrice && r.price && <s className="was">{yuan(r.price)}</s>}
+                                  </>
+                                ) : (
+                                  <span className="muted">—</span>
+                                )}
+                              </td>
+                              <td>{status(p)}</td>
+                              <td className="muted num">{when}</td>
+                              <td className="col-op" onClick={(e) => e.stopPropagation()}>
+                                {ops(p, false)}
+                              </td>
+                            </tr>
+                          ))}
                       </Fragment>
                     );
                   })

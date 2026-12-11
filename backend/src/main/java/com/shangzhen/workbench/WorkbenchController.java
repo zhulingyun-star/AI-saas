@@ -67,14 +67,35 @@ public class WorkbenchController {
     @GetMapping("/clients/{c}/jobs/{id}/script") Project jobScript(Principal u,@PathVariable String c,@PathVariable String id) {s.access(c,u.getName());s.job(c,id);return s.snapshot(s.db.queryForObject("SELECT snapshot FROM jobs WHERE id=?",String.class,id));}
     @GetMapping("/clients/{c}/jobs/{id}/reviews") List<Map<String,Object>> reviews(Principal u,@PathVariable String c,@PathVariable String id) {s.access(c,u.getName());s.job(c,id);return s.db.query("SELECT author,timecode,decision,comment,created_at FROM reviews WHERE job_id=? ORDER BY created_at DESC",(r,n)->Map.<String,Object>of("author",r.getString("author"),"timecode",r.getInt("timecode"),"decision",r.getString("decision"),"comment",r.getString("comment"),"createdAt",r.getTimestamp("created_at").toLocalDateTime()),id);}
     @PostMapping("/clients/{c}/jobs/{id}/reviews") Map<String,String> review(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody ReviewInput p) {s.access(c,u.getName());projects.review(c,id,u.getName(),p);return Map.of("status","ok");}
-    @GetMapping("/clients/{c}/presets") List<Preset> presets(Principal u,@PathVariable String c) {s.access(c,u.getName());return s.db.query("SELECT * FROM presets WHERE client_id=? ORDER BY created_at DESC",(r,n)->new Preset(r.getString("id"),r.getString("name"),r.getString("kind"),r.getString("content"),r.getBoolean("enabled")),c);}
-    @PostMapping("/clients/{c}/presets") Preset preset(Principal u,@PathVariable String c,@Valid @RequestBody PresetInput p) {
-        s.access(c,u.getName());if(!Set.of("RULE","RECIPE","LOOK","FAVORITE").contains(p.kind()))throw Store.bad("预设类型无效");
-        String id=Store.id();s.db.update("INSERT INTO presets VALUES(?,?,?,?,?,?,?)",id,c,p.name(),p.kind(),p.content(),p.enabled(),Store.now());s.audit(c,u.getName(),"保存客户预设",p.name());return new Preset(id,p.name(),p.kind(),p.content(),p.enabled());
+    private static final Set<String> PRESET_CATEGORIES=Set.of("","ALGO","BRAND","OPS");
+    private static final Set<String> PRESET_LEVELS=Set.of("","MUST","ON");
+    private Preset readPreset(String c,String id){
+        return s.db.queryForObject("SELECT p.*,m.category,m.level,m.recalls,m.updated_at AS meta_at FROM presets p LEFT JOIN preset_meta m ON m.preset_id=p.id WHERE p.client_id=? AND p.id=?",(r,n)->preset(r),c,id);
     }
-    @PutMapping("/clients/{c}/presets/{id}") Preset updatePreset(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody PresetInput p) {
+    private static Preset preset(java.sql.ResultSet r) throws java.sql.SQLException {
+        java.sql.Timestamp at=r.getTimestamp("meta_at");
+        return new Preset(r.getString("id"),r.getString("name"),r.getString("kind"),r.getString("content"),r.getBoolean("enabled"),
+                Objects.toString(r.getString("category"),""),Objects.toString(r.getString("level"),""),r.getInt("recalls"),
+                (at!=null?at:r.getTimestamp("created_at")).toLocalDateTime());
+    }
+    /** 只在请求带了分类或级别时写 preset_meta；召回次数保留原值 */
+    private void saveMeta(String c,String id,PresetInput p){
+        if(p.category()==null&&p.level()==null)return;
+        String cat=Objects.toString(p.category(),""),lvl=Objects.toString(p.level(),"");
+        if(!PRESET_CATEGORIES.contains(cat))throw Store.bad("知识分类无效");
+        if(!PRESET_LEVELS.contains(lvl))throw Store.bad("约束级别无效");
+        if(s.db.update("UPDATE preset_meta SET category=?,level=?,updated_at=? WHERE preset_id=? AND client_id=?",cat,lvl,Store.now(),id,c)==0)
+            s.db.update("INSERT INTO preset_meta(preset_id,client_id,category,recalls,level,updated_at) VALUES(?,?,?,?,?,?)",id,c,cat,0,lvl,Store.now());
+    }
+    @GetMapping("/clients/{c}/presets") List<Preset> presets(Principal u,@PathVariable String c) {s.access(c,u.getName());return s.db.query("SELECT p.*,m.category,m.level,m.recalls,m.updated_at AS meta_at FROM presets p LEFT JOIN preset_meta m ON m.preset_id=p.id WHERE p.client_id=? ORDER BY COALESCE(m.recalls,0) DESC,p.created_at DESC",(r,n)->preset(r),c);}
+    @PostMapping("/clients/{c}/presets") @org.springframework.transaction.annotation.Transactional Preset preset(Principal u,@PathVariable String c,@Valid @RequestBody PresetInput p) {
         s.access(c,u.getName());if(!Set.of("RULE","RECIPE","LOOK","FAVORITE").contains(p.kind()))throw Store.bad("预设类型无效");
-        if(s.db.update("UPDATE presets SET name=?,kind=?,content=?,enabled=? WHERE client_id=? AND id=?",p.name(),p.kind(),p.content(),p.enabled(),c,id)==0)throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"预设不存在");return new Preset(id,p.name(),p.kind(),p.content(),p.enabled());
+        String id=Store.id();s.db.update("INSERT INTO presets VALUES(?,?,?,?,?,?,?)",id,c,p.name(),p.kind(),p.content(),p.enabled(),Store.now());saveMeta(c,id,p);s.audit(c,u.getName(),"保存客户预设",p.name());return readPreset(c,id);
+    }
+    @PutMapping("/clients/{c}/presets/{id}") @org.springframework.transaction.annotation.Transactional Preset updatePreset(Principal u,@PathVariable String c,@PathVariable String id,@Valid @RequestBody PresetInput p) {
+        s.access(c,u.getName());if(!Set.of("RULE","RECIPE","LOOK","FAVORITE").contains(p.kind()))throw Store.bad("预设类型无效");
+        if(s.db.update("UPDATE presets SET name=?,kind=?,content=?,enabled=? WHERE client_id=? AND id=?",p.name(),p.kind(),p.content(),p.enabled(),c,id)==0)throw new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND,"预设不存在");
+        saveMeta(c,id,p);return readPreset(c,id);
     }
     @GetMapping("/clients/{c}/metrics") Map<String,Object> metrics(Principal u,@PathVariable String c) {s.access(c,u.getName());return metrics.report(c);}
     public record ChatInput(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=500) String message,String spuId) {}

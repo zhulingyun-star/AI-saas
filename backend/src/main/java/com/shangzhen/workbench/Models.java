@@ -33,6 +33,8 @@ public final class Models {
     public record ReviewInput(@Min(0) @Max(3600) int timecode, @NotBlank String decision,
         @NotBlank @Size(max=2000) String comment) {}
     public record PresetInput(@NotBlank @Size(max=100) String name, @NotBlank String kind,
-        @NotBlank @Size(max=10000) String content, boolean enabled) {}
-    public record Preset(String id, String name, String kind, String content, boolean enabled) {}
+        @NotBlank @Size(max=10000) String content, boolean enabled, String category, String level) {}
+    /** category / level / recalls 来自 preset_meta（V20），没有时为空串和 0；updatedAt 用于卡片底部日期 */
+    public record Preset(String id, String name, String kind, String content, boolean enabled,
+        String category, String level, int recalls, java.time.LocalDateTime updatedAt) {}
 }

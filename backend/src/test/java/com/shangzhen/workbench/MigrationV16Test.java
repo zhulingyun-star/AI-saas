@@ -33,7 +33,7 @@ class MigrationV16Test {
         db.update("INSERT INTO project_story_messages(id,project_id,client_id,seq,role,content,script_revision,changes_json,created_by,created_at) VALUES('m2','p1','c1',2,'assistant','写好了',1,'[\"title\"]','owner',?)",now);
 
         var result=Flyway.configure().dataSource(ds).load().migrate();
-        assertThat(result.targetSchemaVersion).isEqualTo("19"); // 最新迁移已推进到 V19，本用例的功能断言不变
+        assertThat(result.targetSchemaVersion).isEqualTo("20"); // 最新迁移已推进到 V20（preset_meta），本用例的功能断言不变
         // 旧消息不动，快捷回复为空
         assertThat(db.queryForList("SELECT content FROM project_story_messages WHERE project_id='p1' ORDER BY seq",String.class)).containsExactly("写个故事","写好了");
         assertThat(db.queryForObject("SELECT suggestions_json FROM project_story_messages WHERE id='m2'",String.class)).isNull();

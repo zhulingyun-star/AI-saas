@@ -14,7 +14,7 @@ export type Mode = 'REMAKE' | 'FRAMEWORK' | 'ONE_CLICK' | 'STORY' | 'OTHER';
 /** 界面上的叫法：REMAKE=复刻，ONE_CLICK=简易（后端枚举值不变）；FRAMEWORK 新建页已不再提供，老项目照常显示 */
 export const MODE_LABEL: Record<Mode, string> = {
   REMAKE: '复刻',
-  FRAMEWORK: '框架模式',
+  FRAMEWORK: '专业',
   ONE_CLICK: '简易',
   STORY: '短剧',
   OTHER: '快捷制作',

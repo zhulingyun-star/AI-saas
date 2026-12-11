@@ -18,14 +18,21 @@ import {
   type Meme,
 } from './lists';
 
-type Cat = 'all' | 'rules' | 'guard' | 'memes';
+type Cat = 'all' | 'algo' | 'brand' | 'ops';
 type Service = 'documents' | 'graph' | 'api' | 'logs';
 const CATS: { key: Cat; label: string; icon: IconName }[] = [
   { key: 'all', label: '全部知识', icon: 'doc' },
-  { key: 'rules', label: '创作规则', icon: 'tag' },
-  { key: 'guard', label: '品牌调性与防串牌', icon: 'shield' },
-  { key: 'memes', label: '运营热梗', icon: 'msg' },
+  { key: 'algo', label: '平台算法规则', icon: 'tag' },
+  { key: 'brand', label: '品牌调性与防串牌', icon: 'shield' },
+  { key: 'ops', label: '运营自设话术', icon: 'msg' },
 ];
+/** 规则的三类（设计稿 knote.is-algo / is-hard / is-ops 三种底色）；没分类的规则归运营自设 */
+type RuleCat = 'ALGO' | 'BRAND' | 'OPS';
+const ruleCat = (r: Preset): RuleCat =>
+  r.category === 'ALGO' || r.category === 'BRAND' ? r.category : 'OPS';
+const CAT_OF: Record<RuleCat, Exclude<Cat, 'all'>> = { ALGO: 'algo', BRAND: 'brand', OPS: 'ops' };
+const RULE_LABEL: Record<RuleCat, string> = { ALGO: '平台算法', BRAND: '品牌硬规则', OPS: '运营话术' };
+const RULE_CLASS: Record<RuleCat, string> = { ALGO: 'is-algo', BRAND: 'is-hard', OPS: 'is-ops' };
 const SERVICES: { key: Service; label: string; icon: IconName; empty: string }[] = [
   {
     key: 'documents',
@@ -45,7 +52,7 @@ const NOTE_CLASS: Record<GuardKind, string> = {
 const md = (iso?: string) => (iso ? iso.slice(5, 10) : '');
 
 type Entry =
-  | { type: 'rule'; id: string; title: string; on: boolean; rule: Preset }
+  | { type: 'rule'; id: string; title: string; on: boolean; date: string; rule: Preset }
   | { type: 'meme'; id: string; title: string; on: boolean; date: string; meme: Meme };
 
 /**
@@ -80,16 +87,17 @@ export default function Knowledge() {
   const memeList = memes.data ?? [];
   const words = guards.data ?? [];
   const entries: Entry[] = [
-    ...(cat === 'all' || cat === 'rules'
-      ? rules.map((r) => ({
-          type: 'rule' as const,
-          id: r.id,
-          title: r.name,
-          on: r.enabled,
-          rule: r,
-        }))
-      : []),
-    ...(cat === 'all' || cat === 'memes'
+    ...rules
+      .filter((r) => cat === 'all' || CAT_OF[ruleCat(r)] === cat)
+      .map((r) => ({
+        type: 'rule' as const,
+        id: r.id,
+        title: r.name,
+        on: r.enabled,
+        date: r.updatedAt ?? '',
+        rule: r,
+      })),
+    ...(cat === 'all' || cat === 'ops'
       ? memeList.map((m) => ({
           type: 'meme' as const,
           id: m.id,
@@ -100,11 +108,12 @@ export default function Knowledge() {
         }))
       : []),
   ];
+  const ofCat = (c: RuleCat) => rules.filter((r) => ruleCat(r) === c).length;
   const counts: Record<Cat, number> = {
-    all: rules.length + memeList.length,
-    rules: rules.length,
-    guard: words.length,
-    memes: memeList.length,
+    all: rules.length + memeList.length + words.length,
+    algo: ofCat('ALGO'),
+    brand: ofCat('BRAND') + words.length,
+    ops: ofCat('OPS') + memeList.length,
   };
   const shown = entries.slice((page - 1) * size, page * size);
   const loading = presets.isPending || memes.isPending;
@@ -129,7 +138,7 @@ export default function Knowledge() {
       });
       await presets.refetch();
       notify(`「${f.name}」已存成创作规则`);
-      go({ cat: 'rules' });
+      go({ cat: 'ops' });
     } catch (e) {
       notify((e as Error).message);
     }
@@ -205,14 +214,10 @@ export default function Knowledge() {
               )}
             </h1>
             <div className="k-actions">
-              {canEdit && !svc && cat !== 'guard' && (
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => (cat === 'memes' ? setEditMeme('new') : setEditRule('new'))}
-                >
+              {canEdit && !svc && (
+                <button type="button" className="btn-outline" onClick={() => setEditRule('new')}>
                   <I n="plus" size="sm" />
-                  <span>{cat === 'memes' ? '加一条热梗' : '新建规则'}</span>
+                  <span>新建规则</span>
                 </button>
               )}
               <button type="button" className="btn-dark" onClick={() => setAskOpen(true)}>
@@ -226,8 +231,8 @@ export default function Knowledge() {
             <ServiceView service={svc.key} canEdit={canEdit} />
           ) : (
             <>
-              {(cat === 'all' || cat === 'guard') && <GuardNotes canEdit={canEdit} />}
-              {cat !== 'guard' && (
+              {(cat === 'all' || cat === 'brand') && <GuardNotes canEdit={canEdit} />}
+              {(
                 <section className="table-card">
                   <div className="kb-notes" role="list" aria-label="知识条目">
                     {shown.map((e) => (
@@ -235,7 +240,8 @@ export default function Knowledge() {
                         key={`${e.type}-${e.id}`}
                         type="button"
                         role="listitem"
-                        className={`knote ${e.type === 'rule' ? 'is-hard' : 'is-ops'}`}
+                        className={`knote ${e.type === 'rule' ? RULE_CLASS[ruleCat(e.rule)] : 'is-ops'}`}
+                        title={e.type === 'rule' ? e.rule.content : e.meme.meaning || e.meme.fit}
                         aria-label={`${canEdit ? '修改' : '查看'} ${e.title}`}
                         onClick={() =>
                           e.type === 'rule' ? setEditRule(e.rule) : canEdit && setEditMeme(e.meme)
@@ -243,24 +249,25 @@ export default function Knowledge() {
                       >
                         <span className="knote-top">
                           <span className="knote-lvl">
-                            {e.type === 'rule' ? '创作规则' : '运营热梗'}
+                            {e.type === 'rule' ? RULE_LABEL[ruleCat(e.rule)] : '运营热梗'}
                           </span>
-                          <span className="knote-hits">
-                            {e.type === 'meme' ? e.meme.tags.slice(0, 2).join(' · ') : ''}
-                          </span>
+                          {e.type === 'rule' ? (
+                            <span className="knote-hits num">召回 {e.rule.recalls ?? 0}</span>
+                          ) : (
+                            e.meme.tags.length > 0 && (
+                              <span className="knote-hits">{e.meme.tags.slice(0, 2).join(' · ')}</span>
+                            )
+                          )}
                         </span>
                         <span className="knote-title">{e.title}</span>
-                        <span className="knote-body">
-                          {e.type === 'rule' ? e.rule.content : e.meme.meaning || e.meme.fit}
-                        </span>
                         <span className="knote-foot">
-                          <span className={`st ${e.on ? 'is-ok' : 'is-off'}`}>
+                          <span
+                            className={`st ${!e.on ? 'is-off' : e.type === 'rule' && e.rule.level === 'MUST' ? 'is-must' : 'is-ok'}`}
+                          >
                             <i />
-                            {e.on ? (e.type === 'rule' ? '写脚本时会带上' : '生效中') : '已停用'}
+                            {!e.on ? '已停用' : e.type === 'rule' && e.rule.level === 'MUST' ? '必达' : '生效中'}
                           </span>
-                          <span className="knote-date num">
-                            {e.type === 'meme' ? md(e.date) : ''}
-                          </span>
+                          <span className="knote-date num">{md(e.date)}</span>
                         </span>
                       </button>
                     ))}
@@ -268,11 +275,9 @@ export default function Knowledge() {
                       <p className="k-none">
                         {loading
                           ? '正在加载…'
-                          : cat === 'memes'
-                            ? '还没有热梗。把最近刷到的热梗记下来，写脚本时一起参考。'
-                            : cat === 'rules'
-                              ? '还没有创作规则。规则会在写脚本和出片时一起带上。'
-                              : '知识库还是空的。可以上传话术文档，或者新建一条规则。'}
+                          : cat === 'all'
+                            ? '知识库还是空的。可以上传话术文档，或者新建一条规则。'
+                            : '这一类还没有知识。新建规则时选好分类，就会出现在这里。'}
                       </p>
                     )}
                   </div>
@@ -357,7 +362,7 @@ function GuardNotes({ canEdit }: { canEdit: boolean }) {
           <I n="ban" size="sm" />
           <span>防串牌黑名单</span>
         </span>
-        <span className="muted">分镜和出片词里出现会被标成「防串牌」· 按知识层级分签</span>
+        <span className="muted" title="分镜和出片词里出现会被标成「防串牌」">按知识层级分签</span>
       </div>
       <div className="notes-grid">
         {items.map((g) => (
@@ -431,13 +436,15 @@ function RuleDialog({
   const [name, setName] = useState(rule?.name ?? '');
   const [content, setContent] = useState(rule?.content ?? '');
   const [enabled, setEnabled] = useState(rule?.enabled ?? true);
+  const [category, setCategory] = useState<RuleCat>(rule ? ruleCat(rule) : 'OPS');
+  const [level, setLevel] = useState<'MUST' | 'ON'>(rule?.level === 'MUST' ? 'MUST' : 'ON');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const save = async () => {
     if (!name.trim() || !content.trim()) return setErr('名字和内容都要写');
     setBusy(true);
     setErr('');
-    const body = { name: name.trim(), kind: 'RULE', content: content.trim(), enabled };
+    const body = { name: name.trim(), kind: 'RULE', content: content.trim(), enabled, category, level };
     try {
       if (rule) await put(`/clients/${client.id}/presets/${rule.id}`, body);
       else await post(`/clients/${client.id}/presets`, body);
@@ -477,6 +484,31 @@ function RuleDialog({
             disabled={!canEdit}
             onChange={(e) => setName(e.target.value)}
           />
+        </label>
+        <label>
+          <span>知识分类</span>
+          <select
+            value={category}
+            disabled={!canEdit}
+            onChange={(e) => setCategory(e.target.value as RuleCat)}
+          >
+            {(Object.keys(RULE_LABEL) as RuleCat[]).map((k) => (
+              <option key={k} value={k}>
+                {RULE_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          <span>约束级别</span>
+          <select
+            value={level}
+            disabled={!canEdit}
+            onChange={(e) => setLevel(e.target.value as 'MUST' | 'ON')}
+          >
+            <option value="ON">生效中（参考）</option>
+            <option value="MUST">必达（每条成片都要满足）</option>
+          </select>
         </label>
         <label>
           <span>规则内容</span>

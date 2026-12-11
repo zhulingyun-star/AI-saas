@@ -35,9 +35,13 @@ export interface Member {
   /** 出了片的版本数：最近 7 天 / 全部 */
   outputWeek?: number;
   outputTotal?: number;
+  /** 最近 7 天调用流水的积分合计 */
+  pointsWeek?: number;
 }
 export interface TeamOutput {
   week: number;
+  /** 全队最近 7 天调用流水的积分合计 */
+  pointsWeek?: number;
   total: number;
   top: { username: string; name: string; count: number }[];
   recent: { jobId: string; at: string; by: string | null; client: string; project: string; no: number }[];
@@ -103,11 +107,11 @@ export const ROLES: { key: Role; label: string; desc: string; avatar: string }[]
   { key: 'ADMIN', label: '管理员', desc: '进全部客户，开通和管理成员', avatar: '#f3e3c6' },
   {
     key: 'LEAD',
-    label: '客户负责人',
+    label: '项目负责人',
     desc: '负责的客户里什么都能做，可以改客户知识',
     avatar: '#dbe7f5',
   },
-  { key: 'BUYER', label: '投手', desc: '做项目、审片、填写和导入投放数据', avatar: '#d7efdf' },
+  { key: 'BUYER', label: '投手/复盘', desc: '做项目、审片、填写和导入投放数据', avatar: '#d7efdf' },
   {
     key: 'MAKER',
     label: '内容制作',
@@ -124,7 +128,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export function useMe() {
-  return useQuery({ queryKey: ['me'], queryFn: () => request<Me>('/auth/me') });
+  return useQuery({ queryKey: ['me'], queryFn: () => request<Me>('/auth/me').then((m) => m ?? null) });
 }
 export function useTeam() {
   return useQuery({
