@@ -62,6 +62,11 @@ export interface VideoItem {
   status: string;
   message: string;
   hasOutput: boolean;
+  /** 资产库导出角标：NONE 未导出 / EXPORTED 已导出 / ARCHIVED 已归档 */
+  exportState?: 'NONE' | 'EXPORTED' | 'ARCHIVED';
+  sizeBytes?: number;
+  /** 商品品类（鞋子 / 上衣 / 裤子） */
+  category?: string | null;
   createdAt: string;
   updatedAt: string;
   ratio: string;
@@ -131,6 +136,8 @@ export interface VideoLibrary {
   videos: VideoItem[];
   pendingVersions: number;
   hooks: string[];
+  /** 货号 → 品类 */
+  productCategories?: Record<string, string>;
 }
 
 export function useVideoLibrary() {
@@ -140,7 +147,13 @@ export function useVideoLibrary() {
     queryFn: () => request<VideoLibrary>(`/clients/${client.id}/video-library`),
   });
   const videos = Array.isArray(q.data?.videos) ? q.data.videos : [];
-  return { query: q, videos, pending: q.data?.pendingVersions ?? 0, isPending: q.isPending };
+  return {
+    query: q,
+    videos,
+    categories: q.data?.productCategories ?? {},
+    pending: q.data?.pendingVersions ?? 0,
+    isPending: q.isPending,
+  };
 }
 export function useRefreshVideos() {
   const { client } = useWorkspace();

@@ -33,6 +33,20 @@ export interface Measures {
   dataDays?: number | null;
   from?: string | null;
   to?: string | null;
+  /** 千川 25 维（V21 job_performance_ext；老数据为空） */
+  impressions?: number | null;
+  clicks?: number | null;
+  plays?: number | null;
+  finishRate?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  follows?: number | null;
+  carts?: number | null;
+  conversions?: number | null;
+  refundGmv?: number | null;
+  weightedRefundRate1h?: number | null;
+  materialName?: string | null;
 }
 export interface MaterialRow extends Measures {
   jobId: string;
@@ -43,6 +57,11 @@ export interface MaterialRow extends Measures {
   coverId?: string | null;
   creator?: string | null;
   ratio?: string;
+  duration?: number | null;
+  spu?: string | null;
+  /** 起量中 / 稳定 / 衰退预警（数据不到 4 天为空） */
+  phase?: string | null;
+  launchedAt?: string | null;
 }
 export interface Summary {
   totalCost?: number | null;
@@ -55,6 +74,8 @@ export interface Summary {
   overallRoi?: number | null;
   from?: string | null;
   to?: string | null;
+  netSettleRate?: number | null;
+  weightedRefundRate1h?: number | null;
 }
 export interface Option {
   id: string;
@@ -73,12 +94,16 @@ export interface SkuRow {
   sku?: string;
   coverId?: string | null;
   materialCount: number;
+  /** 商品档案里的规格数 */
+  specCount?: number | null;
   totalCost?: number | null;
   netGmv?: number | null;
   netRoi?: number | null;
 }
 export interface MaterialBoard {
   summary: Summary;
+  /** 同样长度的上一个时间段（环比） */
+  previous?: Summary;
   /** 最近 7 天按天的净成交 ROI（老后端没有这项） */
   trend?: TrendPoint[];
   skus?: SkuRow[];

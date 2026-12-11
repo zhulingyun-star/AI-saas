@@ -11,7 +11,7 @@ export default function TeamFrame({ children }: { children: ReactNode }) {
   const members = team.data?.members ?? [];
   const views: [string, string, IconName, number | null][] = [
     ['/team', '成员与权限', 'user', team.data ? members.length : null],
-    ['/team/roles', '角色与权限', 'shield', ROLES.length],
+    ['/team/roles', '角色与权限', 'shield', ROLES.filter((r) => r.key !== 'VIEWER').length],
     ['/team/workload', '工作负荷', 'chart', null],
   ];
   const item = (to: string, label: string, icon: IconName, n: number | null, on: boolean) => (
@@ -58,7 +58,6 @@ export default function TeamFrame({ children }: { children: ReactNode }) {
                 <span>账单</span>
               </div>
               {item('/billing', '费用明细', 'wallet', null, false)}
-              {item('/team/contacts', '分工联系人', 'user', null, false)}
             </div>
           </nav>
         </aside>

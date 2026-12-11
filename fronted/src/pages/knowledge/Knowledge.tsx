@@ -67,6 +67,15 @@ export default function Knowledge() {
   const guards = useGuardWords();
   const memes = useMemes();
   const refreshLists = useRefreshLists();
+  // 左栏「原文档」角标：上传的原文档数量
+  const docList = useQuery({
+    queryKey: [client.id, 'kdocs'],
+    queryFn: () =>
+      request<{ id: string; name: string; sizeBytes: number; at: string }[]>(
+        `/clients/${client.id}/knowledge/documents`,
+      ),
+  });
+  const docCount = docList.data?.length ?? 0;
   const [editRule, setEditRule] = useState<Preset | 'new' | null>(null);
   const [editMeme, setEditMeme] = useState<Meme | 'new' | null>(null);
   const [askOpen, setAskOpen] = useState(false);
@@ -169,7 +178,20 @@ export default function Knowledge() {
               e.target.value = '';
             }}
           />
-          <p className="kside-label">知识分类</p>
+          <p className="kside-label">
+            知识分类
+            {canEdit && (
+              <button
+                type="button"
+                className="kside-add"
+                aria-label="新建规则"
+                title="新建规则"
+                onClick={() => setEditRule('new')}
+              >
+                <I n="plus" size="xs" />
+              </button>
+            )}
+          </p>
           <nav aria-label="知识分类">
             {CATS.map((c) => (
               <button
@@ -198,6 +220,9 @@ export default function Knowledge() {
               >
                 <I n={s.icon} size="sm" />
                 <span className="lbl">{s.label}</span>
+                {s.key === 'documents' && !!docCount && (
+                  <span className="badge-amber num">{docCount}</span>
+                )}
               </button>
             ))}
           </nav>
@@ -214,12 +239,6 @@ export default function Knowledge() {
               )}
             </h1>
             <div className="k-actions">
-              {canEdit && !svc && (
-                <button type="button" className="btn-outline" onClick={() => setEditRule('new')}>
-                  <I n="plus" size="sm" />
-                  <span>新建规则</span>
-                </button>
-              )}
               <button type="button" className="btn-dark" onClick={() => setAskOpen(true)}>
                 <I n="bot" size="sm" />
                 <span>AI 问答</span>
@@ -366,12 +385,12 @@ function GuardNotes({ canEdit }: { canEdit: boolean }) {
       </div>
       <div className="notes-grid">
         {items.map((g) => (
-          <div key={g.id} className={`note${NOTE_CLASS[g.kind] ?? ''}`} title={g.note || undefined}>
+          <div key={g.id} className={`note${NOTE_CLASS[g.kind] ?? ''}`}>
             <span className="note-type">
               <i />
               {GUARD_KIND[g.kind] ?? g.kind}
             </span>
-            <p>{g.word}</p>
+            <p>{g.note ? `${g.note}：${g.word}` : g.word}</p>
             {canEdit && (
               <button
                 type="button"
@@ -614,7 +633,7 @@ function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }
       request<{ id: string; name: string; sizeBytes: number; at: string }[]>(
         `/clients/${client.id}/knowledge/documents`,
       ),
-    enabled: service === 'docs',
+    enabled: service === 'documents',
   });
   const logs = useQuery({
     queryKey: [client.id, 'qa-logs'],
@@ -642,7 +661,7 @@ function ServiceView({ service, canEdit }: { service: string; canEdit: boolean }
     enabled: service === 'api',
   });
 
-  if (service === 'docs')
+  if (service === 'documents')
     return (
       <section className="table-card">
         <div className="main-head">

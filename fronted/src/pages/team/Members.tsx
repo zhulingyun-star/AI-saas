@@ -12,6 +12,7 @@ import {
   useTeam,
   useTeamEvents,
   useTeamRefresh,
+  stamp,
   when,
   withinDays,
   type Member,
@@ -45,7 +46,14 @@ export default function Members() {
   const events = useTeamEvents(canManage);
   const [query, setQuery] = useState('');
   const [role, setRole] = useState<Role | ''>('');
-  const [ownPw, setOwnPw] = useState(false);
+  // 头像菜单「设置」进来时（?settings=password）直接打开改密码
+  const ownPw = params.get('settings') === 'password';
+  const setOwnPw = (v: boolean) => {
+    const next = new URLSearchParams(params);
+    if (v) next.set('settings', 'password');
+    else next.delete('settings');
+    setParams(next, { replace: true });
+  };
   const open = params.get('m');
   const setOpen = (u: string | null) => {
     const next = new URLSearchParams(params);
@@ -62,14 +70,33 @@ export default function Members() {
       (!q || `${m.displayName} ${m.username}`.toLowerCase().includes(q)),
   );
   const count = (s: Member['status']) => members.filter((m) => m.status === s).length;
-  const active = members.filter((m) => m.status !== 'DISABLED');
-  const clientsWithoutLead = (data?.clients ?? []).filter(
-    (c) => !active.some((m) => m.role === 'LEAD' && m.clients.some((x) => x.id === c.id)),
-  );
   const selected = members.find((m) => m.username === open);
+  // 本周活跃：最近 7 天登录过，或者这周出过片 / 用过积分
+  const weekActive = members.filter(
+    (m) =>
+      m.status !== 'DISABLED' &&
+      (withinDays(m.lastLoginAt, 7) || (m.outputWeek ?? 0) > 0 || (m.pointsWeek ?? 0) > 0),
+  ).length;
+  const PAGE = 10;
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE));
+  const pageNo = Math.min(pageCount, Math.max(1, Number(params.get('page')) || 1));
+  const goPage = (n: number) => {
+    const next = new URLSearchParams(params);
+    if (n <= 1) next.delete('page');
+    else next.set('page', String(n));
+    setParams(next, { replace: true });
+  };
+  const pageRows = rows.slice((pageNo - 1) * PAGE, pageNo * PAGE);
 
-  const STATUS_TEXT = { ACTIVE: '正常', PENDING: '待首次登录', DISABLED: '已停用' } as const;
-  const STATUS_CLS = { ACTIVE: 'is-ok', PENDING: 'is-warn', DISABLED: 'is-off' } as const;
+  // 设计稿：账号能用但还没登录过显示「待首次登录」，还没开通完的是「待激活」
+  const statusText = (m: Member) =>
+    m.status === 'ACTIVE' && !m.lastLoginAt
+      ? '待首次登录'
+      : ({ ACTIVE: '正常', PENDING: '待激活', DISABLED: '停用' } as const)[m.status];
+  const statusCls = (m: Member) =>
+    m.status === 'ACTIVE' && !m.lastLoginAt
+      ? 'is-warn'
+      : ({ ACTIVE: 'is-ok', PENDING: 'is-warn', DISABLED: '' } as const)[m.status];
   return (
     <TeamFrame>
       <div className="page-head">
@@ -82,12 +109,6 @@ export default function Members() {
           )}
         </div>
         <div className="tm-actions">
-          {me.data?.status && (
-            <button type="button" className="btn-outline" onClick={() => setOwnPw(true)}>
-              <I n="shield" size="sm" />
-              <span>改我的密码</span>
-            </button>
-          )}
           {canManage && (
             <button type="button" className="btn-dark" onClick={() => navigate('/team/new')}>
               <I n="plus" size="sm" />
@@ -115,7 +136,7 @@ export default function Members() {
               <span className="kpi-label">成员总数</span>
               <span className="kpi-value num">{members.length}</span>
               <span className="kpi-meta">
-                正常 {count('ACTIVE')} · 待首次登录 {count('PENDING')} · 停用 {count('DISABLED')}
+                正常 {count('ACTIVE')} · 待激活 {count('PENDING')} · 停用 {count('DISABLED')}
               </span>
             </div>
             <div className="kpi-card">
@@ -124,36 +145,47 @@ export default function Members() {
               <span className="kpi-meta">
                 {!data.clients.length
                   ? '还没有客户'
-                  : clientsWithoutLead.length
-                    ? `${clientsWithoutLead.length} 个还没有项目负责人`
-                    : '都有项目负责人'}
+                  : data.clients
+                      .slice(0, 2)
+                      .map((c) => c.name)
+                      .join('、') + (data.clients.length > 2 ? ` 等 ${data.clients.length} 个` : '')}
               </span>
             </div>
             <div className="kpi-card">
               <span className="kpi-label">本周活跃成员</span>
-              <span className="kpi-value num">
-                {active.filter((m) => withinDays(m.lastLoginAt, 7)).length}
+              <span className="kpi-value num">{weekActive}</span>
+              <span className="kpi-meta">
+                占全员 {members.length ? Math.round((weekActive / members.length) * 100) : 0}%
               </span>
-              <span className="kpi-meta">最近 7 天登录过 · 在用账号 {active.length} 个</span>
             </div>
             <div className="kpi-card">
-              <span className="kpi-label">管理员</span>
+              <span className="kpi-label">积分余额</span>
               <span className="kpi-value num">
-                {active.filter((m) => m.role === 'ADMIN').length}
+                {data.output?.pointsBalance != null
+                  ? data.output.pointsBalance.toLocaleString('en-US')
+                  : '—'}
               </span>
-              <span className="kpi-meta">能开通成员、改角色和新建客户</span>
+              <span className="kpi-meta">
+                {data.output?.pointsBalance != null ? '机构总额度' : '还没设机构总额度'}
+              </span>
             </div>
             <div className="kpi-card">
               <span className="kpi-label">本周积分消耗</span>
               <span className="kpi-value num">
                 {(data.output?.pointsWeek ?? 0).toLocaleString('en-US')}
               </span>
-              <span className="kpi-meta">最近 7 天调用流水合计</span>
+              <span className="kpi-meta">
+                {data.output?.pointsTopKind
+                  ? `${data.output.pointsTopKind}占 ${Math.round(data.output.pointsTopShare ?? 0)}%`
+                  : '最近 7 天调用流水合计'}
+              </span>
             </div>
             <div className="kpi-card">
               <span className="kpi-label">本周成片</span>
               <span className="kpi-value num">{data.output?.week ?? 0}</span>
-              <span className="kpi-meta">累计 {data.output?.total ?? 0} 条</span>
+              <span className="kpi-meta">
+                已交付 {data.output?.weekUsable ?? 0} · 审核中 {data.output?.weekReviewing ?? 0}
+              </span>
             </div>
           </section>
           <div className="filter-row">
@@ -164,9 +196,9 @@ export default function Members() {
                 aria-pressed={!role}
                 onClick={() => setRole('')}
               >
-                全部 <em className="num">{members.length}</em>
+                全部
               </button>
-              {ROLES.map((r) => (
+              {(['ADMIN', 'LEAD', 'MAKER', 'BUYER'] as const).map((k) => ROLES.find((x) => x.key === k)!).map((r) => (
                 <button
                   key={r.key}
                   type="button"
@@ -174,8 +206,7 @@ export default function Members() {
                   aria-pressed={role === r.key}
                   onClick={() => setRole(role === r.key ? '' : r.key)}
                 >
-                  {r.label}{' '}
-                  <em className="num">{members.filter((m) => m.role === r.key).length}</em>
+                  {r.key === 'BUYER' ? '投手复盘' : r.label}
                 </button>
               ))}
             </nav>
@@ -206,7 +237,7 @@ export default function Members() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((m) => (
+                {pageRows.map((m) => (
                   <tr
                     key={m.username}
                     tabIndex={0}
@@ -246,13 +277,13 @@ export default function Members() {
                     <td className="num">{m.pointsWeek ?? 0}</td>
                     <td className="num">{m.outputTotal ?? 0}</td>
                     <td>
-                      <span className={`st ${STATUS_CLS[m.status]}`}>
+                      <span className={`st ${statusCls(m)}`}>
                         <i />
-                        {STATUS_TEXT[m.status]}
+                        {statusText(m)}
                       </span>
                     </td>
                     <td>
-                      <span className="acct">{when(m.lastLoginAt, '—')}</span>
+                      <span className="acct">{stamp(m.lastLoginAt)}</span>
                     </td>
                     <td className="m-more">
                       <button
@@ -277,6 +308,44 @@ export default function Members() {
                 )}
               </tbody>
             </table>
+            {rows.length > 0 && (
+              <footer className="pager">
+                <span className="pg-meta num">
+                  共 {rows.length} 人 · 第 {(pageNo - 1) * PAGE + 1}–{Math.min(pageNo * PAGE, rows.length)} 条
+                </span>
+                <nav className="pg-nav" aria-label="翻页导航">
+                  <button
+                    type="button"
+                    className={`pg-btn${pageNo <= 1 ? ' is-disabled' : ''}`}
+                    disabled={pageNo <= 1}
+                    onClick={() => goPage(pageNo - 1)}
+                  >
+                    <I n="chev-l" size="xs" />
+                    <span>上一页</span>
+                  </button>
+                  {Array.from({ length: pageCount }, (_, i) => i + 1).map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      className={`pg-num num${n === pageNo ? ' is-active' : ''}`}
+                      aria-current={n === pageNo ? 'page' : undefined}
+                      onClick={() => goPage(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`pg-btn${pageNo >= pageCount ? ' is-disabled' : ''}`}
+                    disabled={pageNo >= pageCount}
+                    onClick={() => goPage(pageNo + 1)}
+                  >
+                    <span>下一页</span>
+                    <I n="chev-r" size="xs" />
+                  </button>
+                </nav>
+              </footer>
+            )}
           </section>
           {members.length <= 1 && (
             <p className="tm-note">
@@ -672,7 +741,7 @@ function TeamOutputPanel({ output, names }: { output: TeamOutput; names: Record<
   const weekAgo = Date.now() - 7 * 86400_000;
   const records = (usage.data?.records ?? []).filter((r) => new Date(r.at).getTime() >= weekAgo);
   const max = Math.max(1, ...output.top.map((t) => t.count));
-  const at = (iso: string) => iso.replace('T', ' ').slice(5, 16);
+  const at = (iso: string) => stamp(iso);
   return (
     <section className="duo-grid">
       <div className="table-card sub-card">

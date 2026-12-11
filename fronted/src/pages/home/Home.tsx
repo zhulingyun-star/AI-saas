@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { post } from '../../api';
+import { post, put } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { I, type IconName } from '../../dz/Icon';
 import { InlineName } from '../../gy/folders';
@@ -18,7 +18,7 @@ import './home.css';
 /** 四种创作方式（设计稿 .modes-grid）：对应新建项目里的 mode 参数，专业进「对话 + 确认」的界面预览。 */
 const MODES: { to: string; icon: IconName; title: string; flow: string }[] = [
   { to: '/p/new?mode=oneclick', icon: 'spark', title: '简易', flow: '选品 › 卖点 › 分镜 › 出片' },
-  { to: '/create?preset=pro', icon: 'msg', title: '专业', flow: '方向 › 剧本 › 分镜 › 出片' },
+  { to: '/create?preset=pro', icon: 'msg', title: '专业', flow: '创意对话 › 分镜 › 出片' },
   { to: '/p/new?mode=remake', icon: 'film', title: '复刻', flow: '选品 › 参考片 › 改编 › 出片' },
   { to: '/p/new?mode=story', icon: 'clap', title: '短剧', flow: '选品 › 设定 › 剧本 › 出片' },
 ];
@@ -46,7 +46,42 @@ export default function Home() {
   const [creating, setCreating] = useState(false);
   const [hasMessages, setHasMessages] = useState(false);
   const [q, setQ] = useState('');
+  const [pinOnly, setPinOnly] = useState(false);
   const recent = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
+  // 置顶的项目始终在最上面（设计稿 recent-item 选中图钉后 order:-1，排到「最近项目」标题之前）
+  const pinned = projects.filter((p) => p.pinned);
+  const unpinned = recent.filter((p) => !p.pinned);
+  const togglePin = async (id: string, next: boolean) => {
+    try {
+      await put(`/clients/${client.id}/projects/${id}/pin`, { pinned: next });
+      await refresh();
+      notify(next ? '已置顶' : '已取消置顶');
+    } catch (e) {
+      notify((e as Error).message);
+    }
+  };
+  const recentRow = (p: (typeof projects)[number]) => (
+    <div key={p.id} className={`recent-item${p.pinned ? ' is-pinned' : ''}`}>
+      <Link className="recent-link" to={projectPath(p)}>
+        <span className="recent-dot" />
+        <span className="recent-body">
+          <b title={p.name}>{p.name}</b>
+          <small>
+            {day(p.updatedAt)} · {MODE_LABEL[p.mode] ?? '其他'}
+          </small>
+        </span>
+      </Link>
+      <button
+        type="button"
+        className="pin-btn"
+        aria-label={p.pinned ? `取消置顶 ${p.name}` : `置顶 ${p.name}`}
+        aria-pressed={!!p.pinned}
+        onClick={() => void togglePin(p.id, !p.pinned)}
+      >
+        <I n="pin" size="xs" />
+      </button>
+    </div>
+  );
   const top = folders.filter((f) => !f.parentId);
 
   const toggle = () => {
@@ -85,9 +120,15 @@ export default function Home() {
             >
               <I n={collapsed ? 'chev-r' : 'chev-l'} />
             </button>
-            <span className="side-tool is-pinned" title="左栏已固定">
+            <button
+              type="button"
+              className={`side-tool${pinOnly ? ' is-pinned' : ''}`}
+              title={pinOnly ? '显示全部项目' : '只看置顶项目'}
+              aria-pressed={pinOnly}
+              onClick={() => setPinOnly(!pinOnly)}
+            >
               <I n="pin" />
-            </span>
+            </button>
           </div>
           <Link className="side-action" to="/p/new">
             <I n="plus" />
@@ -129,23 +170,14 @@ export default function Home() {
             {!top.length && !creating && <p className="side-empty">还没有文件夹</p>}
           </div>
           <div className="side-sec">
+            {pinned.map(recentRow)}
             <div className="side-sec-head">
               <I n="chev-d" size="xs" />
               <span>最近项目</span>
               <span className="side-sec-cnt num">{recent.length}</span>
             </div>
-            {recent.map((p) => (
-              <Link key={p.id} className="recent-item" to={projectPath(p)}>
-                <span className="recent-dot" />
-                <span className="recent-body">
-                  <b title={p.name}>{p.name}</b>
-                  <small>
-                    {day(p.updatedAt)} · {MODE_LABEL[p.mode] ?? '其他'}
-                  </small>
-                </span>
-              </Link>
-            ))}
-            {!recent.length && <p className="side-empty">还没有项目</p>}
+            {!pinOnly && unpinned.map(recentRow)}
+            {!recent.length && !pinned.length && <p className="side-empty">还没有项目</p>}
           </div>
           <form
             className="side-search"

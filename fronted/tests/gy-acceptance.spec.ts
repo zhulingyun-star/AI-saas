@@ -164,7 +164,7 @@ test('演示账号：逐页布局与视觉断言', async ({ page }) => {
   await page.goto('/team');
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main')).toContainText('凯特琳');
-  await expect(page.locator('main')).toContainText('艾克');
+  await expect(page.locator('main')).toContainText('共 12 人'); // 设计稿 10 人一页，第 2 页是李青、艾克
   const kpiTops = await page.locator('.view-team .kpi-card').evaluateAll((els) =>
     els.map((e) => Math.round(e.getBoundingClientRect().top)),
   );
@@ -178,7 +178,7 @@ test('演示账号：逐页布局与视觉断言', async ({ page }) => {
     const lib = await fetch(`/api/clients/${cs[0].id}/project-library`).then((r) => r.json());
     return (lib.projects as { id: string }[]).map((p) => p.id);
   });
-  expect(projectIds.length).toBe(6);
+  expect(projectIds.length).toBe(24);
   for (const id of projectIds) {
     await page.goto(`/p/${id}`);
     await page.waitForLoadState('networkidle');

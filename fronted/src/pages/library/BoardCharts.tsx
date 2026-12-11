@@ -146,7 +146,7 @@ export function SkuOverview({ items }: { items: (SkuRow & { sku?: string })[] })
               <b title={s.productName}>{s.productName}</b>
               <small className="num">
                 {s.sku ? `SPU-${s.sku} · ` : ''}
-                {s.materialCount} 条成片
+                {s.specCount ? `${s.specCount} 个规格` : `${s.materialCount} 条成片`}
               </small>
               <div className="sku-metrics">
                 <span>

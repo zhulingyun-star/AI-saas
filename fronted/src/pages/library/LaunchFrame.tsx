@@ -62,10 +62,6 @@ export default function LaunchFrame({ children }: { children: ReactNode }) {
               );
             })}
           </div>
-          <div className="side-foot">
-            <b>投放台</b>
-            <span>成片导出后经二次剪辑投放，数据通过导入接入</span>
-          </div>
         </aside>
         <main className="main">{children}</main>
       </div>

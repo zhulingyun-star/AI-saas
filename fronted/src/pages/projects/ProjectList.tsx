@@ -52,8 +52,7 @@ function flowOf(p: ProjectItem): [string, boolean][] {
     ];
   if (p.mode === 'FRAMEWORK')
     return [
-      ['选品', picked],
-      ['方向', !!x?.selected],
+      ['创意对话', !!x?.selected],
       ['分镜', !!x?.selected && x.boardsConfirmed >= x.selected],
       ['出片', shipped],
     ];
@@ -183,6 +182,16 @@ export default function ProjectList() {
     navigate(projectPath(p), { state: list.state });
   };
 
+  /** 分享：复制项目链接（团队成员登录后能直接打开） */
+  const share = async (p: ProjectItem) => {
+    const url = `${window.location.origin}${projectPath(p)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      notify(`已复制「${p.name}」的链接`);
+    } catch {
+      notify(url);
+    }
+  };
   const rename = async (p: ProjectItem, value: string | null) => {
     setRenaming(null);
     const name = value?.trim();
@@ -402,6 +411,7 @@ export default function ProjectList() {
                   <th>创作者</th>
                   <th className="num">成片</th>
                   <th className="num">更新</th>
+                  <th>操作</th>
                 </tr>
               </thead>
               <tbody>
@@ -482,11 +492,16 @@ export default function ProjectList() {
                         </button>
                       </span>
                     </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <button type="button" className="share-link" onClick={() => void share(p)}>
+                        分享 ›
+                      </button>
+                    </td>
                   </tr>
                 ))}
                 {!shown.length && (
                   <tr className="is-empty">
-                    <td colSpan={7}>{empty}</td>
+                    <td colSpan={8}>{empty}</td>
                   </tr>
                 )}
               </tbody>

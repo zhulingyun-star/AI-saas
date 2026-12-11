@@ -119,6 +119,11 @@ public class TeamService {
             points.put(rs.getString(1),rs.getLong(2));
         },concat(since,ids));
         long pointsWeek=points.values().stream().mapToLong(Long::longValue).sum();
+        // 本周消耗里占比最大的类型（统计卡副标题「视频生成占 58%」）
+        List<Object[]> kinds=s.db.query("SELECT kind,COALESCE(SUM(points),0) FROM usage_records WHERE created_at>=? AND client_id IN ("+in+") GROUP BY kind ORDER BY 2 DESC",(rs,n)->new Object[]{rs.getString(1),rs.getLong(2)},concat(since,ids));
+        // 积分余额 = 各客户空间额度合计 − 全部调用流水；没设额度就不给
+        Long quota=s.db.queryForObject("SELECT SUM(quota) FROM client_points_quota WHERE client_id IN ("+in+")",Long.class,ids.toArray());
+        Long used=s.db.queryForObject("SELECT COALESCE(SUM(points),0) FROM usage_records WHERE client_id IN ("+in+")",Long.class,ids.toArray());
         Map<String,String> display=new HashMap<>();
         for(Map<String,Object> r:rows){
             display.put(r.get("username").toString(),Objects.toString(r.get("displayName"),"").isBlank()?r.get("username").toString():r.get("displayName").toString());
@@ -136,6 +141,11 @@ public class TeamService {
             return m;
         },ids.toArray());
         out.put("week",week);out.put("total",total);out.put("top",top);out.put("recent",recent);out.put("pointsWeek",pointsWeek);
+        if(!kinds.isEmpty()&&pointsWeek>0){out.put("pointsTopKind",kinds.get(0)[0]);out.put("pointsTopShare",Math.round(((Long)kinds.get(0)[1])*100.0/pointsWeek));}
+        out.put("pointsBalance",quota==null?null:quota-used);
+        // 本周成片里已交付（标了可投放）和还在审的
+        out.put("weekUsable",s.db.queryForObject("SELECT COUNT(*) FROM jobs j JOIN job_verdicts v ON v.job_id=j.id WHERE j.output_name IS NOT NULL AND j.created_at>=? AND v.use_state='USABLE' AND j.client_id IN ("+in+")",Long.class,concat(since,ids)));
+        out.put("weekReviewing",s.db.queryForObject("SELECT COUNT(*) FROM jobs j WHERE j.output_name IS NOT NULL AND j.created_at>=? AND NOT EXISTS(SELECT 1 FROM job_verdicts v WHERE v.job_id=j.id) AND j.client_id IN ("+in+")",Long.class,concat(since,ids)));
         return out;
     }
     private static Object[] concat(Object first,List<Object> rest){List<Object> a=new ArrayList<>();a.add(first);a.addAll(rest);return a.toArray();}

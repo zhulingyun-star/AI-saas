@@ -57,7 +57,7 @@
 .view-home .skill-on button { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; opacity: 0.7; }
 .view-home .skill-on button:hover { opacity: 1; }
 .view-home .cli-status.is-off .cli-dot { background: var(--ink-placeholder); }
-.view-home .send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.view-home .send-btn:disabled { cursor: default; } /* 设计稿发送按钮常亮黑色；没输入时点了不发 */
 .view-home .ast-hits {
   width: 100%; margin-top: 10px; padding: 8px;
   background: var(--design-surface); border: 1px solid var(--design-border); border-radius: 14px;
@@ -388,3 +388,24 @@
 /* 参考视频「爆款选片」：示例数据提示 */
 .view-references .hot-sec { display: flex; flex-direction: column; gap: 10px; }
 .view-references .hot-sample { font-size: var(--fs-meta); color: var(--design-text-muted); }
+
+/* 项目列表「分享 ›」（设计稿 .share-link） */
+.view-projects .share-link { font-size: var(--fs-caption); color: var(--design-accent); white-space: nowrap; cursor: pointer; }
+.view-projects .share-link:hover { text-decoration: underline; }
+
+/* 文件夹图钉（设计稿 .view-references .pin-btn）：固定后排最前、浅底、名字后带图钉 */
+.dz .side-fwrap.is-pinned > .side-item { background: var(--surface-subtle); }
+.dz .fold-pinned { color: var(--design-primary); flex-shrink: 0; }
+
+/* 资产库 IP 卡（设计稿 .ip-cover）：浅紫到浅绿的渐变底 + 角色名 */
+.view-assets .ip-cover { display: grid; place-items: center; background: linear-gradient(135deg, rgba(218, 212, 255, 0.5), rgba(196, 240, 224, 0.45)); }
+.view-assets .ip-cover .ip-mark { font-size: var(--fs-h3); font-weight: 600; color: var(--ink-secondary); letter-spacing: 0.05em; }
+
+/* 知识库左栏「知识分类」旁的新建规则小加号（设计稿没有显式按钮，平时淡显） */
+.view-knowledge .kside-label { display: flex; align-items: center; justify-content: space-between; }
+.view-knowledge .kside-add { width: 20px; height: 20px; border-radius: 4px; display: grid; place-items: center; color: var(--ink-placeholder); cursor: pointer; opacity: 0; transition: opacity 0.15s var(--ease); }
+.view-knowledge .kside:hover .kside-add, .view-knowledge .kside-add:focus-visible { opacity: 1; }
+.view-knowledge .kside-add:hover { background: var(--surface-hover); color: var(--design-text); }
+/* 黑名单「加词」签：鼠标移到便签区才出现 */
+.view-knowledge .notes-grid .note.is-new { display: none; }
+.view-knowledge .bl-notes:hover .note.is-new, .view-knowledge .bl-notes:focus-within .note.is-new { display: flex; }

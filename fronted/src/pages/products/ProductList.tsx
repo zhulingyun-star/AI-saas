@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fileUrl } from '../../api';
 import { useWorkspace } from '../../components/UI';
@@ -96,6 +96,8 @@ export default function ProductList() {
   const size = SIZES.includes(Number(params.get('size'))) ? Number(params.get('size')) : SIZES[0];
   const folder = params.get('folder') ?? 'all';
   const [open, setOpen] = useState<Set<string>>(new Set());
+  // 设计稿默认展开第一行商品的规格；用户点过以后就按用户的
+  const autoOpened = useRef(false);
 
   const setParam = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -135,6 +137,12 @@ export default function ProductList() {
       (!g || genderOf(p) === g) && (!cat || categoryOf(p) === cat) && (!st || stateOf(p) === st),
   );
   const page = useListPage(rows, size);
+  const firstKey = page.rows[0]?.key;
+  useEffect(() => {
+    if (autoOpened.current || !firstKey || view === 'sku') return;
+    autoOpened.current = true;
+    setOpen(new Set([firstKey]));
+  }, [firstKey, view]);
   const list = useListNavigation(!isPending);
   const title = folderObj
     ? folderPath(folders, folderObj.id)
@@ -448,12 +456,14 @@ export default function ProductList() {
                               <div className="prod-info">
                                 <b title={p.group.productName}>{p.group.productName}</b>
                                 <small className="num">
-                                  {[
-                                    p.group.sku || 'SKU 未设置',
-                                    folderObj ? null : folderPath(folders, p.folderId),
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
+                                  {p.info?.spec?.brand
+                                    ? `SPU-${p.info.spec.spuCode || p.group.sku} · ${p.info.spec.brand}`
+                                    : [
+                                        p.group.sku || 'SKU 未设置',
+                                        folderObj ? null : folderPath(folders, p.folderId),
+                                      ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
                                 </small>
                               </div>
                             </div>
@@ -494,8 +504,12 @@ export default function ProductList() {
                                   <small className="num">{r?.sku || p.group.sku || 'SKU 未设置'}</small>
                                 </div>
                               </td>
-                              <td className="muted">{i === 0 ? '主推规格' : '常规'}</td>
-                              <td className="muted num">{p.images.length} 图</td>
+                              <td className="muted">{r?.note || (i === 0 ? '主推规格' : '常规')}</td>
+                              <td className="muted num">
+                                {r?.images
+                                  ? `${r.images} 图${Number(r.videos) > 0 ? ` · ${r.videos} 视频` : ''}`
+                                  : `${p.images.length} 图`}
+                              </td>
                               <td className="muted">—</td>
                               <td className="muted">{gender || '—'}</td>
                               <td className="num price">

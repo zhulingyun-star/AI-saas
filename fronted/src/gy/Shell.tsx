@@ -182,13 +182,14 @@ export default function Shell({
               className="client-select"
               aria-label="切换客户"
               value={client.id}
-              onChange={(e) => onSwitch(e.target.value)}
+              onChange={(e) => (e.target.value === '__new' ? onCreateClient() : onSwitch(e.target.value))}
             >
               {clients.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
+              {canCreateClient && <option value="__new">＋ 新建客户空间</option>}
             </select>
           </label>
           <UserMenu
@@ -196,8 +197,6 @@ export default function Shell({
             username={username}
             roleLabel={roleLabel}
             team={client.name}
-            canCreateClient={canCreateClient}
-            onCreateClient={onCreateClient}
             onLogout={onLogout}
           />
         </div>
@@ -281,22 +280,18 @@ export function Legacy({ page }: { page: ReactNode }) {
   return <div className="gy-legacy">{page}</div>;
 }
 
-/** 头像菜单（设计稿 .ume）：姓名、角色 · 客户、费用明细、新建客户（管理员）、退出登录 */
+/** 头像菜单（设计稿 .ume）：姓名、角色 · 客户、费用明细、设置（改密码）、退出登录；新建客户空间在左边的客户下拉里 */
 function UserMenu({
   name,
   username,
   roleLabel,
   team,
-  canCreateClient,
-  onCreateClient,
   onLogout,
 }: {
   name: string;
   username: string;
   roleLabel?: string;
   team: string;
-  canCreateClient: boolean;
-  onCreateClient: () => void;
   onLogout: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -337,20 +332,10 @@ function UserMenu({
             <I n="wallet" />
             <span>费用明细</span>
           </Link>
-          {canCreateClient && (
-            <button
-              type="button"
-              className="ume-item"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                onCreateClient();
-              }}
-            >
-              <I n="plus" />
-              <span>新建客户</span>
-            </button>
-          )}
+          <Link className="ume-item" to="/team?settings=password" role="menuitem" onClick={() => setOpen(false)}>
+            <I n="shield" />
+            <span>设置</span>
+          </Link>
           <button type="button" className="ume-item is-danger" role="menuitem" onClick={onLogout}>
             <I n="chev-l" />
             <span>退出登录</span>

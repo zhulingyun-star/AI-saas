@@ -7,15 +7,13 @@ import { fileUrl, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Card, EmptyState, Notice } from '../../gy/ui';
 import { I } from '../../dz/Icon';
+import { A } from '../../dz/Pager';
 import {
   base,
   FILTER_KEYS,
-  num,
   qs,
   rate,
-  refundTone,
   roi,
-  roiTone,
   yuan,
   type MaterialBoard,
   type MaterialRow,
@@ -83,22 +81,6 @@ export default function DataBoard({ tab }: { tab: BoardKey }) {
 
 /** KPI 大卡里的金额取整（和设计稿一致），明细表仍保留两位小数 */
 const yuanInt = (x?: number | null) => (x == null ? '—' : `¥${Math.round(x).toLocaleString('en-US')}`);
-
-/** 筛选默认收起（设计稿顶部只放标题和维度胶囊）；有筛选条件时自动展开 */
-function FilterSlot({ children }: { children: ReactNode }) {
-  const [params] = useSearchParams();
-  const active = FILTER_KEYS.some((k) => params.get(k));
-  return (
-    <details className="lb-filters" open={active || undefined}>
-      <summary>
-        <I n="layers" size="sm" />
-        <span>筛选与导出</span>
-        {active && <span className="lb-filters-on">已筛选</span>}
-      </summary>
-      {children}
-    </details>
-  );
-}
 
 /** URL 里的筛选参数 */
 export function useFilters() {
@@ -209,33 +191,6 @@ export function FilterBar({
   );
 }
 
-const COLS: [string, string, 'num' | 'text'][] = [
-  ['standardName', '素材信息', 'text'],
-  ['productName', '商品', 'text'],
-  ['creator', '创作者', 'text'],
-  ['netRoi', '净成交 ROI', 'num'],
-  ['netGmv', '净成交金额', 'num'],
-  ['netOrders', '净成交订单', 'num'],
-  ['netSettleRate', '净结算率', 'num'],
-  ['refundRate1h', '1 小时退款率', 'num'],
-  ['overallRoi', '整体支付 ROI', 'num'],
-  ['totalGmv', '整体成交金额', 'num'],
-  ['totalCost', '整体消耗', 'num'],
-  ['dataDays', '数据天数', 'num'],
-];
-const SORTABLE = new Set([
-  'standardName',
-  'netRoi',
-  'netGmv',
-  'netOrders',
-  'netSettleRate',
-  'refundRate1h',
-  'overallRoi',
-  'totalGmv',
-  'totalCost',
-  'dataDays',
-]);
-
 export function Thumb({ coverId, ratio }: { coverId?: string | null; ratio?: string }) {
   const { client } = useWorkspace();
   return (
@@ -252,15 +207,32 @@ export function NameCell({ name }: { name?: string | null }) {
   );
 }
 
-/** 素材维度：6 个汇总卡 + 12 列明细（排序、分页 50 条一页）+ 导出 */
+/** 默认看最近 7 天（到昨天为止），和设计稿「近 7 日」一致 */
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const defaultWindow = () => ({
+  start: ymd(new Date(Date.now() - 7 * 864e5)),
+  end: ymd(new Date(Date.now() - 864e5)),
+});
+const n0 = (x?: number | null) => (x == null ? '—' : Math.round(x).toLocaleString('en-US'));
+const yuanD = (x: number | null | undefined, d: number) =>
+  x == null || !Number.isFinite(x) ? '—' : `¥${x.toFixed(d)}`;
+const pct = (x: number | null | undefined, d = 1) =>
+  x == null || !Number.isFinite(x) ? '—' : `${x.toFixed(d)}%`;
+const div = (a?: number | null, b?: number | null) => (a == null || !b ? null : a / b);
+const mmdd = (iso?: string | null) => (iso ? iso.slice(5, 10) : '');
+
+/** 素材维度（设计稿 qch-table）：4 张核心卡（带环比）+ 7 日净 ROI 折线 + SKU 卡 + 千川 25 维明细 */
 function Materials() {
   const { client } = useWorkspace();
-  const navigate = useNavigate();
   const { get, set, filter } = useFilters();
-  const sort = get('sort') || 'netGmv';
+  const sort = get('sort') || 'netRoi';
   const order = get('order') || 'desc';
   const page = Number(get('page') || 1);
-  const query = qs({ ...filter, sort, order, page });
+  const size = [10, 20, 50].includes(Number(get('size'))) ? Number(get('size')) : 10;
+  const win = defaultWindow();
+  const eff = { ...filter, start: filter.start || win.start, end: filter.end || win.end };
+  const query = qs({ ...eff, sort, order, page, size });
   const q = useQuery({
     queryKey: [client.id, 'analytics', 'materials', query],
     queryFn: () => request<MaterialBoard>(`${base(client.id)}/materials${query}`),
@@ -268,115 +240,108 @@ function Materials() {
   });
   const d = q.data;
   const S = d?.summary;
-  /** 环比：趋势里最近两个有数据点对比（真实计算，不编造） */
-  const delta = (
-    pick: (t: {
-      netRoi?: number | null;
-      cost?: number | null;
-      netGmv?: number | null;
-    }) => number | null | undefined,
-  ) => {
-    const pts = (d?.trend ?? []).filter((t) => pick(t) != null);
-    if (pts.length < 2) return null;
-    const prev = pick(pts[pts.length - 2])!;
-    const cur = pick(pts[pts.length - 1])!;
-    return prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : null;
-  };
+  const P = d?.previous;
+  const pctDelta = (cur?: number | null, prev?: number | null) =>
+    cur == null || !prev ? null : ((cur - prev) / Math.abs(prev)) * 100;
+  const absDelta = (cur?: number | null, prev?: number | null) =>
+    cur == null || prev == null ? null : cur - prev;
   const pages = d ? Math.max(1, Math.ceil(d.total / d.pageSize)) : 1;
-  const exportHref = `/api${base(client.id)}/materials/export${qs({ ...filter, sort, order })}`;
   const onlyJob = get('job');
-  // 顶部 4 张核心大卡：整体消耗 / 净成交金额 / 净成交 ROI / 1小时退款率（有连续多天数据时显示环比胶囊）
-  const cards: [string, string, boolean | undefined, number | null | undefined][] = [
-    ['整体消耗', yuanInt(S?.totalCost), false, delta((t) => t.cost)],
-    ['净成交金额', yuanInt(S?.netGmv), false, delta((t) => t.netGmv)],
-    ['净成交 ROI', roi(S?.avgNetRoi), true, delta((t) => t.netRoi)],
-    ['1 小时退款率', rate(S?.avgRefundRate1h), false, null],
+  const refund = S?.weightedRefundRate1h ?? S?.avgRefundRate1h;
+  // [标题, 数值, 主色, 环比, 环比单位]：金额按百分比，ROI 按差值，退款率按百分点（降了是好事）
+  const cards: [string, string, boolean, number | null, '%' | '' | 'pp'][] = [
+    ['整体消耗', yuanInt(S?.totalCost), false, pctDelta(S?.totalCost, P?.totalCost), '%'],
+    ['净成交金额', yuanInt(S?.netGmv), false, pctDelta(S?.netGmv, P?.netGmv), '%'],
+    ['净成交 ROI', roi(S?.avgNetRoi), true, absDelta(S?.avgNetRoi, P?.avgNetRoi), ''],
+    [
+      '1 小时退款率',
+      rate(refund),
+      false,
+      absDelta(refund, P?.weightedRefundRate1h ?? P?.avgRefundRate1h),
+      'pp',
+    ],
   ];
-  const head = (key: string, label: string, kind: 'num' | 'text') => {
-    const on = sort === key;
-    const aria = on ? (order === 'asc' ? 'ascending' : 'descending') : undefined;
+  const PHASE_TONE: Record<string, string> = { 起量中: 'is-ok', 稳定: 'is-ok', 衰退预警: 'is-warn' };
+  const row = (r: MaterialRow) => {
+    const cost = r.totalCost;
+    const gmv = r.totalGmv;
+    const name = r.materialName || r.standardName || r.title;
     return (
-      <th key={key} className={kind === 'num' ? 'n' : ''} aria-sort={aria}>
-        {SORTABLE.has(key) ? (
-          <button
-            type="button"
-            className={`gy-sorth${on ? ' on' : ''}`}
-            onClick={() => set({ sort: key, order: on && order === 'desc' ? 'asc' : 'desc' })}
-          >
-            {label}
-            <span aria-hidden="true">{on ? (order === 'asc' ? '↑' : '↓') : ''}</span>
-          </button>
-        ) : (
-          label
-        )}
-      </th>
+      <tr key={r.jobId}>
+        <td className="sticky-col">
+          <Link className="mat-cell has-thumb" to={`/library/${r.jobId}`} aria-label={`看成片：${name}`}>
+            {r.coverId ? (
+              <img className="mat-thumb" src={fileUrl(client.id, r.coverId)} alt={r.productName ?? ''} />
+            ) : (
+              <span className="mat-thumb" />
+            )}
+            <div className="mat-txt">
+              <b>{name}</b>
+              <small className="num">
+                {[
+                  r.launchedAt ? `${mmdd(r.launchedAt)} 上线` : null,
+                  r.duration ? `视频 ${Math.round(r.duration)}s` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            </div>
+          </Link>
+        </td>
+        <td>
+          <div className="prod-cell">
+            <b>{r.productName ?? '—'}</b>
+            <small className="num">{r.spu ? `SPU-${r.spu}` : ''}</small>
+          </div>
+        </td>
+        <td className="num">{yuanInt(cost)}</td>
+        <td className="num">{n0(r.impressions)}</td>
+        <td className="num">{n0(r.clicks)}</td>
+        <td className="num">{pct(div(r.clicks, r.impressions) != null ? div(r.clicks, r.impressions)! * 100 : null)}</td>
+        <td className="num">{yuanD(div(cost, r.clicks), 2)}</td>
+        <td className="num">{yuanD(div(cost, r.impressions) != null ? div(cost, r.impressions)! * 1000 : null, 1)}</td>
+        <td className="num">{n0(r.plays)}</td>
+        <td className="num">{pct(r.finishRate, 0)}</td>
+        <td className="num">{n0(r.likes)}</td>
+        <td className="num">{n0(r.comments)}</td>
+        <td className="num">{n0(r.shares)}</td>
+        <td className="num">{n0(r.follows)}</td>
+        <td className="num">{n0(r.carts)}</td>
+        <td className="num">{yuanD(div(cost, r.carts), 2)}</td>
+        <td className="num">{n0(r.conversions)}</td>
+        <td className="num">{pct(div(r.conversions, r.clicks) != null ? div(r.conversions, r.clicks)! * 100 : null)}</td>
+        <td className="num">{yuanD(div(cost, r.conversions), 2)}</td>
+        <td className="num">{n0(r.totalOrders)}</td>
+        <td className="num">{yuanInt(gmv)}</td>
+        <td className="num">{yuanD(div(gmv, r.totalOrders), 1)}</td>
+        <td className="num">{roi(div(gmv, cost))}</td>
+        <td className="num">{yuanInt(r.netGmv)}</td>
+        <td className="num roi">
+          <b>{roi(r.netRoi)}</b>
+        </td>
+        <td className="num">{rate(r.refundRate1h)}</td>
+        <td className="num">{yuanInt(r.refundGmv)}</td>
+        <td>
+          {r.phase ? (
+            <span className={`st ${PHASE_TONE[r.phase] ?? ''}`}>
+              <i />
+              {r.phase}
+            </span>
+          ) : (
+            <span className="muted">—</span>
+          )}
+        </td>
+        <td>
+          <Link className="act-link" to={`/p/new?mode=remake&from=${r.jobId}`}>
+            去复刻 ›
+          </Link>
+        </td>
+      </tr>
     );
   };
-  const cell = (r: MaterialRow, key: string) => {
-    switch (key) {
-      case 'standardName':
-        return (
-          <td key={key} className="who">
-            <Link
-              to={`/library/${r.jobId}`}
-              className="gy-cpwho"
-              aria-label={`看成片：${r.standardName ?? r.title}`}
-            >
-              <Thumb coverId={r.coverId} ratio={r.ratio} />
-              <span>
-                <NameCell name={r.standardName} />
-                <small>{r.title}</small>
-              </span>
-            </Link>
-          </td>
-        );
-      case 'productName':
-        return (
-          <td key={key} className="pd">
-            {r.productName ?? '—'}
-          </td>
-        );
-      case 'creator':
-        return <td key={key}>{r.creator ?? '—'}</td>;
-      case 'netRoi':
-        return (
-          <td key={key} className={`n k ${roiTone(r.netRoi)}`}>
-            {roi(r.netRoi)}
-          </td>
-        );
-      case 'overallRoi':
-        return (
-          <td key={key} className="n">
-            {roi(r.overallRoi)}
-          </td>
-        );
-      case 'refundRate1h':
-        return (
-          <td key={key} className={`n ${refundTone(r.refundRate1h)}`}>
-            {rate(r.refundRate1h)}
-          </td>
-        );
-      case 'netSettleRate':
-        return (
-          <td key={key} className="n">
-            {rate(r.netSettleRate)}
-          </td>
-        );
-      case 'netOrders':
-      case 'dataDays':
-        return (
-          <td key={key} className="n">
-            {num(r[key])}
-          </td>
-        );
-      default:
-        return (
-          <td key={key} className="n">
-            {yuan(r[key as 'netGmv'])}
-          </td>
-        );
-    }
-  };
+  const pageNums = Array.from({ length: pages }, (_, i) => i + 1).filter(
+    (n) => n <= 3 || n === pages || Math.abs(n - page) <= 1,
+  );
   return (
     <>
       {onlyJob && (
@@ -393,77 +358,77 @@ function Materials() {
       {q.error && <Notice tone="error">{(q.error as Error).message}</Notice>}
       {q.isPending || !d ? (
         <span className="gy-muted">正在加载…</span>
-      ) : !d.total && !Object.values(filter).some(Boolean) ? (
+      ) : !d.total && !Object.values(filter).some(Boolean) && !P?.totalCost ? (
         <EmptyBoard />
       ) : (
         <>
           <section className="kpi-grid" aria-label="核心指标">
-            {cards.map(([label, value, primary, d2]) => (
-              <div key={label} className="kpi-card">
-                <p className="kpi-label">{label}</p>
-                <p className={`kpi-value num${primary ? ' is-primary' : ''}`}>{value}</p>
-                <div className="kpi-foot">
-                  {d2 != null ? (
-                    <span className={`delta num${d2 >= 0 ? '' : ' is-down'}`}>
-                      <I n={d2 >= 0 ? 'arr-up' : 'arr-down'} />
-                      {d2 >= 0 ? '+' : '−'}
-                      {Math.abs(d2).toFixed(1)}%
-                    </span>
-                  ) : (
-                    <span className="delta num is-flat">—</span>
-                  )}
-                  <span className="delta-note">环比</span>
+            {cards.map(([label, value, primary, d2, unit]) => {
+              // 退款率降了是好事：箭头向下但用正向颜色
+              const good = unit === 'pp' ? (d2 ?? 0) <= 0 : (d2 ?? 0) >= 0;
+              return (
+                <div key={label} className="kpi-card">
+                  <p className="kpi-label">{label}</p>
+                  <p className={`kpi-value num${primary ? ' is-primary' : ''}`}>{value}</p>
+                  <div className="kpi-foot">
+                    {d2 != null ? (
+                      <span className={`delta num${good ? '' : ' is-down'}`}>
+                        <I n={d2 >= 0 ? 'arr-up' : 'arr-down'} />
+                        {d2 >= 0 ? '+' : '−'}
+                        {Math.abs(d2).toFixed(unit === '' ? 2 : 1)}
+                        {unit === '' ? '' : '%'}
+                      </span>
+                    ) : (
+                      <span className="delta num is-flat">—</span>
+                    )}
+                    <span className="delta-note">环比</span>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </section>
           {!onlyJob && d.trend && d.trend.some((t) => t.netRoi != null) && (
             <RoiTrend points={d.trend} />
           )}
           {!onlyJob && d.skus && <SkuOverview items={d.skus} />}
-          <FilterSlot>
-          <FilterBar
-            options={d?.options}
-            right={
-              <a
-                className={`gy-btn secondary xs${d?.total ? '' : ' disabled'}`}
-                href={exportHref}
-                download
-                aria-disabled={!d?.total}
-              >
-                <Download size={13} aria-hidden="true" />
-                导出 CSV
-              </a>
-            }
-          />
-          </FilterSlot>
-          <Card className="gy-pjs">
-            <div className="gy-cptbl-wrap">
-              <table className="gy-cptbl" aria-label="素材明细">
+          <section className="table-card">
+            <div className="qch-scroll">
+              <table className="data-table qch-table" aria-label="素材明细">
                 <thead>
-                  <tr>
-                    <th rowSpan={2}>素材信息</th>
-                    <th rowSpan={2}>商品</th>
-                    <th rowSpan={2}>创作者</th>
-                    <th colSpan={5} className="grp">
-                      净成交口径
+                  <tr className="grp-row">
+                    <th className="sticky-col" rowSpan={2}>
+                      素材信息
                     </th>
-                    <th colSpan={3} className="grp">
-                      整体口径
-                    </th>
-                    <th rowSpan={2} className="n">
-                      数据天数
-                    </th>
+                    <th rowSpan={2}>商品 / SKU</th>
+                    <th colSpan={6}>流量与成本</th>
+                    <th colSpan={2}>播放</th>
+                    <th colSpan={4}>互动</th>
+                    <th colSpan={5}>转化</th>
+                    <th colSpan={4}>成交</th>
+                    <th colSpan={4}>净成交与退款</th>
+                    <th rowSpan={2}>状态</th>
+                    <th rowSpan={2}>操作</th>
                   </tr>
-                  <tr>{COLS.slice(3, 11).map(([k, l]) => head(k, l, 'num'))}</tr>
+                  <tr>
+                    {[
+                      '消耗', '展示数', '点击数', '点击率', '点击成本', '千展成本',
+                      '播放数', '完播率',
+                      '点赞', '评论', '分享', '关注',
+                      '加购数', '加购成本', '转化数', '转化率', '转化成本',
+                      '订单数', '成交金额', '客单价', '支付ROI',
+                      '净成交额', '净ROI', '1h退款率', '退款金额',
+                    ].map((l) => (
+                      <th key={l} className="num">
+                        {l}
+                      </th>
+                    ))}
+                  </tr>
                 </thead>
                 <tbody>
-                  {d.items.map((r) => (
-                    <tr key={r.jobId}>{COLS.map(([k]) => cell(r, k))}</tr>
-                  ))}
+                  {d.items.map(row)}
                   {!d.items.length && (
                     <tr>
-                      <td colSpan={COLS.length} className="gy-muted">
+                      <td colSpan={29} className="muted">
                         没有符合筛选的素材
                       </td>
                     </tr>
@@ -471,37 +436,59 @@ function Materials() {
                 </tbody>
               </table>
             </div>
-            <div className="gy-cppager">
-              <span className="gy-muted">
-                共 {d.total} 条 · 第 {d.page} / {pages} 页
+            <footer className="pager">
+              <span className="pg-meta num">
+                共 {d.total} 条 · 第 {d.total ? (d.page - 1) * d.pageSize + 1 : 0}–
+                {Math.min(d.page * d.pageSize, d.total)} 条
               </span>
-              <span className="gy-row">
-                <Btn
-                  size="xs"
+              <nav className="pg-nav" aria-label="翻页导航">
+                <A
+                  className={`pg-btn${d.page <= 1 ? ' is-disabled' : ''}`}
                   disabled={d.page <= 1}
                   onClick={() => set({ page: String(d.page - 1) })}
                 >
-                  上一页
-                </Btn>
-                <Btn
-                  size="xs"
+                  <I n="chev-l" size="xs" />
+                  <span>上一页</span>
+                </A>
+                {pageNums.map((n, i) => (
+                  <span key={n} style={{ display: 'contents' }}>
+                    {i > 0 && n - pageNums[i - 1] > 1 && <span className="pg-dots">…</span>}
+                    <A
+                      className={`pg-num num${n === d.page ? ' is-active' : ''}`}
+                      pressed={n === d.page}
+                      onClick={() => set({ page: String(n) })}
+                    >
+                      {n}
+                    </A>
+                  </span>
+                ))}
+                <A
+                  className={`pg-btn${d.page >= pages ? ' is-disabled' : ''}`}
                   disabled={d.page >= pages}
                   onClick={() => set({ page: String(d.page + 1) })}
                 >
-                  下一页
-                </Btn>
-              </span>
-            </div>
-            <span className="gy-fine">
-              净成交 = 成交 − 退款。净 ROI ≥ 3 标绿，&lt; 1 标红；1 小时退款率 &gt; 30% 标红。
-            </span>
-          </Card>
+                  <span>下一页</span>
+                  <I n="chev-r" size="xs" />
+                </A>
+              </nav>
+              <div className="pg-right">
+                <span className="pg-size">
+                  {[10, 20, 50].map((n) => (
+                    <A
+                      key={n}
+                      className={`num${n === size ? ' is-active' : ''}`}
+                      pressed={n === size}
+                      onClick={() => set({ size: n === 10 ? '' : String(n) })}
+                    >
+                      {n}
+                    </A>
+                  ))}
+                  <span className="unit">条/页</span>
+                </span>
+              </div>
+            </footer>
+          </section>
         </>
-      )}
-      {d && !d.total && Object.values(filter).some(Boolean) && (
-        <span className="gy-row">
-          <Btn onClick={() => navigate('/library/data/materials')}>看全部</Btn>
-        </span>
       )}
     </>
   );

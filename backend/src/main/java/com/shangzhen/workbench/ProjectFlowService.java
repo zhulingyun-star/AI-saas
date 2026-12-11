@@ -124,7 +124,7 @@ public class ProjectFlowService {
         Map<String,Object> m=new LinkedHashMap<>();
         boolean flow=flowable(p,assets);
         m.put("id",p.id());m.put("name",p.name());m.put("revision",p.revision());m.put("mode",mode(p));m.put("flow",flow);m.put("legacyPath",legacyPath(p));
-        m.put("folderId",folders.get(p.id()));
+        m.put("folderId",folders.get(p.id()));m.put("pinned",Boolean.TRUE.equals(p.config().get("pinned")));
         m.put("product",productCard(assets.get(anchorOf(p)),assets));
         Asset ref=assets.get(referenceId(p));
         m.put("reference",ref==null||!ref.kind().equals("REFERENCE")?null:Map.of("assetId",ref.id(),"name",refNames.getOrDefault(ref.id(),"").isBlank()?ref.name():refNames.get(ref.id())));
@@ -287,6 +287,15 @@ public class ProjectFlowService {
         return items(client,List.of(p)).get(0);
     }
 
+    @Transactional
+    public Map<String,Object> pin(String client,String user,String id,boolean pinned){
+        Project p=s.project(client,id);
+        Map<String,Object> config=new LinkedHashMap<>(p.config());
+        if(pinned) config.put("pinned",true); else config.remove("pinned");
+        s.db.update("UPDATE projects SET config=? WHERE client_id=? AND id=?",s.write(config),client,id);
+        s.audit(client,user,pinned?"置顶项目":"取消置顶",p.name());
+        return items(client,List.of(s.project(client,id))).get(0);
+    }
     @Transactional
     public Map<String,Object> rename(String client,String user,String id,String raw,int revision){
         String name=str(raw).trim();

@@ -275,6 +275,8 @@ export function DzFolderGroup({
   onChanged,
   itemClass = 'side-item',
   variant = 'side',
+  pinned,
+  onPin,
 }: {
   title: string;
   folders: Folder[];
@@ -288,12 +290,18 @@ export function DzFolderGroup({
   itemClass?: string;
   /** gnav：商品库那种「商品导航」——全部、未分类在前，父文件夹带展开箭头，子文件夹是小方块 */
   variant?: 'side' | 'gnav';
+  /** 左栏图钉（设计稿 references--pin）：固定的文件夹排最前、带图钉标记 */
+  pinned?: string[];
+  onPin?: (f: Folder, next: boolean) => void;
 }) {
   const { notify } = useWorkspace();
   const [renaming, setRenaming] = useState<string | null>(null);
   const [creating, setCreating] = useState<{ parentId: string | null } | null>(null);
   const [shut, setShut] = useState<Set<string>>(new Set());
-  const top = folders.filter((f) => !f.parentId);
+  const isPinned = (id: string) => !!pinned?.includes(id);
+  const top = folders
+    .filter((f) => !f.parentId)
+    .sort((a, b) => Number(isPinned(b.id)) - Number(isPinned(a.id)));
   const editable = !!endpoint;
   const gnav = variant === 'gnav';
   if (gnav) itemClass = 'gnav-item';
@@ -348,7 +356,7 @@ export function DzFolderGroup({
       );
     const empty = count(f.id) === 0 && !folders.some((x) => x.parentId === f.id);
     return (
-      <div key={f.id} className="side-fwrap">
+      <div key={f.id} className={`side-fwrap${isPinned(f.id) ? ' is-pinned' : ''}`}>
         <button
           type="button"
           className={`${itemClass}${sub ? (gnav ? ' is-leaf' : ' is-sub') : ''}${current === f.id ? ' is-active' : ''}`}
@@ -379,10 +387,22 @@ export function DzFolderGroup({
             <I n="folder" size={gnav ? 'sm' : undefined} />
           )}
           <span className="lbl">{f.name}</span>
+          {isPinned(f.id) && <I n="pin" size="xs" className="fold-pinned" />}
           <span className="cnt num">{count(f.id)}</span>
         </button>
         {editable && (
           <span className="side-ftools">
+            {onPin && !sub && (
+              <button
+                type="button"
+                aria-label={isPinned(f.id) ? `取消固定 ${f.name}` : `固定 ${f.name}`}
+                aria-pressed={isPinned(f.id)}
+                title={isPinned(f.id) ? '取消固定' : '固定该文件夹'}
+                onClick={() => onPin(f, !isPinned(f.id))}
+              >
+                <I n="pin" size="xs" />
+              </button>
+            )}
             <button
               type="button"
               aria-label={`重命名文件夹 ${f.name}`}

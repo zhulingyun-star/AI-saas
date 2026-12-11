@@ -49,6 +49,11 @@ export interface ProductSpec {
     promoPrice: string;
     promoEnd: string;
     stock: '现货' | '预售' | '缺货';
+    /** 主推规格 / 常规 / 女码 */
+    note?: string;
+    /** 这个规格的图片数、视频数（字符串存的数字） */
+    images?: string;
+    videos?: string;
   }[];
   intro?: string;
   points?: string[];
@@ -188,7 +193,8 @@ export function useRefreshLibrary() {
 /** 需要核对：还没分析、分析失败、分析结果没核对完或已过时 */
 export function needsReview(p: ProductItem) {
   const a = p.info?.analysis;
-  if (!a) return true;
+  // 还没做过分析的是「基础建档」（去 AI 锁形），不算待核对
+  if (!a) return false;
   if (['QUEUED', 'RUNNING'].includes(a.status)) return false;
   if (!a.hasReport) return true;
   return !p.info?.reviewed || !!a.stale;

@@ -54,11 +54,15 @@ export interface RefItem {
   hook?: string | null;
   storyboard: RefBoard;
   usedBy: RefUse[];
+  /** 拆解前就知道的时长（秒） */
+  durationSec?: number | null;
 }
 export interface RefLibrary {
   folders: Folder[];
   references: RefItem[];
   analysisEnabled: boolean;
+  /** 自己固定的文件夹 id */
+  pinnedFolders?: string[];
 }
 export interface RefDetail extends RefItem {
   shotTasks: Record<string, string>;
@@ -86,6 +90,7 @@ export function useReferenceLibrary() {
     folders,
     refs,
     analysisEnabled: !!q.data?.analysisEnabled,
+    pinnedFolders: Array.isArray(q.data?.pinnedFolders) ? q.data.pinnedFolders : [],
     isPending: q.isPending,
     error: q.error,
   };

@@ -1904,3 +1904,11 @@ a.hm-mode:hover .hm-go {
 .view-home .composer.is-compact .ref-slot { display: none; }
 .view-home .composer.is-compact .composer-input { min-height: 44px; max-height: 120px; }
 .view-home .composer.is-compact .mention-row:not(:has(.skill-on)) { display: none; }
+/* 置顶项目（设计稿 .recent-item + .pin-btn）：悬停出图钉，置顶的排在「最近项目」标题之前、浅底、图钉常亮 */
+.view-home .recent-item { position: relative; display: flex; align-items: center; gap: 4px; padding: 0 4px 0 0; }
+.view-home .recent-item .recent-link { flex: 1; min-width: 0; padding: 8px 10px; display: flex; align-items: flex-start; gap: 10px; border-radius: 8px; }
+.view-home .recent-item.is-pinned { background: var(--surface-subtle); border-radius: 8px; }
+.view-home .pin-btn { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--ink-placeholder); opacity: 0; cursor: pointer; flex-shrink: 0; transition: opacity 0.15s var(--ease); }
+.view-home .recent-item:hover .pin-btn { opacity: 1; }
+.view-home .pin-btn:hover { background: var(--surface-hover); color: var(--design-text); }
+.view-home .recent-item.is-pinned .pin-btn { opacity: 1; color: var(--design-primary); }

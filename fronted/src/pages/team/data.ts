@@ -42,6 +42,14 @@ export interface TeamOutput {
   week: number;
   /** 全队最近 7 天调用流水的积分合计 */
   pointsWeek?: number;
+  /** 本周积分消耗最多的一类（例如「视频生成」）和它的占比 % */
+  pointsTopKind?: string | null;
+  pointsTopShare?: number | null;
+  /** 机构积分余额（没设总额度时为空） */
+  pointsBalance?: number | null;
+  /** 本周成片里已交付（可投放）/ 审核中 */
+  weekUsable?: number;
+  weekReviewing?: number;
   total: number;
   top: { username: string; name: string; count: number }[];
   recent: { jobId: string; at: string; by: string | null; client: string; project: string; no: number }[];
@@ -195,6 +203,11 @@ export function when(value?: string | null, empty = '—') {
   if (diff === 0) return `今天 ${hm}`;
   if (diff === 1) return `昨天 ${hm}`;
   return `${d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '-'}${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}`;
+}
+/** 设计稿的固定写法：MM-dd HH:mm（本地时间） */
+export function stamp(value?: string | null, empty = '—') {
+  const d = parse(value);
+  return d ? `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` : empty;
 }
 export function withinDays(value: string | null, days: number) {
   const d = parse(value);

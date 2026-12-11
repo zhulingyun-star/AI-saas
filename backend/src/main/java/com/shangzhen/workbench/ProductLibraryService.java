@@ -146,7 +146,7 @@ public class ProductLibraryService {
                 List<Map<String,String>> rows=new ArrayList<>();
                 if(v instanceof List<?> l) for(Object x:l) if(x instanceof Map<?,?> m) {
                     Map<String,String> row=new LinkedHashMap<>();
-                    for(String f:List.of("spec","sku","price","promoPrice","promoEnd")) row.put(f,text(m.get(f),60));
+                    for(String f:List.of("spec","sku","price","promoPrice","promoEnd","note","images","videos")) row.put(f,text(m.get(f),60)); // note：主推规格 / 常规 / 女码；images、videos：这个规格的素材数
                     String stock=text(m.get("stock"),10);row.put("stock",SPEC_STOCK.contains(stock)?stock:"现货");
                     rows.add(row);
                 }

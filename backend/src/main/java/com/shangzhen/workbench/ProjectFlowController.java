@@ -58,6 +58,9 @@ public class ProjectFlowController {
     @PutMapping("/project-folders/{id}") LibraryFolders.Folder renameFolder(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody FolderRename b){s.access(client,u.getName());return flow.renameFolder(client,u.getName(),id,b.name(),b.revision());}
     @DeleteMapping("/project-folders/{id}") ResponseEntity<Void> deleteFolder(Principal u,@PathVariable String client,@PathVariable String id){s.access(client,u.getName());flow.deleteFolder(client,u.getName(),id);return ResponseEntity.noContent().build();}
     @PutMapping("/projects/{id}/folder") Map<String,Object> move(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Placement b){s.access(client,u.getName());return flow.move(client,u.getName(),id,b.folderId());}
+    public record Pin(boolean pinned) {}
+    /** 置顶项目（首页左栏单独一块）；只改 config.pinned，不动项目版本号 */
+    @PutMapping("/projects/{id}/pin") Map<String,Object> pin(Principal u,@PathVariable String client,@PathVariable String id,@RequestBody Pin b){s.access(client,u.getName());return flow.pin(client,u.getName(),id,b.pinned());}
     @PutMapping("/projects/{id}/name") Map<String,Object> rename(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Rename b){s.access(client,u.getName());return flow.rename(client,u.getName(),id,b.name(),b.revision());}
     @GetMapping("/product-groups/{anchor}/projects") List<Map<String,Object>> productProjects(Principal u,@PathVariable String client,@PathVariable String anchor){s.access(client,u.getName());return flow.productProjects(client,anchor);}
 

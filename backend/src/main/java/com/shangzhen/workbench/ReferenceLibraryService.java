@@ -83,6 +83,7 @@ public class ReferenceLibraryService {
         String display=p==null||p.displayName()==null||p.displayName().isBlank()?a.name():p.displayName();
         m.put("assetId",a.id());m.put("name",display);m.put("fileName",a.name());m.put("mime",a.mime());m.put("sizeBytes",a.sizeBytes());m.put("createdAt",a.createdAt());
         m.put("folderId",p==null?null:p.folderId());m.put("hook",p==null?null:p.hook());
+        Object sec=a.metadata()==null?null:a.metadata().get("durationSec");m.put("durationSec",sec instanceof Number n?n.doubleValue():null); // 还没拆解时的时长（上传时探测或演示数据）
         m.put("storyboard",board==null?board("EMPTY",0,null,""):board);
         m.put("usedBy",usedBy);
         return m;

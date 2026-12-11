@@ -3638,10 +3638,6 @@
 .view-team .role-pill.is-active { box-shadow: var(--design-shadow); }
 /* 资产库卡片：状态徽标挪到封面右上角，让开左上角多选框 */
 .view-assets .card-cover .badge { left: auto; right: 6px; }
-/* 投放台：「导入千川数据」为页面唯一主按钮（黑底实心）；橙色严格留给衰退预警/待核对语义 */
-.view-launch .import-btn { background: var(--design-primary); border-color: var(--design-primary); color: var(--design-surface); }
-.view-launch .import-btn .ic { color: inherit; }
-.view-launch .import-btn:hover { background: var(--design-primary); opacity: 0.88; }
 /* 投放台左栏底部说明 */
 .view-launch .side-foot { margin-top: auto; padding: 10px 4px 0; border-top: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-meta); color: var(--design-text-muted); }
 .view-launch .side-foot b { color: var(--ink-strong); font-size: var(--fs-caption); }

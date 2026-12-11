@@ -10,6 +10,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/clients/{client}")
 public class VideoLibraryController {
+    @org.springframework.beans.factory.annotation.Autowired MediaService media;
     private final Store s;private final VideoLibraryService library;private final PerformanceService perf;private final NamingService naming;private final AnalyticsService analytics;
     public VideoLibraryController(Store s,VideoLibraryService library,PerformanceService perf,NamingService naming,AnalyticsService analytics){this.s=s;this.library=library;this.perf=perf;this.naming=naming;this.analytics=analytics;}
     public record PerfInput(@NotBlank @Size(max=10) String dateFrom,@Size(max=10) String dateTo,Long impressions,Long clicks,Double retain3s,Double finishRate,
@@ -24,7 +25,44 @@ public class VideoLibraryController {
     }
     public record NamingInput(@Size(max=20) String productShort,@Size(max=10) String form,Integer version,@Min(0) int revision) {}
 
-    @GetMapping("/video-library") Map<String,Object> list(Principal u,@PathVariable String client){s.access(client,u.getName());return library.library(client);}
+    @GetMapping("/video-library") Map<String,Object> list(Principal u,@PathVariable String client){
+        s.access(client,u.getName());Map<String,Object> out=library.library(client);
+        // 资产库卡片要的导出状态（V21 job_export_states）和成片文件大小
+        Map<String,String> states=new HashMap<>();Map<String,String> files=new HashMap<>();
+        s.db.query("SELECT job_id,state FROM job_export_states WHERE client_id=?",rs->{states.put(rs.getString(1),rs.getString(2));},client);
+        s.db.query("SELECT id,output_name FROM jobs WHERE client_id=? AND output_name IS NOT NULL",rs->{files.put(rs.getString(1),rs.getString(2));},client);
+        // 资产库左栏「系列 / 商品」：商品档案里的品类（鞋子 / 上衣 / 裤子），按货号和商品主图 id 都能查到
+        Map<String,String> catBySku=new HashMap<>(),catByAnchor=new HashMap<>();
+        java.util.regex.Pattern cat=java.util.regex.Pattern.compile("\"category\"\\s*:\\s*\"([^\"]{1,20})\"");
+        s.db.query("SELECT group_id,spec_json FROM product_profiles WHERE client_id=? AND spec_json IS NOT NULL",rs->{
+            var m=cat.matcher(Objects.toString(rs.getString(2),""));String g=rs.getString(1);
+            if(m.find()&&g!=null&&g.startsWith("sku:")) catBySku.put(g.substring(4),m.group(1));},client);
+        s.db.query("SELECT id,sku FROM assets WHERE client_id=? AND kind='PRODUCT'",rs->{String c=catBySku.get(rs.getString(2));if(c!=null) catByAnchor.put(rs.getString(1),c);},client);
+        out.put("productCategories",catBySku);
+        for(Object o:(List<?>)out.get("videos")) if(o instanceof Map<?,?> raw){
+            @SuppressWarnings("unchecked") Map<String,Object> v=(Map<String,Object>)raw;String id=String.valueOf(v.get("id"));
+            if(v.get("product") instanceof Map<?,?> pr&&pr.get("anchorId")!=null) v.put("category",catByAnchor.get(String.valueOf(pr.get("anchorId"))));
+            v.put("exportState",states.getOrDefault(id,"NONE"));
+            long size=0;try{String f=files.get(id);if(f!=null) size=java.nio.file.Files.size(media.resolve(f));}catch(Exception ignored){}
+            v.put("sizeBytes",size);
+        }
+        return out;
+    }
+    public record ExportMark(@NotNull @Size(max=200) List<@Size(max=36) String> jobIds,@Size(max=10) String state) {}
+    /** 批量导出后把成片标成已导出（或归档）；state 只能是 EXPORTED / ARCHIVED / NONE */
+    @PostMapping("/video-exports") Map<String,Object> markExported(Principal u,@PathVariable String client,@Valid @RequestBody ExportMark b){
+        s.access(client,u.getName());
+        String state=b.state()==null||b.state().isBlank()?"EXPORTED":b.state();
+        if(!Set.of("EXPORTED","ARCHIVED","NONE").contains(state)) throw Store.bad("导出状态无效");
+        int n=0;
+        for(String id:b.jobIds()){
+            if(s.db.queryForObject("SELECT COUNT(*) FROM jobs WHERE client_id=? AND id=?",Integer.class,client,id)==0) continue;
+            s.db.update("DELETE FROM job_export_states WHERE job_id=?",id);
+            if(!state.equals("NONE")) s.db.update("INSERT INTO job_export_states(job_id,client_id,state,updated_by,updated_at) VALUES(?,?,?,?,?)",id,client,state,u.getName(),Store.now());
+            n++;
+        }
+        return Map.of("updated",n);
+    }
     @GetMapping("/video-library/{job}") Map<String,Object> detail(Principal u,@PathVariable String client,@PathVariable String job){s.access(client,u.getName());return library.detail(client,job);}
     @PutMapping("/jobs/{job}/naming") Map<String,Object> naming(Principal u,@PathVariable String client,@PathVariable String job,@Valid @RequestBody NamingInput b){
         s.access(client,u.getName());

@@ -42,6 +42,8 @@ export interface ProjectItem {
   name: string;
   revision: number;
   mode: Mode;
+  /** 首页左栏置顶（config.pinned） */
+  pinned?: boolean;
   flow: boolean;
   legacyPath: string;
   folderId: string | null;

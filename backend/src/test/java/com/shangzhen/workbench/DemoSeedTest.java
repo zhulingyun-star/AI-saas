@@ -47,19 +47,19 @@ class DemoSeedTest {
         // 项目文件夹计数全部非 0（project_profiles.folder_id 关联）
         String lib = mvc.perform(get("/api/clients/"+demoClient+"/project-library").session(demoSess))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertThat(lib).contains("双12主推").contains("鞋类测评").contains("冬季保暖");
+        assertThat(lib).contains("双12爆款").contains("秋冬服饰");
         // 创作方式写成后端认得的字段：没有一个项目落回「其他」（列表显示「快捷制作」）
         assertThat(lib).doesNotContain("\"mode\":\"OTHER\"").contains("\"mode\":\"REMAKE\"").contains("\"mode\":\"STORY\"").contains("\"mode\":\"ONE_CLICK\"");
-        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM project_profiles WHERE client_id=? AND folder_id IS NOT NULL", Integer.class, demoClient)).isEqualTo(6);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM project_profiles WHERE client_id=? AND folder_id IS NOT NULL", Integer.class, demoClient)).isEqualTo(21); // 24 个项目里 3 个未分类
         // 每个演示项目的详情都能打开（出片快照是完整的 Project，不会 500）
         for (String pid : s.db.queryForList("SELECT id FROM projects WHERE client_id=?", String.class, demoClient))
             mvc.perform(get("/api/clients/"+demoClient+"/projects/"+pid+"/flow").session(demoSess)).andExpect(status().isOk());
         // 参考视频库能打开（拆解报告按 Report 结构写），爆款选片 4 条
         mvc.perform(get("/api/clients/"+demoClient+"/reference-library").session(demoSess)).andExpect(status().isOk());
-        mvc.perform(get("/api/clients/"+demoClient+"/hot-picks").session(demoSess)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4));
+        mvc.perform(get("/api/clients/"+demoClient+"/hot-picks").session(demoSess)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(618));
         // 商品库：6 个商品都挂上了建档（品类 / 规格），4 个已锁形
-        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM product_profiles WHERE client_id=? AND spec_json LIKE '%skus%'", Integer.class, demoClient)).isEqualTo(6);
-        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM product_profiles WHERE client_id=? AND reviewed_analysis_at IS NOT NULL", Integer.class, demoClient)).isEqualTo(4);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM product_profiles WHERE client_id=? AND spec_json LIKE '%skus%'", Integer.class, demoClient)).isEqualTo(31);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM product_profiles WHERE client_id=? AND reviewed_analysis_at IS NOT NULL", Integer.class, demoClient)).isEqualTo(21);
         // 投放台：4 张 SKU 卡 + 7 天趋势
         mvc.perform(get("/api/clients/"+demoClient+"/analytics/materials").session(demoSess)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.skus.length()").value(4))
@@ -71,13 +71,20 @@ class DemoSeedTest {
         assertThat(s.db.queryForObject("SELECT COUNT(*) FROM jobs WHERE client_id=? AND output_name IS NOT NULL", Integer.class, demoClient)).isGreaterThan(10);
         // 知识库：6 条黑名单 + 10 条规则 + 10 条热梗
         assertThat(s.db.queryForObject("SELECT COUNT(*) FROM client_guard_words WHERE client_id=?", Integer.class, demoClient)).isEqualTo(6);
-        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM presets WHERE client_id=? AND kind='RULE'", Integer.class, demoClient)).isEqualTo(11);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM presets WHERE client_id=? AND kind='RULE'", Integer.class, demoClient)).isEqualTo(112); // 平台算法 34 + 品牌 40 + 运营 38
         assertThat(s.db.queryForObject("SELECT COUNT(*) FROM client_hot_memes WHERE client_id=?", Integer.class, demoClient)).isEqualTo(10);
         // 知识卡：分类 / 召回 / 级别单独存（preset_meta），正文里不夹「召回」
         assertThat(s.db.queryForObject("SELECT COUNT(*) FROM presets WHERE client_id=? AND content LIKE '%召回%'", Integer.class, demoClient)).isZero();
         assertThat(s.db.queryForList("SELECT DISTINCT category FROM preset_meta WHERE client_id=?", String.class, demoClient)).containsExactlyInAnyOrder("ALGO", "BRAND", "OPS");
         mvc.perform(get("/api/clients/"+demoClient+"/presets").session(demoSess)).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].recalls").value(248)).andExpect(jsonPath("$[0].category").value("ALGO"));
+        // 设计稿各页的关键数字
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM projects WHERE client_id=?", Integer.class, demoClient)).isEqualTo(24);
+        assertThat(s.db.queryForObject("SELECT COUNT(*) FROM assets WHERE client_id=? AND kind='REFERENCE'", Integer.class, demoClient)).isEqualTo(42);
+        assertThat(s.db.queryForObject("SELECT COALESCE(SUM(cost),0) FROM job_performance WHERE client_id=? AND date_from>=?", java.math.BigDecimal.class, demoClient,
+                java.sql.Date.valueOf(java.time.LocalDate.now().minusDays(7))).doubleValue()).isBetween(84600.0, 84640.0);
+        String team = mvc.perform(get("/api/team/members").session(demoSess)).andReturn().getResponse().getContentAsString();
+        assertThat(team).contains("\"pointsWeek\":2650").contains("\"pointsBalance\":12480").contains("\"week\":42");
         // 资产分库计数（模特3 穿搭2 套版1 IP1 声音1）
         assertThat(s.db.queryForObject("SELECT COUNT(*) FROM assets WHERE client_id=? AND kind='MODEL'", Integer.class, demoClient)).isEqualTo(3);
         assertThat(s.db.queryForObject("SELECT COUNT(*) FROM assets WHERE client_id=? AND kind='VOICE'", Integer.class, demoClient)).isEqualTo(1);

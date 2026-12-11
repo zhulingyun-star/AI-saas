@@ -36,6 +36,7 @@ const SKILLS: { key: string; icon: IconName; label: string; to: string; hint: st
     to: '/library/data/materials',
     hint: '千川数据看板',
   },
+  { key: 'd12', icon: 'clap', label: '双12 企划', to: '/p/new', hint: '新建双12 大促项目' },
 ];
 
 interface Hit {
@@ -358,7 +359,7 @@ export default function Assistant({
             className="composer-input"
             aria-label="想找什么"
             value={text}
-            placeholder="查当前客户空间的商品、项目和参考视频，拆解竞品卖点，或输入 @ 引用商品"
+            placeholder="查近 7 天抖音鞋服挂车爆款、拆解竞品卖点，或输入 @ 引用商品与千川投流数据"
             onChange={(e) => {
               setText(e.target.value);
               if (e.target.value.endsWith('@')) setOpen('at');

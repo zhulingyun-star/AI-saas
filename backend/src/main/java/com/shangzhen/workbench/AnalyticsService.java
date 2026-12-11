@@ -53,8 +53,17 @@ public class AnalyticsService {
         +"SUM(CASE WHEN p.net_gmv IS NOT NULL THEN p.gmv END) st_gmv,SUM(CASE WHEN p.gmv IS NOT NULL THEN p.net_gmv END) st_net,"
         +"SUM(CASE WHEN p.gmv IS NOT NULL THEN p.cost END) ov_cost,SUM(CASE WHEN p.cost IS NOT NULL THEN p.gmv END) ov_gmv,"
         +"AVG(p.refund_rate_1h) refund_rate,COUNT(DISTINCT p.date_from) days,MIN(p.date_from) first_day,MAX(p.date_to) last_day";
+    /** MEASURES 加上千川 25 维（要配 FROM_ALL，用到 V21 的 job_performance_ext） */
+    static final String MEASURES_ALL=MEASURES+","
+        // 千川 25 维（V21 job_performance_ext 补齐播放、互动、加购、转化）
+        +"SUM(p.impressions) imps,SUM(p.clicks) clicks,AVG(p.finish_rate) finish,SUM(p.refund_gmv) refund_gmv,"
+        +"SUM(e.plays) plays,SUM(e.likes) likes,SUM(e.comments) comments,SUM(e.shares) shares,SUM(e.follows) follows,SUM(e.carts) carts,SUM(e.conversions) conversions,"
+        // 1 小时退款率按成交金额加权（汇总卡用；各行仍给记录平均）
+        +"SUM(CASE WHEN p.refund_rate_1h IS NOT NULL AND p.gmv IS NOT NULL THEN p.refund_rate_1h*p.gmv END)/NULLIF(SUM(CASE WHEN p.refund_rate_1h IS NOT NULL THEN p.gmv END),0) w_refund,"
+        +"MAX(p.material_name) material_name";
     static final String RATIOS="a.nr_gmv/NULLIF(a.nr_cost,0) net_roi,a.st_net*100/NULLIF(a.st_gmv,0) settle,a.ov_gmv/NULLIF(a.ov_cost,0) overall_roi";
     static final String FROM=" FROM job_performance p LEFT JOIN job_names n ON n.job_id=p.job_id";
+    static final String FROM_ALL=FROM+" LEFT JOIN job_performance_ext e ON e.perf_id=p.id";
     /** 能排序的列（接口参数 → SQL 列名） */
     static final Map<String,String> SORTS=Map.ofEntries(Map.entry("netRoi","net_roi"),Map.entry("netGmv","net_gmv"),Map.entry("netOrders","net_orders"),Map.entry("netSettleRate","settle"),
         Map.entry("refundRate1h","refund_rate"),Map.entry("overallRoi","overall_roi"),Map.entry("totalGmv","gmv"),Map.entry("totalCost","cost"),Map.entry("dataDays","days"),
@@ -72,6 +81,10 @@ public class AnalyticsService {
         m.put("overallRoi",r(row.get("overall_roi"),2));m.put("totalGmv",r(row.get("gmv"),2));m.put("totalCost",r(row.get("cost"),2));m.put("totalOrders",l(row.get("orders")));
         m.put("coupon",r(row.get("coupon"),2));
         m.put("dataDays",l(row.get("days")));m.put("from",day(row.get("first_day")));m.put("to",day(row.get("last_day")));
+        for(String[] k:new String[][]{{"impressions","imps"},{"clicks","clicks"},{"plays","plays"},{"likes","likes"},{"comments","comments"},{"shares","shares"},
+                {"follows","follows"},{"carts","carts"},{"conversions","conversions"}}) m.put(k[0],l(row.get(k[1])));
+        m.put("finishRate",r(row.get("finish"),2));m.put("refundGmv",r(row.get("refund_gmv"),2));m.put("weightedRefundRate1h",r(row.get("w_refund"),2));
+        m.put("materialName",row.get("material_name")==null?null:row.get("material_name").toString());
         return m;
     }
     private static Map<String,Object> lower(Map<String,Object> row){Map<String,Object> m=new HashMap<>();row.forEach((k,v)->m.put(k.toLowerCase(Locale.ROOT),v));return m;}
@@ -94,7 +107,7 @@ public class AnalyticsService {
         m.put("productId",product==null?null:product.get("anchorId"));m.put("productName",product==null?"商品不在了":product.get("name"));
         m.put("coverId",product==null?null:product.get("coverId"));
         m.put("creator",naming==null?null:naming.get("creator"));
-        m.put("ratio",v.get("ratio"));
+        m.put("ratio",v.get("ratio"));m.put("duration",v.get("duration"));
         return m;
     }
 
@@ -104,7 +117,7 @@ public class AnalyticsService {
         String dir="asc".equalsIgnoreCase(str(order))?"ASC":"DESC";
         int pageSize=Math.max(1,Math.min(size<=0?PAGE:size,500));int p=Math.max(1,page);
         Where w=where(client,f);
-        String agg="SELECT p.job_id,MAX(n.standard_name) sname,"+MEASURES+FROM+w.sql()+" GROUP BY p.job_id";
+        String agg="SELECT p.job_id,MAX(n.standard_name) sname,"+MEASURES_ALL+FROM_ALL+w.sql()+" GROUP BY p.job_id";
         Long total=s.db.queryForObject("SELECT COUNT(*) FROM ("+agg+") t",Long.class,w.args().toArray());
         List<Object> args=new ArrayList<>(w.args());args.add(pageSize);args.add((p-1)*pageSize);
         List<Map<String,Object>> rows=s.db.queryForList("SELECT a.*,"+RATIOS+" FROM ("+agg+") a ORDER BY "+col+" "+dir+" NULLS LAST,a.job_id LIMIT ? OFFSET ?",args.toArray());
@@ -114,9 +127,15 @@ public class AnalyticsService {
         rows.forEach(r->need.add(str(lower(r).get("job_id"))));skuRows.forEach(r->need.add(str(lower(r).get("sample"))));need.addAll(productSamples.values());
         Map<String,Map<String,Object>> meta=meta(client,need);
         List<Map<String,Object>> items=new ArrayList<>();
-        for(Map<String,Object> raw:rows){Map<String,Object> x=lower(raw);Map<String,Object> m=material(x.get("job_id").toString(),meta.get(x.get("job_id").toString()));m.putAll(measures(x));items.add(m);}
+        for(Map<String,Object> raw:rows){Map<String,Object> x=lower(raw);String jid=x.get("job_id").toString();Map<String,Object> m=material(jid,meta.get(jid));m.putAll(measures(x));m.put("phase",phase(client,jid,f));m.put("spu",m.get("productId")==null?null:s.db.query("SELECT sku FROM assets WHERE client_id=? AND id=?",(rs,n)->rs.getString(1),client,m.get("productId")).stream().findFirst().orElse(null));m.put("launchedAt",day(s.db.queryForObject("SELECT MIN(date_from) FROM job_performance WHERE client_id=? AND job_id=?",Object.class,client,jid)));items.add(m);}
         Map<String,Object> out=new LinkedHashMap<>();
-        out.put("summary",summary(client,f));out.put("items",items);out.put("total",total==null?0:total);out.put("page",p);out.put("pageSize",pageSize);
+        out.put("summary",summary(client,f));
+        // 环比：筛选了起止日期时，再算紧挨着的上一段同样长的日期
+        if(f.start()!=null&&f.end()!=null){
+            long len=java.time.temporal.ChronoUnit.DAYS.between(f.start(),f.end())+1;
+            out.put("previous",summary(client,new Filter(f.start().minusDays(len),f.start().minusDays(1),f.accountId(),f.product(),f.creator(),f.job())));
+        }
+        out.put("items",items);out.put("total",total==null?0:total);out.put("page",p);out.put("pageSize",pageSize);
         out.put("sort",SORTS.entrySet().stream().filter(e->e.getValue().equals(col)).map(Map.Entry::getKey).findFirst().orElse("netGmv"));out.put("order",dir.toLowerCase(Locale.ROOT));
         out.put("filter",f.view());out.put("options",options(client,productSamples,meta));
         out.put("trend",trend(client,f));out.put("skus",skus(skuRows,meta));
@@ -128,12 +147,12 @@ public class AnalyticsService {
      */
     public List<Map<String,Object>> trend(String client,Filter f){
         Where w=where(client,f);
-        Object lastRaw=s.db.queryForObject("SELECT MAX(p.date_from)"+FROM+w.sql()+" AND p.date_from=p.date_to",Object.class,w.args().toArray());
+        Object lastRaw=s.db.queryForObject("SELECT MAX(p.date_from)"+FROM_ALL+w.sql()+" AND p.date_from=p.date_to",Object.class,w.args().toArray());
         if(lastRaw==null) return List.of();
         LocalDate last=LocalDate.parse(day(lastRaw));
         Map<String,Map<String,Object>> days=new HashMap<>();
         List<Object> args=new ArrayList<>(w.args());args.add(last.minusDays(6));args.add(last);
-        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.date_from d,"+MEASURES+FROM+w.sql()+" AND p.date_from=p.date_to AND p.date_from BETWEEN ? AND ? GROUP BY p.date_from) a",args.toArray())){
+        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.date_from d,"+MEASURES_ALL+FROM_ALL+w.sql()+" AND p.date_from=p.date_to AND p.date_from BETWEEN ? AND ? GROUP BY p.date_from) a",args.toArray())){
             Map<String,Object> y=lower(r);days.put(day(y.get("d")),y);
         }
         List<Map<String,Object>> out=new ArrayList<>();
@@ -148,8 +167,18 @@ public class AnalyticsService {
     /** SKU 投流概览：按商品合计本系统成片的消耗、净成交金额、净成交 ROI（只算本系统做的素材），按净成交金额取前 4 个 */
     private List<Map<String,Object>> skuRows(String client,Filter f){
         Where w=where(client,new Filter(f.start(),f.end(),f.accountId(),null,f.creator(),null));
-        return s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,MAX(p.job_id) sample,"+MEASURES+FROM+w.sql()
+        return s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,MAX(p.job_id) sample,"+MEASURES_ALL+FROM_ALL+w.sql()
             +" AND n.product_anchor IS NOT NULL GROUP BY n.product_anchor) a ORDER BY net_gmv DESC NULLS LAST LIMIT 4",w.args().toArray());
+    }
+    /** 商品建档里的规格行数（SKU 卡副标题「N 个规格」）；没建档是 0 */
+    private int specCount(String anchor){
+        List<String> meta=s.db.queryForList("SELECT metadata FROM assets WHERE id=?",String.class,anchor);
+        if(meta.isEmpty()) return 0;
+        String group=str(s.read(meta.get(0),new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){}).get("productGroupId"));
+        List<String> spec=s.db.queryForList("SELECT p.spec_json FROM product_profiles p JOIN assets a ON a.client_id=p.client_id WHERE a.id=? AND p.group_id=?",String.class,anchor,group);
+        if(spec.isEmpty()) return 0;
+        Object rows=s.read(spec.get(0),new com.fasterxml.jackson.core.type.TypeReference<Map<String,Object>>(){}).get("skus");
+        return rows instanceof List<?> l?l.size():0;
     }
     private List<Map<String,Object>> skus(List<Map<String,Object>> rows,Map<String,Map<String,Object>> meta){
         List<Map<String,Object>> out=new ArrayList<>();
@@ -160,6 +189,7 @@ public class AnalyticsService {
             m.put("productId",x.get("product_anchor"));m.put("productName",product==null?"商品不在了":product.get("name"));
             m.put("coverId",product==null?null:product.get("coverId"));m.put("materialCount",l(x.get("materials")));
             m.put("totalCost",r(x.get("cost"),2));m.put("netGmv",r(x.get("net_gmv"),2));m.put("netRoi",r(x.get("net_roi"),2));
+            m.put("specCount",specCount(str(x.get("product_anchor"))));
             // SKU 卡副标题「SPU-xxx」：商品锚点素材上的货号
             List<String> sku=s.db.queryForList("SELECT sku FROM assets WHERE id=?",String.class,str(x.get("product_anchor")));
             m.put("sku",sku.isEmpty()?"":Objects.toString(sku.get(0),""));
@@ -170,19 +200,41 @@ public class AnalyticsService {
     /** 汇总卡：总消耗、净成交金额、净成交订单、平均净 ROI（= Σ净成交 ÷ Σ消耗）、平均 1 小时退款率、素材数 */
     public Map<String,Object> summary(String client,Filter f){
         Where w=where(client,f);
-        Map<String,Object> x=lower(s.db.queryForMap("SELECT a.*,"+RATIOS+" FROM (SELECT COUNT(DISTINCT p.job_id) materials,"+MEASURES+FROM+w.sql()+") a",w.args().toArray()));
+        Map<String,Object> x=lower(s.db.queryForMap("SELECT a.*,"+RATIOS+" FROM (SELECT COUNT(DISTINCT p.job_id) materials,"+MEASURES_ALL+FROM_ALL+w.sql()+") a",w.args().toArray()));
         Map<String,Object> m=new LinkedHashMap<>();
         m.put("totalCost",r(x.get("cost"),2));m.put("netGmv",r(x.get("net_gmv"),2));m.put("netOrders",l(x.get("net_orders")));
         m.put("avgNetRoi",r(x.get("net_roi"),2));m.put("avgRefundRate1h",r(x.get("refund_rate"),2));m.put("materialCount",l(x.get("materials")));
         m.put("totalGmv",r(x.get("gmv"),2));m.put("overallRoi",r(x.get("overall_roi"),2));m.put("netSettleRate",r(x.get("settle"),2));
         m.put("from",day(x.get("first_day")));m.put("to",day(x.get("last_day")));
+        m.put("weightedRefundRate1h",r(x.get("w_refund"),1)); // 看板卡片显示一位小数，先按一位四舍五入
         return m;
+    }
+    /**
+     * 素材所处阶段（看板「状态」列）：每天「这条素材的净成交 ROI ÷ 同一天全部素材的净成交 ROI」，
+     * 最近 3 天的均值比之前 3 天高 5% 以上「起量中」、低 5% 以上「衰退预警」、其余「稳定」（和大盘一起涨跌不算）；不到 4 天数据就是 null。
+     */
+    private String phase(String client,String job,Filter f){
+        Where mine=where(client,new Filter(f.start(),f.end(),null,null,null,job));
+        Where all=where(client,new Filter(f.start(),f.end(),f.accountId(),f.product(),f.creator(),null));
+        Map<String,Double> market=new HashMap<>();
+        s.db.query("SELECT p.date_from,SUM(p.net_gmv)/NULLIF(SUM(p.cost),0)"+FROM_ALL+all.sql()+" AND p.date_from=p.date_to GROUP BY p.date_from",
+            rs->{double v=rs.getDouble(2);if(!rs.wasNull()) market.put(rs.getString(1),v);},all.args().toArray());
+        List<Double> ratio=new ArrayList<>();
+        s.db.query("SELECT p.date_from,SUM(p.net_gmv)/NULLIF(SUM(p.cost),0)"+FROM_ALL+mine.sql()+" AND p.date_from=p.date_to GROUP BY p.date_from ORDER BY p.date_from DESC LIMIT 6",
+            rs->{double v=rs.getDouble(2);Double m=market.get(rs.getString(1));if(!rs.wasNull()&&m!=null&&m>0) ratio.add(v/m);},mine.args().toArray());
+        if(ratio.size()<4) return null;
+        int k=Math.min(3,ratio.size()-3);
+        double recent=ratio.subList(0,3).stream().mapToDouble(Double::doubleValue).average().orElse(0);
+        double before=ratio.subList(3,3+k).stream().mapToDouble(Double::doubleValue).average().orElse(0);
+        if(before<=0) return null;
+        double change=(recent-before)/before;
+        return change>0.05?"起量中":change<-0.05?"衰退预警":"稳定";
     }
     /** 筛选下拉：账户、商品、创作者（只列出有数据的商品和创作者） */
     /** 有数据的商品，每个取一条成片（用来拿商品名） */
     private Map<String,String> productSamples(String client){
         Map<String,String> out=new LinkedHashMap<>();
-        s.db.query("SELECT n.product_anchor,MIN(p.job_id)"+FROM+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL) AND n.product_anchor IS NOT NULL GROUP BY n.product_anchor ORDER BY n.product_anchor",rs->{out.put(rs.getString(1),rs.getString(2));},client);
+        s.db.query("SELECT n.product_anchor,MIN(p.job_id)"+FROM_ALL+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL) AND n.product_anchor IS NOT NULL GROUP BY n.product_anchor ORDER BY n.product_anchor",rs->{out.put(rs.getString(1),rs.getString(2));},client);
         return out;
     }
     private Map<String,Object> options(String client,Map<String,String> productSamples,Map<String,Map<String,Object>> meta){
@@ -190,7 +242,7 @@ public class AnalyticsService {
         o.put("accounts",accounts.list(client).stream().map(a->Map.of("id",a.id(),"name",a.name(),"advertiserId",a.advertiserId())).toList());
         Map<String,String> products=new LinkedHashMap<>(),creators=new LinkedHashMap<>();
         productSamples.forEach((a,job)->{Map<String,Object> v=meta.get(job);if(v!=null&&v.get("product") instanceof Map<?,?> pm) products.put(a,str(pm.get("name")));});
-        s.db.query("SELECT DISTINCT n.creator_user,n.creator_name"+FROM+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL) AND n.creator_user IS NOT NULL ORDER BY n.creator_user",rs->{
+        s.db.query("SELECT DISTINCT n.creator_user,n.creator_name"+FROM_ALL+" WHERE p.client_id=? AND (p.cost IS NOT NULL OR p.gmv IS NOT NULL) AND n.creator_user IS NOT NULL ORDER BY n.creator_user",rs->{
             creators.putIfAbsent(rs.getString(1),str(rs.getString(2)));
         },client);
         o.put("products",products.entrySet().stream().map(e->Map.of("id",e.getKey(),"name",e.getValue())).toList());
@@ -201,7 +253,7 @@ public class AnalyticsService {
     // ---------- 商品维度：只给素材数和素材合计净成交（商品整体 ROI 混了不是本系统做的素材，不展示） ----------
     public Map<String,Object> products(String client,Filter f){
         Where w=where(client,new Filter(f.start(),f.end(),f.accountId(),null,f.creator(),null));
-        List<Map<String,Object>> rows=s.db.queryForList("SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,SUM(p.net_gmv) net_gmv,MAX(p.job_id) sample"+FROM+w.sql()+" GROUP BY n.product_anchor ORDER BY net_gmv DESC NULLS LAST",w.args().toArray());
+        List<Map<String,Object>> rows=s.db.queryForList("SELECT n.product_anchor,COUNT(DISTINCT p.job_id) materials,SUM(p.net_gmv) net_gmv,MAX(p.job_id) sample"+FROM_ALL+w.sql()+" GROUP BY n.product_anchor ORDER BY net_gmv DESC NULLS LAST",w.args().toArray());
         Map<String,Map<String,Object>> meta=meta(client,rows.stream().map(r->str(lower(r).get("sample"))).toList());
         List<Map<String,Object>> items=new ArrayList<>();
         for(Map<String,Object> raw:rows){
@@ -222,8 +274,8 @@ public class AnalyticsService {
         if(f.start()!=null){on.append(" AND p.date_from>=?");args.add(f.start());}
         if(f.end()!=null){on.append(" AND p.date_to<=?");args.add(f.end());}
         args.add(client);
-        List<Map<String,Object>> rows=s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT q.id,COUNT(DISTINCT p.job_id) materials,"+MEASURES
-            +" FROM qianchuan_accounts q LEFT JOIN job_performance p ON p.account_id=q.id"+on+" WHERE q.client_id=? AND q.status<>'DELETED' GROUP BY q.id) a",args.toArray());
+        List<Map<String,Object>> rows=s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT q.id,COUNT(DISTINCT p.job_id) materials,"+MEASURES_ALL
+            +" FROM qianchuan_accounts q LEFT JOIN job_performance p ON p.account_id=q.id"+on+" LEFT JOIN job_performance_ext e ON e.perf_id=p.id"+" WHERE q.client_id=? AND q.status<>'DELETED' GROUP BY q.id) a",args.toArray());
         Map<String,Map<String,Object>> byId=new HashMap<>();for(Map<String,Object> r:rows){Map<String,Object> x=lower(r);byId.put(x.get("id").toString(),x);}
         String clientName=s.db.queryForObject("SELECT name FROM clients WHERE id=?",String.class,client);
         List<Map<String,Object>> items=new ArrayList<>();
@@ -246,13 +298,13 @@ public class AnalyticsService {
         Map<String,Object> out=new LinkedHashMap<>();
         out.put("hasData",has);
         if(!has) return out;
-        Map<String,Object> x=lower(s.db.queryForMap("SELECT a.*,"+RATIOS+" FROM (SELECT "+MEASURES+FROM+w.sql()+") a",w.args().toArray()));
+        Map<String,Object> x=lower(s.db.queryForMap("SELECT a.*,"+RATIOS+" FROM (SELECT "+MEASURES_ALL+FROM_ALL+w.sql()+") a",w.args().toArray()));
         out.put("summary",measures(x));
         // 最近 7 天（截至最后一天有数据的日期）每天的净成交 ROI；只用按天的记录，没数据的天是 null
         LocalDate last=LocalDate.parse(measures(x).get("to").toString());
         Map<String,Map<String,Object>> days=new HashMap<>();
         List<Object> args=new ArrayList<>(w.args());args.add(last.minusDays(6));args.add(last);
-        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.date_from d,"+MEASURES+FROM+w.sql()+" AND p.date_from=p.date_to AND p.date_from BETWEEN ? AND ? GROUP BY p.date_from) a",args.toArray())){
+        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.date_from d,"+MEASURES_ALL+FROM_ALL+w.sql()+" AND p.date_from=p.date_to AND p.date_from BETWEEN ? AND ? GROUP BY p.date_from) a",args.toArray())){
             Map<String,Object> y=lower(r);days.put(day(y.get("d")),y);
         }
         List<Map<String,Object>> trend=new ArrayList<>();
@@ -269,7 +321,7 @@ public class AnalyticsService {
     List<Map<String,Object>> perJob(String client){
         Where w=where(client,new Filter(null,null,null,null,null,null));
         List<Map<String,Object>> out=new ArrayList<>();
-        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.job_id,"+MEASURES+FROM+w.sql()+" GROUP BY p.job_id) a",w.args().toArray())){
+        for(Map<String,Object> r:s.db.queryForList("SELECT a.*,"+RATIOS+" FROM (SELECT p.job_id,"+MEASURES_ALL+FROM_ALL+w.sql()+" GROUP BY p.job_id) a",w.args().toArray())){
             Map<String,Object> x=lower(r);Map<String,Object> m=measures(x);m.put("jobId",x.get("job_id"));out.add(m);
         }
         return out;

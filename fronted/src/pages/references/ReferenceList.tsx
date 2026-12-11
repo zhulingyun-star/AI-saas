@@ -40,11 +40,12 @@ const mmss = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
 /** 爆款卡片网格（设计稿 hot-grid）：抖音 / 蝉妈妈按来源筛，其余按热度排；没有收录时说明还没接入榜单 */
-function HotPicks({ rank, picks }: { rank: string; picks: HotPick[] }) {
-  const { client } = useWorkspace();
-  const shown = picks
+const filterPicks = (rank: string, picks: HotPick[]) =>
+  picks
     .filter((p) => (rank === '抖音' || rank === '蝉妈妈' ? p.source.startsWith(rank) : true))
     .sort((a, b) => (rank === '带货爆款' ? 0 : b.heat - a.heat));
+function HotPicks({ rank, shown }: { rank: string; shown: HotPick[] }) {
+  const { client } = useWorkspace();
   if (!shown.length)
     return (
       <div className="hot-empty">
@@ -57,9 +58,6 @@ function HotPicks({ rank, picks }: { rank: string; picks: HotPick[] }) {
     );
   return (
     <section className="hot-sec" aria-label="爆款选片">
-      {shown.some((p) => p.sample) && (
-        <p className="hot-sample">示例数据 · 带货榜单接入前为人工收录的演示条目</p>
-      )}
       <div className="hot-grid">
         {shown.map((p) => (
           <article key={p.id} className="hot-card" data-src={p.source.split('·')[0]}>
@@ -94,7 +92,7 @@ export default function ReferenceList() {
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const { folders, refs, analysisEnabled, isPending, error } = useReferenceLibrary();
+  const { folders, refs, analysisEnabled, pinnedFolders, isPending, error } = useReferenceLibrary();
   const hotPicks = useQuery({
     queryKey: [client.id, 'hot-picks'],
     queryFn: () => request<HotPick[]>(`/clients/${client.id}/hot-picks`),
@@ -125,7 +123,12 @@ export default function ReferenceList() {
     (r) => !q || `${r.name} ${r.fileName} ${r.hook ?? ''}`.toLowerCase().includes(q),
   );
   const size = SIZES.includes(Number(params.get('size'))) ? Number(params.get('size')) : SIZES[0];
-  const page = useListPage(rows, size);
+  const page0 = useListPage(rows, size);
+  // 爆款选片视图：翻页翻的是爆款卡片（设计稿「共 618 条 · 第 1–12 条」），下面「我的参考视频」只列最近 3 条
+  const hotRows = filterPicks(rank, hotPicks.data ?? []);
+  const hotPage = useListPage(hotRows, size);
+  const page = mine ? page0 : { ...page0, rows: rows.slice(0, 3) };
+  const pg = mine ? page0 : hotPage;
   const list = useListNavigation(!isPending);
   const title = !mine
     ? '爆款选片'
@@ -237,7 +240,7 @@ export default function ReferenceList() {
           </span>
           <span className="ref-cell">{folderPath(folders, r.folderId)}</span>
           <span className="ref-cell num">
-            {r.storyboard.duration ? `${Math.round(r.storyboard.duration)}s` : '—'}
+            {(r.storyboard.duration || r.durationSec) ? `${Math.round(r.storyboard.duration || r.durationSec || 0)}s` : '—'}
           </span>
           <span className="ref-cell">{stPill(r)}</span>
           <span className="ref-cell num" title={usedText(r)}>
@@ -254,30 +257,30 @@ export default function ReferenceList() {
       {!page.rows.length && <div className="ref-row is-empty">{empty}</div>}
     </div>
   );
-  const pager = !!rows.length && (
+  const pager = !!pg.count && (
     <nav className="pager" aria-label="翻页">
       <span className="pager-total num">
-        共 {page.count} 条 · 第 {page.start + 1}–{page.end} 条
+        共 {pg.count} 条 · 第 {pg.start + 1}–{pg.end} 条
       </span>
       <div className="pager-pages">
         <A
           className="pg-item pg-nav"
           label="上一页"
-          disabled={page.page <= 1}
-          onClick={() => page.go(page.page - 1)}
+          disabled={pg.page <= 1}
+          onClick={() => pg.go(pg.page - 1)}
         >
           <I n="chev-l" size="sm" />
         </A>
-        {Array.from({ length: page.pages }, (_, i) => i + 1)
-          .filter((n) => n === 1 || n === page.pages || Math.abs(n - page.page) <= 1)
+        {Array.from({ length: pg.pages }, (_, i) => i + 1)
+          .filter((n) => n === 1 || n === pg.pages || Math.abs(n - pg.page) <= 1)
           .map((n, i, arr) => (
             <span key={n} style={{ display: 'contents' }}>
               {i > 0 && n - arr[i - 1] > 1 && <span className="pg-ellipsis">…</span>}
               <A
-                className={`pg-item num${n === page.page ? ' is-active' : ''}`}
+                className={`pg-item num${n === pg.page ? ' is-active' : ''}`}
                 label={`第 ${n} 页`}
-                pressed={n === page.page}
-                onClick={() => page.go(n)}
+                pressed={n === pg.page}
+                onClick={() => pg.go(n)}
               >
                 {n}
               </A>
@@ -286,8 +289,8 @@ export default function ReferenceList() {
         <A
           className="pg-item pg-nav"
           label="下一页"
-          disabled={page.page >= page.pages}
-          onClick={() => page.go(page.page + 1)}
+          disabled={pg.page >= pg.pages}
+          onClick={() => pg.go(pg.page + 1)}
         >
           <I n="chev-r" size="sm" />
         </A>
@@ -396,6 +399,13 @@ export default function ReferenceList() {
               unfiled={refs.filter((r) => !r.folderId).length}
               endpoint={`/clients/${client.id}/reference-folders`}
               onChanged={refresh}
+              pinned={pinnedFolders}
+              onPin={(f, next) =>
+                void put(`/clients/${client.id}/reference-folders/${f.id}/pin`, { pinned: next })
+                  .then(refresh)
+                  .then(() => notify(next ? `已固定「${f.name}」` : `已取消固定「${f.name}」`))
+                  .catch((e: Error) => notify(e.message))
+              }
             />
           </nav>
         </aside>
@@ -453,7 +463,7 @@ export default function ReferenceList() {
           {!mine && (
             <>
               <HotMemes />
-              <HotPicks rank={rank} picks={hotPicks.data ?? []} />
+              <HotPicks rank={rank} shown={hotPage.rows} />
               <section className="mine-sec">
                 <div className="mine-head">
                   <b className="mine-title">我的参考视频</b>

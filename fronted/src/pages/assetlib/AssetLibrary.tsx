@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { del, fileUrl, jobUrl, request } from '../../api';
+import { del, fileUrl, jobUrl, post, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import type { Asset } from '../../types';
 import { I, type IconName } from '../../dz/Icon';
@@ -82,13 +82,19 @@ export default function AssetLibrary() {
     queryKey: [client.id, 'favorites'],
     queryFn: () => request<string[]>(`/clients/${client.id}/favorites`),
   });
-  const voiceCount = (assets.data ?? []).filter((a) => a.kind === 'VOICE').length;
+  const kindCount = (k: string) => (assets.data ?? []).filter((a) => a.kind === k).length;
+  const voiceCount = kindCount('VOICE');
   const counts: Partial<Record<LibTab, number>> = {
     all: videos.videos.length + (assets.data?.length ?? 0),
     production: videos.videos.length,
     uploads: assets.data?.length ?? 0,
     favorites: favorites.data?.length ?? 0,
     voices: voiceCount,
+    templates: kindCount('TEMPLATE'),
+    models: kindCount('MODEL'),
+    outfits: kindCount('GARMENT'),
+    scenes: kindCount('SCENE'),
+    ip: kindCount('IP'),
   };
   const set = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams();
@@ -110,6 +116,7 @@ export default function AssetLibrary() {
       ) : (
       <AllGrid
         videos={videos.videos}
+        categories={videos.categories}
         assets={assets.data ?? []}
         pending={videos.isPending || assets.isPending}
         error={videos.query.error ?? assets.error}
@@ -194,7 +201,13 @@ function SideTree({
 }: {
   total: number;
   groupTitle: string;
-  groups: { key: string; label: string; count: number; icon: IconName }[];
+  groups: {
+    key: string;
+    label: string;
+    count: number;
+    icon: IconName;
+    children?: { key: string; label: string; count: number }[];
+  }[];
   current: string;
   onSelect: (key: string) => void;
 }) {
@@ -238,7 +251,28 @@ function SideTree({
               <span className="lbl">{g.label}</span>
               <span className="cnt num">{g.count}</span>
             </button>
-          ))}
+          )).flatMap((el, i) => {
+            const kids = groups[i].children;
+            if (!kids?.length) return [el];
+            return [
+              el,
+              <div key={`${groups[i].key}-sub`} className="tree-sub">
+                {kids.map((c) => (
+                  <button
+                    key={c.key}
+                    type="button"
+                    className={`tree-item${current === c.key ? ' is-active' : ''}`}
+                    aria-current={current === c.key ? 'true' : undefined}
+                    title={c.label}
+                    onClick={() => onSelect(c.key)}
+                  >
+                    <span className="lbl">{c.label}</span>
+                    <span className="cnt num">{c.count}</span>
+                  </button>
+                ))}
+              </div>,
+            ];
+          })}
       </nav>
     </aside>
   );
@@ -658,11 +692,13 @@ function TaskView({ videos, pending }: { videos: VideoItem[]; pending: boolean }
 /** 全部（设计稿 lib-all）：成片 + 上传素材合并成一张网格；左栏素材分类，右边类型胶囊 + 批量导出 + AI 处理入口 */
 function AllGrid({
   videos,
+  categories,
   assets,
   pending,
   error,
 }: {
   videos: VideoItem[];
+  categories: Record<string, string>;
   assets: Asset[];
   pending: boolean;
   error: unknown;
@@ -670,7 +706,8 @@ function AllGrid({
   const { client, notify } = useWorkspace();
   const navigate = useNavigate();
   const [group, setGroup] = useState('all');
-  const [kind, setKind] = useState<'全部' | '视频' | '图片'>('全部');
+  const [kind, setKind] = useState<'全部' | '视频' | '图片' | '未导出' | '已导出' | '已归档'>('全部');
+  const refreshVideos = useQueryClient();
   const [picked, setPicked] = useState<string[]>([]);
   const [aiTool, setAiTool] = useState<'' | '去水印' | '混剪'>('');
   type Row = { type: 'video'; v: VideoItem } | { type: 'asset'; a: Asset };
@@ -681,23 +718,57 @@ function AllGrid({
     ],
     [videos, assets],
   );
-  const groupOf = (r: Row) =>
-    r.type === 'video' ? r.v.product?.name || '没选商品' : kindLabel(r.a.kind);
+  // 左栏「系列 / 商品」（设计稿：鞋类 › Air Force 1 / Jordan 1 Low，上衣，裤子，场景）：成片和商品图按品类分，商品成片再按商品分
+  const CAT_LABEL: Record<string, string> = { 鞋子: '鞋类' };
+  const catOf = (r: Row) => {
+    const c = r.type === 'video' ? r.v.category : r.a.kind === 'PRODUCT' ? categories[r.a.sku] : null;
+    return c ? (CAT_LABEL[c] ?? c) : r.type === 'video' ? '没选商品' : '场景';
+  };
+  const shortName = (n: string) =>
+    n.replace(/^Nike\s+/, '').replace(/^Air Jordan/, 'Jordan').replace(/\s*'07$/, '');
+  const productOf = (r: Row) => (r.type === 'video' && r.v.product?.name ? shortName(r.v.product.name) : null);
   const groups = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const r of allRows) m.set(groupOf(r), (m.get(groupOf(r)) ?? 0) + 1);
-    return [...m].map(([label, count]) => ({
-      key: label,
-      label,
-      count,
-      icon: (videos.some((v) => v.product?.name === label) ? 'box' : 'folder') as IconName,
-    }));
+    const m = new Map<string, { count: number; kids: Map<string, number> }>();
+    for (const r of allRows) {
+      const c = catOf(r);
+      const g = m.get(c) ?? { count: 0, kids: new Map() };
+      g.count++;
+      const p = productOf(r);
+      if (p) g.kids.set(p, (g.kids.get(p) ?? 0) + 1);
+      m.set(c, g);
+    }
+    return [...m]
+      .sort((a, b) => Number(a[0] === '场景') - Number(b[0] === '场景') || b[1].count - a[1].count)
+      .map(([label, g]) => ({
+        key: `c:${label}`,
+        label,
+        count: g.count,
+        icon: (label === '场景' ? 'tag' : 'folder') as IconName,
+        // 设计稿只把鞋类展开到商品；子项只列成片最多的两个商品
+        children:
+          label === '鞋类'
+            ? [...g.kids]
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 2)
+                .map(([n, c]) => ({ key: `p:${n}`, label: n, count: c }))
+            : undefined,
+      }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allRows]);
+  }, [allRows, categories]);
+  const inGroupOf = (r: Row) =>
+    group === 'all' ||
+    (group.startsWith('c:') ? `c:${catOf(r)}` === group : `p:${productOf(r)}` === group);
   const isVideoRow = (r: Row) => r.type === 'video' || isVideo(r.a);
-  const inGroup = allRows.filter((r) => group === 'all' || groupOf(r) === group);
-  const rows = inGroup.filter(
-    (r) => kind === '全部' || (kind === '视频' ? isVideoRow(r) : !isVideoRow(r)),
+  const inGroup = allRows.filter(inGroupOf);
+  const EXPORT: Record<string, string> = { 未导出: 'NONE', 已导出: 'EXPORTED', 已归档: 'ARCHIVED' };
+  const rows = inGroup.filter((r) =>
+    kind === '全部'
+      ? true
+      : kind === '视频'
+        ? isVideoRow(r)
+        : kind === '图片'
+          ? !isVideoRow(r)
+          : r.type === 'video' && (r.v.exportState ?? 'NONE') === EXPORT[kind],
   );
   const paged = usePaged(rows);
   const keyOf = (r: Row) => (r.type === 'video' ? `v-${r.v.id}` : `a-${r.a.id}`);
@@ -724,6 +795,12 @@ function AllGrid({
       a.remove();
     }
     notify(`开始下载 ${hrefs.length} 个素材`);
+    // 成片导出后打上「已导出」角标
+    const jobIds = picked.filter((k) => k.startsWith('v-')).map((k) => k.slice(2));
+    if (jobIds.length)
+      void post(`/clients/${client.id}/video-exports`, { jobIds, state: 'EXPORTED' })
+        .then(() => refreshVideos.invalidateQueries({ queryKey: [client.id, 'video-library'] }))
+        .catch((e: Error) => notify(e.message));
     setPicked([]);
   };
   const counts = {
@@ -754,7 +831,7 @@ function AllGrid({
       <main className="main">
         <div className="toolbar">
           <nav className="type-pills" aria-label="类型筛选">
-            {(['全部', '视频', '图片'] as const).map((s) => (
+            {(['全部', '视频', '图片', '未导出', '已导出', '已归档'] as const).map((s) => (
               <A
                 key={s}
                 className={`type-pill${kind === s ? ' is-active' : ''}`}
@@ -765,7 +842,7 @@ function AllGrid({
                 }}
               >
                 <span>{s}</span>
-                {s !== '全部' && <span className="cnt num">{counts[s]}</span>}
+                {(s === '视频' || s === '图片') && <span className="cnt num">{counts[s]}</span>}
               </A>
             ))}
           </nav>
@@ -788,8 +865,9 @@ function AllGrid({
           {paged.rows.map((r) => {
             if (r.type === 'video') {
               const v = r.v;
-              const [label, tone] = reviewState(v);
               const title = v.standardName || videoName(v);
+              const exp = v.exportState ?? 'NONE';
+              const expLabel = exp === 'EXPORTED' ? '已导出' : exp === 'ARCHIVED' ? '已归档' : '未导出';
               return (
                 <article key={keyOf(r)} className="asset-card">
                   <div className="card-cover">
@@ -806,9 +884,11 @@ function AllGrid({
                     ) : (
                       <span className="cover-none" />
                     )}
-                    <span className={`badge ${badgeOf(tone, label)}`}>
-                      {label !== '待审片' && label !== '出片中' && <i className="dot" />}
-                      {label}
+                    <span
+                      className={`badge ${exp === 'EXPORTED' ? 'badge-exported' : exp === 'ARCHIVED' ? 'badge-archived' : 'badge-pending'}`}
+                    >
+                      {exp !== 'NONE' && <i className="dot" />}
+                      {expLabel}
                     </span>
                     {v.duration > 0 && <span className="duration num">{clock(v.duration)}</span>}
                   </div>
@@ -824,7 +904,7 @@ function AllGrid({
                     <span className="card-meta">
                       <span>{v.naming?.creator || MODE_LABEL[v.mode] || '成片'}</span>
                       <span className="sep">·</span>
-                      <span className="num">{v.ratio}</span>
+                      <span className="num">{v.sizeBytes ? mb(v.sizeBytes) : v.ratio}</span>
                       <span className="sep">·</span>
                       <span>{day(v.createdAt)}</span>
                     </span>
@@ -833,11 +913,15 @@ function AllGrid({
               );
             }
             const a = r.a;
+            const ip = a.kind === 'IP';
+            const meta = a.metadata ?? {};
             return (
               <article key={keyOf(r)} className="asset-card">
-                <div className="card-cover">
+                <div className={`card-cover${ip ? ' ip-cover' : ''}`}>
                   {pickBox(keyOf(r), a.name)}
-                  {isVideo(a) ? (
+                  {ip ? (
+                    <span className="ip-mark">{String(meta.ipName ?? a.name.split(' ')[0])}</span>
+                  ) : isVideo(a) ? (
                     <video
                       src={`${fileUrl(client.id, a.id)}#t=0.5`}
                       preload="metadata"
@@ -850,8 +934,9 @@ function AllGrid({
                     <span className="cover-none" />
                   )}
                   <span className="badge badge-type">
-                    {isVideo(a) ? '视频' : a.mime.startsWith('image/') ? '图片' : '文件'} ·{' '}
-                    {kindLabel(a.kind)}
+                    {ip
+                      ? 'IP 库 · 角色'
+                      : `${isVideo(a) ? '视频' : a.mime.startsWith('image/') ? '图片' : '文件'} · ${kindLabel(a.kind)}`}
                   </span>
                 </div>
                 <a
@@ -865,7 +950,11 @@ function AllGrid({
                     {a.name}
                   </b>
                   <span className="card-meta">
-                    <span className="num">{mb(a.sizeBytes)}</span>
+                    {ip && meta.owner ? <span>{String(meta.owner)}</span> : null}
+                    {ip && meta.owner ? <span className="sep">·</span> : null}
+                    <span className="num">
+                      {ip && meta.variants ? `${String(meta.variants)} 套设定` : mb(a.sizeBytes)}
+                    </span>
                     <span className="sep">·</span>
                     <span>{day(a.createdAt)}</span>
                   </span>
