@@ -7934,3 +7934,68 @@
 .gy-cptbl th.grp { text-align: center; color: var(--gy-meta); font-weight: 500; border-bottom: 1px solid var(--gy-hair); }
 /* 资产库声音卡 */
 .sl-img audio { width: 100%; height: 100%; min-height: 96px; background: var(--gy-sunken, #f1ede7); }
+
+/* 选择商品弹窗：卡片是 <button>，Chrome 里 button 做 grid 时 aspect-ratio 的方图那一行会被算成 0 高，
+   卡片塌成 24px、内容叠到下一行。改成纵向 flex + padding 撑出的正方形图，高度不再依赖 aspect-ratio */
+.gy-pk-grid { grid-auto-rows: max-content; }
+.gy-new .gy-pkc:not(.new) { display: flex; flex-direction: column; align-items: stretch; height: auto; }
+.gy-pkc .gy-pkim { position: relative; width: 100%; height: 0; padding-bottom: 100%; aspect-ratio: auto; flex: none; background: #f6f4f0; }
+.gy-pkc .gy-pkim img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.gy-pkc small { display: block; }
+.gy-pkc small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ===== 新建项目（设计稿 view-project-new：居中单卡片 + 字段行）===== */
+.gy-project-new { padding: 0; }
+.gy-project-new .pn-wrap { max-width: 680px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-direction: column; gap: 14px; }
+.gy-project-new .pn-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; font-size: var(--fs-caption, 13px); color: var(--ink-secondary, #6b6b7b); cursor: pointer; }
+.gy-project-new .pn-back:hover { color: var(--design-text, #0f0f24); }
+.gy-project-new .pn-card { background: var(--design-surface, #fff); border: 1px solid var(--design-border, #e7e5ef); border-radius: 16px; box-shadow: var(--design-shadow, 0 1px 2px rgba(15,15,36,.04)); padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.gy-project-new .pn-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 2px; }
+.gy-project-new .pn-head h1 { font-size: var(--fs-h1, 22px); font-weight: 600; letter-spacing: -0.01em; color: var(--design-text, #0f0f24); margin: 0; }
+.gy-project-new .pn-head small { font-size: var(--fs-meta, 12px); color: var(--design-text-muted, #8a8a99); }
+.gy-project-new .pn-field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.gy-project-new .pn-field > label, .gy-project-new .pn-label { font-size: var(--fs-th, 12px); font-weight: 500; color: var(--design-text-muted, #8a8a99); }
+.gy-project-new .pn-label small, .gy-project-new .pn-sublabel small { font-weight: 400; margin-left: 6px; color: var(--ink-placeholder, #a8a8b5); }
+.gy-project-new .pn-hint { font-size: var(--fs-meta, 12px); color: var(--design-text-muted, #8a8a99); }
+.gy-project-new .pn-input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--design-border, #e7e5ef); border-radius: 10px; background: var(--design-surface, #fff); font: inherit; font-size: var(--fs-body, 14px); color: var(--design-text, #0f0f24); outline: none; transition: border-color .15s var(--ease); }
+.gy-project-new .pn-input::placeholder { color: var(--ink-placeholder, #a8a8b5); }
+.gy-project-new .pn-input:focus { border-color: var(--design-primary, #0f0f24); }
+.gy-project-new .pn-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gy-project-new .pn-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border: 1px solid var(--design-border, #e7e5ef); border-radius: 10px; background: var(--design-surface, #fff); text-align: left; cursor: pointer; font: inherit; color: var(--ink-secondary, #6b6b7b); transition: border-color .15s var(--ease), background .15s var(--ease); }
+.gy-project-new .pn-opt:hover { border-color: var(--ink-placeholder, #a8a8b5); }
+.gy-project-new .pn-opt.is-on { border-color: var(--design-primary, #0f0f24); background: var(--surface-subtle, #f6f5fa); color: var(--design-text, #0f0f24); }
+.gy-project-new .pn-opt-top { display: flex; align-items: center; gap: 6px; width: 100%; }
+.gy-project-new .pn-opt-top b { font-size: var(--fs-caption, 13px); font-weight: 500; }
+.gy-project-new .pn-opt small { font-size: var(--fs-micro, 11px); color: var(--design-text-muted, #8a8a99); }
+.gy-project-new .pn-tag { margin-left: auto; font-size: 10px; line-height: 16px; padding: 0 6px; border-radius: 999px; background: var(--design-primary, #0f0f24); color: var(--design-surface, #fff); }
+.gy-project-new .pn-picker { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border: 1px dashed var(--design-border, #e7e5ef); border-radius: 10px; background: transparent; font: inherit; font-size: var(--fs-td, 13px); color: var(--ink-secondary, #6b6b7b); cursor: pointer; text-align: left; transition: border-color .15s var(--ease), color .15s var(--ease); }
+.gy-project-new .pn-picker span { flex: 1; }
+.gy-project-new .pn-picker:hover { border-color: var(--ink-placeholder, #a8a8b5); color: var(--design-text, #0f0f24); }
+.gy-project-new .pn-row2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.gy-project-new .pn-derive { display: flex; flex-direction: column; gap: 6px; }
+.gy-project-new .pn-sublabel { font-size: var(--fs-meta, 12px); color: var(--ink-secondary, #6b6b7b); }
+.gy-project-new .pn-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.gy-project-new .pn-factok { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-td, 13px); color: var(--ink-secondary, #6b6b7b); }
+.gy-project-new .pn-factok i { width: 6px; height: 6px; border-radius: 50%; background: var(--design-accent, #36b285); }
+.gy-project-new .pn-factok a { margin-left: 4px; color: var(--design-accent, #36b285); }
+/* 底部摘要 + 操作（替代原来右侧的摘要栏） */
+.gy-project-new .pn-sum { position: static; width: auto; margin: 4px 0 0; padding: 14px 0 0; border: 0; border-top: 1px solid var(--border-subtle, #efedf4); border-radius: 0; box-shadow: none; background: none; display: flex; flex-direction: column; gap: 12px; }
+.gy-project-new .pn-sum dl { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 10px; margin: 0; font-size: var(--fs-meta, 12px); }
+.gy-project-new .pn-sum dt { color: var(--design-text-muted, #8a8a99); }
+.gy-project-new .pn-sum dd { margin: 0; color: var(--ink-secondary, #6b6b7b); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gy-project-new .pn-sum dd.no { color: var(--warning, #e08a00); }
+.gy-project-new .pn-sum .block { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-meta, 12px); color: var(--warning, #e08a00); }
+.gy-project-new .pn-actions { display: flex; gap: 10px; }
+.gy-project-new .pn-actions > * { flex: 1; height: 40px; border-radius: 10px; justify-content: center; }
+@media (max-width: 640px) {
+  .gy-project-new .pn-opts, .gy-project-new .pn-row2 { grid-template-columns: minmax(0, 1fr); }
+  .gy-project-new .pn-wrap { padding: 16px 12px 32px; }
+}
+/* 窄屏：摘要和按钮贴在底部，不用滚到最下面才能点「创建项目」 */
+@media (max-width: 900px) {
+  .gy-project-new .pn-sum { position: sticky; bottom: 0; z-index: 2; margin: 0 -24px -24px; padding: 12px 24px 16px; background: var(--design-surface, #fff); border-radius: 0 0 16px 16px; box-shadow: 0 -8px 16px -12px rgba(15, 15, 36, 0.18); }
+}
+/* 外壳 .shell-main 是 overflow:hidden，会让里面的 sticky 失效；新建项目页改成 clip（一样裁切，但不挡 sticky） */
+.dz .shell-main:has(.gy-project-new) { overflow: clip; }
+.gy-project-new .gy-selprod { background: var(--design-surface, #fff); border: 1px solid var(--design-border, #e7e5ef); border-radius: 10px; box-shadow: none; }
+.gy-project-new .gy-selprod:hover { border-color: var(--ink-placeholder, #a8a8b5); }

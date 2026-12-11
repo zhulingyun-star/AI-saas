@@ -848,7 +848,7 @@ test('参考视频详情「用它新建项目」带着这条参考视频进新�
   await page.getByRole('button', { name: '用它新建项目' }).click();
   await expect(page).toHaveURL(/\/p\/new\?mode=remake&reference=ref$/);
   await expect(page.locator('.gy-refv')).toContainText('防晒隔离霜带货');
-  await expect(page.getByText('创作方式：复刻')).toBeVisible();
+  await expect(page.getByRole('radio', { name: /复刻/ })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('390 宽：新建项目和分镜不横向溢出', async ({ page }) => {
@@ -871,7 +871,7 @@ test('从商品分析返回后保留项目草稿，方向键跳过专业', async
   const state = await mockProjects(page, { reviewed: false });
   await page.goto('/p/new?mode=remake&reference=ref');
   const mode = (label: string) => page.getByRole('radio', { name: new RegExp(label) });
-  await page.getByRole('button', { name: '更换方式' }).click();
+  // 新版新建页三种方式一直摆在卡片里，不用先点「更换方式」
   await mode('复刻').focus();
   await page.keyboard.press('ArrowRight');
   await expect(mode('简易')).toBeFocused();

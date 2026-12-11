@@ -116,7 +116,7 @@ export default function ReferenceList() {
   const folder = params.get('folder') ?? 'all';
   const folderObj = folders.find((f) => f.id === folder);
   // 默认是稿里的「爆款选片」；选了文件夹、搜索或点「我的参考视频」就是自己的参考库
-  const mine = params.get('view') === 'mine' || folder !== 'all';
+  const mine = params.get('view') === 'mine' || folder !== 'all' || !!(params.get('q') ?? '').trim();
   const inView = inFolder(refs, folders, folder);
   const q = query.trim().toLowerCase();
   const rows = inView.filter(

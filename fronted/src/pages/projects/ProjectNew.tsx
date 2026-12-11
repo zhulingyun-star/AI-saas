@@ -2,10 +2,10 @@ import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, CircleAlert, Film, Sparkles, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleAlert, Film, Package, Sparkles, Users } from 'lucide-react';
 import { post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
-import { Btn, Card, Chip, Notice, PageHead } from '../../gy/ui';
+import { Btn, Chip, Notice } from '../../gy/ui';
 import { folderPath, orderedFolders } from '../../gy/folders';
 import { ReferencePicker } from '../references';
 import { clock, sec, thumbUrl, useReferenceLibrary } from '../references/data';
@@ -55,7 +55,16 @@ const deriveHint = (d: Derive) => {
   return `衍生方向：${opt[1]}（${opt[2]}）`;
 };
 const SELECTABLE_MODES = MODES.map(([key]) => key);
+/** 每种方式的流程（设计稿 pn-opt 小字） */
+const MODE_FLOW: Record<NewMode, string> = {
+  REMAKE: '选品 › 参考片 › 改编 › 出片',
+  ONE_CLICK: '选品 › 卖点 › 分镜 › 出片',
+  STORY: '选品 › 设定 › 剧本 › 出片',
+};
+/** 这次页面加载的标记：区分「同一次加载里返回这一页」和「整页重新打开」 */
+const LOAD_ID = Math.random().toString(36).slice(2);
 type NewDraft = {
+  loadId?: string;
   mode: NewMode;
   productKey: string | null;
   refId: string | null;
@@ -110,10 +119,14 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
   /** 从首页或左栏带着创作方式进来的：页面里不再让人选第二次，只显示选好的那一种。
    *  草稿只属于同一次访问（按浏览记录的条目存），所以回到这一页时以草稿为准；在页面里换过方式的，回来仍然展开选择。 */
   const entryMode = MODE_PARAM[params.get('mode') ?? ''];
-  const [mode, setMode] = useState<NewMode>(draft?.mode ?? entryMode ?? 'REMAKE');
-  const [choosing, setChoosing] = useState(!entryMode || (!!draft && draft.mode !== entryMode));
+  // 整页打开时浏览记录的 key 都是 default，上一次加载留下的草稿会盖过链接里的 ?mode=：这种情况以链接为准
+  // （同一次加载里从商品页点返回，草稿照常恢复）
+  const staleDraftMode =
+    draftKey.endsWith(':default') && !!entryMode && !!draft && draft.loadId !== LOAD_ID && draft.mode !== entryMode;
+  const [mode, setMode] = useState<NewMode>(
+    staleDraftMode ? entryMode : (draft?.mode ?? entryMode ?? 'REMAKE'),
+  );
   const modeInfo = MODES.find(([k]) => k === mode)!;
-  const ModeIcon = modeInfo[4];
   const [productKey, setProductKey] = useState<string | null>(draft?.productKey ?? null);
   const [picked, setPicked] = useState<ProductItem | null>(null);
   const [refId, setRefId] = useState<string | null>(
@@ -136,6 +149,7 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
   useEffect(() => {
     try {
       const saved: NewDraft = {
+        loadId: LOAD_ID,
         mode,
         productKey,
         refId,
@@ -296,101 +310,98 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
       ]
     : ['从商品库里选，也可以在弹窗里新建'];
   return (
-    <div className="gy-page gy-new gy-project-new">
-      <button type="button" className="gy-backlink" onClick={() => navigate('/')}>
-        <ChevronLeft size={14} aria-hidden="true" />
-        返回项目列表
-      </button>
-      <PageHead
-        title={choosing ? '新建项目' : `新建${modeInfo[1]}项目`}
-        description={choosing ? undefined : modeInfo[2]}
-      />
-      <div className="gy-pjnew">
-        <div className="gy-pjcol">
-          <Card className="gy-pjs">
-            <h3>
-              <span className={`no${product ? ' ok' : ''}`}>{product ? '✓' : 1}</span>商品
-            </h3>
-            <ProductButton
-              name={product?.group.productName}
-              sku={product?.group.sku}
-              coverId={
-                product?.group.cover.mime.startsWith('image/') ? product.group.cover.id : null
-              }
-              lines={productLines}
-              onClick={() => setPicker('product')}
+    <div className="gy-new gy-project-new">
+      <div className="pn-wrap">
+        <button type="button" className="pn-back" onClick={() => navigate('/')}>
+          <ChevronLeft size={13} aria-hidden="true" />
+          项目
+        </button>
+        <div className="pn-card">
+          <div className="pn-head">
+            <h1>新建项目</h1>
+            <small>创建一条视频生产线：选方式 › 选商品 › 画面与文件夹 › 创建</small>
+          </div>
+
+          <div className="pn-field">
+            <label htmlFor="pj-name">项目名称</label>
+            <input
+              id="pj-name"
+              className="pn-input"
+              maxLength={150}
+              value={name}
+              placeholder={defaultName || '选了商品后自动起名，例如：AF1 一鞋三搭测评'}
+              onChange={(e) => setName(e.target.value)}
             />
-          </Card>
-          {choosing ? (
-            <Card className="gy-pjs">
-              <h3>
-                <span className="no ok">✓</span>创作方式
-              </h3>
-              <div
-                className="gy-modes"
-                role="radiogroup"
-                aria-label="创作方式"
-                onKeyDown={(event) => {
-                  const delta = ['ArrowRight', 'ArrowDown'].includes(event.key)
-                    ? 1
-                    : ['ArrowLeft', 'ArrowUp'].includes(event.key)
-                      ? -1
-                      : 0;
-                  if (!delta) return;
-                  event.preventDefault();
-                  const index = SELECTABLE_MODES.indexOf(mode);
-                  const next =
-                    SELECTABLE_MODES[
-                      (index + delta + SELECTABLE_MODES.length) % SELECTABLE_MODES.length
-                    ];
-                  setMode(next);
-                  event.currentTarget
-                    .querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)
-                    ?.focus();
-                }}
-              >
-                {MODES.map(([k, t, d, tag, Icon, soon]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    role="radio"
-                    className="gy-mode"
-                    aria-checked={mode === k}
-                    tabIndex={mode === k ? 0 : -1}
-                    data-mode={k}
-                    disabled={soon}
-                    onClick={() => !soon && setMode(k as NewMode)}
-                  >
-                    {tag && <span className={`tag${soon ? '' : ' hot'}`}>{tag}</span>}
-                    <span className="ic">
-                      <Icon size={17} aria-hidden="true" />
-                    </span>
+          </div>
+
+          <div className="pn-field">
+            <span className="pn-label">创作方式</span>
+            <div
+              className="pn-opts"
+              role="radiogroup"
+              aria-label="创作方式"
+              onKeyDown={(event) => {
+                const delta = ['ArrowRight', 'ArrowDown'].includes(event.key)
+                  ? 1
+                  : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                    ? -1
+                    : 0;
+                if (!delta) return;
+                event.preventDefault();
+                const index = SELECTABLE_MODES.indexOf(mode);
+                const next =
+                  SELECTABLE_MODES[(index + delta + SELECTABLE_MODES.length) % SELECTABLE_MODES.length];
+                setMode(next);
+                event.currentTarget.querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)?.focus();
+              }}
+            >
+              {MODES.map(([k, t, d, tag, Icon, soon]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  className={`pn-opt${mode === k ? ' is-on' : ''}`}
+                  aria-checked={mode === k}
+                  tabIndex={mode === k ? 0 : -1}
+                  data-mode={k}
+                  disabled={soon}
+                  title={d}
+                  onClick={() => !soon && setMode(k as NewMode)}
+                >
+                  <span className="pn-opt-top">
+                    <Icon size={14} aria-hidden="true" />
                     <b>{t}</b>
-                    <p>{d}</p>
-                  </button>
-                ))}
-              </div>
-            </Card>
-          ) : (
-            <Card className="gy-pjs gy-pjmode">
-              <span className="ic">
-                <ModeIcon size={18} aria-hidden="true" />
-              </span>
-              <span className="t">
-                <b>创作方式：{modeInfo[1]}</b>
-                <small>{modeInfo[2]}</small>
-              </span>
-              <Btn onClick={() => setChoosing(true)}>更换方式</Btn>
-            </Card>
-          )}
-          {mode === 'REMAKE' ? (
-            <Card className="gy-pjs">
-              <h3>
-                <span className={`no${ref?.storyboard.hasReport ? ' ok' : ''}`}>
-                  {ref?.storyboard.hasReport ? '✓' : 3}
-                </span>
-                参考视频
-              </h3>
+                    {tag && <span className="pn-tag">{tag}</span>}
+                  </span>
+                  <small>{MODE_FLOW[k]}</small>
+                </button>
+              ))}
+            </div>
+            <small className="pn-hint">{modeInfo[2]}</small>
+          </div>
+
+          <div className="pn-field">
+            <span className="pn-label">关联商品</span>
+            {product ? (
+              <ProductButton
+                name={product.group.productName}
+                sku={product.group.sku}
+                coverId={product.group.cover.mime.startsWith('image/') ? product.group.cover.id : null}
+                lines={productLines}
+                onClick={() => setPicker('product')}
+              />
+            ) : (
+              <button type="button" className="pn-picker" onClick={() => setPicker('product')}>
+                <Package size={15} aria-hidden="true" />
+                <span>选择商品（商品库 · {products.length} 个 SPU）</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {mode === 'REMAKE' && (
+            <div className="pn-field">
+              <span className="pn-label">参考片</span>
               {ref ? (
                 <ReferenceRow
                   item={ref}
@@ -402,9 +413,10 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                   }
                 />
               ) : (
-                <button type="button" className="gy-pickbox" onClick={() => setPicker('reference')}>
-                  <b>选一条参考视频</b>
-                  <small>从库里选，或上传新的</small>
+                <button type="button" className="pn-picker" onClick={() => setPicker('reference')}>
+                  <Film size={15} aria-hidden="true" />
+                  <span>选一条参考视频（我的参考 {refs.length} 条，也可以上传新的）</span>
+                  <ChevronRight size={14} aria-hidden="true" />
                 </button>
               )}
               {report && (
@@ -427,13 +439,13 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                   ))}
                 </div>
               )}
-              {report?.summary && <span className="gy-fine">结构：{report.summary}</span>}
+              {report?.summary && <small className="pn-hint">结构：{report.summary}</small>}
               {ref && (
-                <div className="gy-set2" style={{ marginTop: 8 }}>
-                  <span>
-                    衍生方向<small className="gy-muted">（可选，商品与模特不变）</small>
+                <div className="pn-derive">
+                  <span className="pn-sublabel">
+                    衍生方向<small>（可选，商品与模特不变）</small>
                   </span>
-                  <span className="gy-rrline" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <span className="pn-chips">
                     {DERIVE_OPTIONS.map(([key, label, desc]) => (
                       <Chip
                         key={key}
@@ -448,15 +460,13 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                   </span>
                 </div>
               )}
-            </Card>
-          ) : mode === 'STORY' ? (
-            <Card className="gy-pjs">
-              <h3>
-                <span className={`no${storyRefs.length ? ' ok' : ''}`}>
-                  {storyRefs.length ? '✓' : 3}
-                </span>
-                参考视频<small>可选，照爆款的剧情和节奏改编；之后在剧本步也能加、能换</small>
-              </h3>
+            </div>
+          )}
+          {mode === 'STORY' && (
+            <div className="pn-field">
+              <span className="pn-label">
+                参考片（可选）<small>照爆款的剧情和节奏改编；剧本步也能加、能换</small>
+              </span>
               <StoryRefChips
                 refs={storyRefs
                   .map((id) => refs.find((r) => r.assetId === id))
@@ -464,29 +474,18 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                   .map(chipOf)}
                 onChange={(next) => setStoryRefs(next.map((x) => x.assetId))}
               />
-            </Card>
-          ) : null}
-          <Card className="gy-pjs">
-            <h3>
-              <span className="no">{mode !== 'ONE_CLICK' ? 4 : 3}</span>视频设置
-            </h3>
-            <div className="gy-set2">
-              <span>画面</span>
-              <span className="gy-rrline">
-                <RatioPicker ratio={rr.ratio} resolution={rr.resolution} onChange={setRR} />
-                {mode === 'REMAKE' && rr.ratio === '16:9' && (
-                  <small className="gy-muted">参考视频多是竖屏，横屏会重新构图</small>
-                )}
-              </span>
-              <label htmlFor="pj-name">项目名称</label>
-              <input
-                id="pj-name"
-                className="gy-input"
-                maxLength={150}
-                value={name}
-                placeholder={defaultName || '选了商品后自动起名'}
-                onChange={(e) => setName(e.target.value)}
-              />
+            </div>
+          )}
+
+          <div className="pn-row2">
+            <div className="pn-field">
+              <span className="pn-label">画面</span>
+              <RatioPicker ratio={rr.ratio} resolution={rr.resolution} onChange={setRR} />
+              {mode === 'REMAKE' && rr.ratio === '16:9' && (
+                <small className="pn-hint">参考视频多是竖屏，横屏会重新构图</small>
+              )}
+            </div>
+            <div className="pn-field">
               <label htmlFor="pj-folder">放进文件夹</label>
               <GySelect
                 id="pj-folder"
@@ -502,133 +501,115 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                 ))}
               </GySelect>
             </div>
-          </Card>
-          <Card className="gy-pjs">
-            <h3>
-              <span className={`no${projectFactsOk ? ' ok' : ''}`}>
-                {projectFactsOk ? '✓' : mode !== 'ONE_CLICK' ? 5 : 4}
-              </span>
-              商品事实
-            </h3>
-            {ready && product ? (
-              <div className="gy-factwrap">
-                <span className="src gy-factok">
+          </div>
+
+          {product && (
+            <div className="pn-field">
+              <span className="pn-label">商品事实</span>
+              {ready ? (
+                <span className="pn-factok">
+                  <i />
                   已就绪（修订 {analysis.data?.revision ?? 0}）
                   <Link state={{ fromProjectDraft: true }} to={`/products/${product.anchorId}`}>
                     查看商品分析
                   </Link>
                 </span>
-              </div>
-            ) : (
-              <div className="gy-factwrap">
-                <span className="src">
-                  {!product
-                    ? '先选商品'
-                    : analysis.isPending
+              ) : (
+                <div className="gy-factwrap">
+                  <span className="src">
+                    {analysis.isPending
                       ? '正在读取商品分析…'
                       : analysis.data?.report
                         ? `商品分析待核对（修订 ${analysis.data.revision}）`
                         : '暂无商品分析，手动填写'}
-                  {product && (
                     <Link state={{ fromProjectDraft: true }} to={`/products/${product.anchorId}`}>
                       查看商品分析
                     </Link>
-                  )}
-                </span>
-                <textarea
-                  className="gy-textarea"
-                  rows={5}
-                  maxLength={8000}
-                  aria-label="商品事实"
-                  value={facts}
-                  disabled={!product}
-                  placeholder="仅填写可证实的外观与卖点"
-                  onChange={(e) => {
-                    setFacts(e.target.value);
-                    setFactsOk(false);
-                  }}
-                />
-                <label className="gy-check">
-                  <input
-                    type="checkbox"
-                    checked={factsOk}
-                    disabled={!facts.trim()}
-                    onChange={(e) => setFactsOk(e.target.checked)}
+                  </span>
+                  <textarea
+                    className="gy-textarea"
+                    rows={4}
+                    maxLength={8000}
+                    aria-label="商品事实"
+                    value={facts}
+                    placeholder="仅填写可证实的外观与卖点"
+                    onChange={(e) => {
+                      setFacts(e.target.value);
+                      setFactsOk(false);
+                    }}
                   />
-                  已核对商品事实
-                </label>
-              </div>
-            )}
-          </Card>
-        </div>
-        <aside className="gy-card gy-pjsum" aria-label="项目摘要">
-          <h3>项目摘要</h3>
-          <dl>
-            <dt>名称</dt>
-            <dd>{finalName || '—'}</dd>
-            <dt>商品</dt>
-            <dd className={product ? '' : 'no'}>{product?.group.productName ?? '还没选'}</dd>
-            <dt>方式</dt>
-            <dd>{MODE_LABEL[mode]}</dd>
-            {mode === 'REMAKE' && (
-              <>
-                <dt>参考</dt>
-                <dd className={ref?.storyboard.hasReport ? '' : 'no'}>
-                  {ref
-                    ? `${ref.name}${ref.storyboard.hasReport ? ` · ${ref.storyboard.shotCount ?? 0} 个镜头` : ' · 还不能用'}`
-                    : '还没选'}
-                </dd>
-                <dt>衍生</dt>
-                <dd>{derive ? DERIVE_OPTIONS.find(([k]) => k === derive)![1] : '不衍生'}</dd>
-              </>
-            )}
-            {mode === 'STORY' && (
-              <>
-                <dt>参考</dt>
-                <dd>
-                  {storyRefs
-                    .map((id) => refs.find((r) => r.assetId === id)?.name)
-                    .filter(Boolean)
-                    .join('、') || '不用'}
-                </dd>
-              </>
-            )}
-            <dt>时长</dt>
-            <dd>
-              {mode === 'REMAKE'
-                ? ref?.storyboard.hasReport
-                  ? `跟参考视频走（${clock(ref.storyboard.duration)}）`
-                  : '跟参考视频走'
-                : mode === 'STORY'
-                  ? '15 或 30 秒，剧本里定'
-                  : '15 或 30 秒，出片设置里选'}
-            </dd>
-            <dt>画面</dt>
-            <dd>{formatRR(rr)}</dd>
-            <dt>文件夹</dt>
-            <dd>{folderPath(folders, folderId || null)}</dd>
-            <dt>事实</dt>
-            <dd className={projectFactsOk ? '' : 'no'}>{projectFactsOk ? '已就绪' : '待核对'}</dd>
-          </dl>
-          <div className="gy-pj-submit">
+                  <label className="gy-check">
+                    <input
+                      type="checkbox"
+                      checked={factsOk}
+                      disabled={!facts.trim()}
+                      onChange={(e) => setFactsOk(e.target.checked)}
+                    />
+                    已核对商品事实
+                  </label>
+                </div>
+              )}
+            </div>
+          )}
+
+          <aside className="gy-pjsum pn-sum" aria-label="项目摘要">
+            <dl>
+              <dt>名称</dt>
+              <dd>{finalName || '—'}</dd>
+              <dt>时长</dt>
+              <dd>
+                {mode === 'REMAKE'
+                  ? ref?.storyboard.hasReport
+                    ? `跟参考视频走（${clock(ref.storyboard.duration)}）`
+                    : '跟参考视频走'
+                  : mode === 'STORY'
+                    ? '15 或 30 秒，剧本里定'
+                    : '15 或 30 秒，出片设置里选'}
+              </dd>
+              {mode === 'REMAKE' && (
+                <>
+                  <dt>参考</dt>
+                  <dd className={ref?.storyboard.hasReport ? '' : 'no'}>
+                    {ref
+                      ? `${ref.name}${ref.storyboard.hasReport ? ` · ${ref.storyboard.shotCount ?? 0} 个镜头` : ' · 还不能用'}`
+                      : '还没选'}
+                    {ref && ` · ${derive ? DERIVE_OPTIONS.find(([k]) => k === derive)![1] : '不衍生'}`}
+                  </dd>
+                </>
+              )}
+              {mode === 'STORY' && (
+                <>
+                  <dt>参考</dt>
+                  <dd>
+                    {storyRefs
+                      .map((id) => refs.find((r) => r.assetId === id)?.name)
+                      .filter(Boolean)
+                      .join('、') || '不用'}
+                  </dd>
+                </>
+              )}
+              <dt>画面</dt>
+              <dd>
+                {formatRR(rr)} · {folderPath(folders, folderId || null)} · {MODE_LABEL[mode]}
+              </dd>
+              <dt>事实</dt>
+              <dd className={projectFactsOk ? '' : 'no'}>{projectFactsOk ? '已就绪' : '待核对'}</dd>
+            </dl>
             {block && (
               <span className="block" role="status">
                 <CircleAlert size={13} aria-hidden="true" />
                 {block}
               </span>
             )}
-            <Btn
-              variant="primary"
-              wide
-              busy={busy}
-              disabled={!!block}
-              onClick={() => void create()}
-            >
-              创建项目
-            </Btn>
+            <div className="pn-actions">
+              <Btn variant="primary" busy={busy} disabled={!!block} onClick={() => void create()}>
+                创建项目
+              </Btn>
+              <Btn onClick={() => navigate('/')}>取消</Btn>
+            </div>
             {err && <Notice tone="error">{err}</Notice>}
-          </div>
-        </aside>
+          </aside>
+        </div>
       </div>
       {picker === 'product' && (
         <ProductPicker
