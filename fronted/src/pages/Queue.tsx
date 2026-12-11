@@ -30,8 +30,7 @@ export default function Queue({ reviewOnly = false }: { reviewOnly?: boolean }) 
   const filtered =
     data.data?.filter(
       (j) =>
-        (!campaignId ||
-          works.data?.some((w) => w.id === j.projectId && w.campaignId === campaignId)) &&
+        (!campaignId || works.data?.some(w => w.id === j.projectId && w.campaignId === campaignId)) &&
         (!reviewOnly || ['REVIEW', 'CHANGES_REQUESTED', 'DELIVERED'].includes(j.status)) &&
         (status === 'ALL' || j.status === status) &&
         j.name.includes(search),
@@ -50,19 +49,12 @@ export default function Queue({ reviewOnly = false }: { reviewOnly?: boolean }) 
           <RefreshCw size={16} />
           刷新状态
         </button>
-        <Link
-          className="button primary"
-          to={campaignId ? `/projects/${campaignId}#project-video-start` : '/studio'}
-        >
+        <Link className="button primary" to={campaignId ? `/projects/${campaignId}#project-video-start` : '/studio'}>
           {campaignId ? '在此项目继续制作' : '新建内容'}
         </Link>
       </Header>
       <ProductionNav />
-      {campaignId && (
-        <Link className="button" to={`/projects/${campaignId}`}>
-          返回当前项目
-        </Link>
-      )}
+      {campaignId && <Link className="button" to={`/projects/${campaignId}`}>返回当前项目</Link>}
       <div className="toolbar">
         <div className="search">
           <Search size={17} />

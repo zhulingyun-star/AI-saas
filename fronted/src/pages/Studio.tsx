@@ -40,9 +40,7 @@ export default function Studio() {
   const [activeShot, setActiveShot] = useState(0);
   const [provider, setProvider] = useState('LOCAL');
   const [notice, setNotice] = useState('');
-  const [frameworks, setFrameworks] = useState<
-    { id: string; title: string; hook: string; structure: string; proof: string; closing: string }[]
-  >([]);
+  const [frameworks, setFrameworks] = useState<{id:string;title:string;hook:string;structure:string;proof:string;closing:string}[]>([]);
   const [frameworkBusy, setFrameworkBusy] = useState(false);
   const [variants, setVariants] = useState(false);
   const hydrated = useRef('');
@@ -56,19 +54,14 @@ export default function Studio() {
   const jobs = useData<Job[]>('jobs', true);
   const system = useQuery({
     queryKey: ['system'],
-    queryFn: () =>
-      request<{ aiMode: string; videoProviderConnected: boolean; videoModel: string }>('/system'),
+    queryFn: () => request<{ aiMode: string; videoProviderConnected: boolean; videoModel: string }>('/system'),
   });
   useEffect(() => {
     if (data.data && hydrated.current !== data.data.id) {
       hydrated.current = data.data.id;
       setForm(data.data);
       setStage(data.data.shots.length ? 1 : 0);
-      setFrameworks(
-        Array.isArray(data.data.config.frameworkOptions)
-          ? (data.data.config.frameworkOptions as typeof frameworks)
-          : [],
-      );
+      setFrameworks(Array.isArray(data.data.config.frameworkOptions) ? data.data.config.frameworkOptions as typeof frameworks : []);
     }
   }, [data.data]);
   useEffect(() => {
@@ -105,13 +98,8 @@ export default function Studio() {
       form.shots.map((s, i) => (i === index ? { ...s, ...changes } : s)),
     );
   const visual =
-    assets.data?.filter(
-      (a) =>
-        (a.mime.startsWith('image/') || a.mime.startsWith('video/')) &&
-        (!Array.isArray(form.config.productAssetIds) ||
-          form.config.productAssetIds.includes(a.id) ||
-          form.shots.some((s) => s.assetId === a.id)),
-    ) ?? [];
+    assets.data?.filter((a) => (a.mime.startsWith('image/') || a.mime.startsWith('video/')) &&
+      (!Array.isArray(form.config.productAssetIds) || form.config.productAssetIds.includes(a.id) || form.shots.some(s => s.assetId === a.id))) ?? [];
   const total = form.shots.reduce((n, s) => n + s.duration, 0);
   const current = form.shots[activeShot] ?? form.shots[0];
   const preview = visual.find((a) => a.id === current?.assetId);
@@ -138,13 +126,8 @@ export default function Studio() {
       `/clients/${client.id}/projects/${p.id}/draft`,
       {},
     );
-    const ids = Array.isArray(p.config.productAssetIds)
-      ? (p.config.productAssetIds as string[]).filter((id) => visual.some((a) => a.id === id))
-      : [];
-    const shots = result.shots.map((shot, index) => ({
-      ...shot,
-      assetId: shot.assetId || (ids.length ? ids[index % ids.length] : null),
-    }));
+    const ids = Array.isArray(p.config.productAssetIds) ? (p.config.productAssetIds as string[]).filter(id => visual.some(a => a.id === id)) : [];
+    const shots = result.shots.map((shot, index) => ({ ...shot, assetId: shot.assetId || (ids.length ? ids[index % ids.length] : null) }));
     const saved = await put<Project>(`/clients/${client.id}/projects/${p.id}`, { ...p, shots });
     setForm(saved);
     cache.setQueryData([client.id, 'project', p.id], saved);
@@ -153,30 +136,18 @@ export default function Studio() {
   async function loadFrameworks() {
     setFrameworkBusy(true);
     try {
-      const saved = await save();
-      const result = await post<typeof frameworks>(
-        `/clients/${client.id}/projects/${id}/frameworks`,
-        {},
-      );
-      const withOptions = await put<Project>(`/clients/${client.id}/projects/${id}`, {
-        ...saved,
-        config: { ...saved.config, frameworkOptions: result },
-      });
-      setForm(withOptions);
-      cache.setQueryData([client.id, 'project', id], withOptions);
+      const saved=await save();
+      const result=await post<typeof frameworks>(`/clients/${client.id}/projects/${id}/frameworks`,{});
+      const withOptions=await put<Project>(`/clients/${client.id}/projects/${id}`,{...saved,config:{...saved.config,frameworkOptions:result}});
+      setForm(withOptions);cache.setQueryData([client.id,'project',id],withOptions);
       setFrameworks(result);
-    } finally {
-      setFrameworkBusy(false);
-    }
+    } finally { setFrameworkBusy(false); }
   }
-  async function chooseFramework(option: (typeof frameworks)[number]) {
-    const config = { ...form.config, selectedFramework: option };
-    const p = await put<Project>(`/clients/${client.id}/projects/${id}`, { ...form, config });
-    setForm(p);
-    cache.setQueryData([client.id, 'project', id], p);
-    await cache.invalidateQueries({ queryKey: [client.id, 'projects'] });
-    await draft(p);
-    setStage(1);
+  async function chooseFramework(option: typeof frameworks[number]) {
+    const config={...form.config,selectedFramework:option};
+    const p=await put<Project>(`/clients/${client.id}/projects/${id}`,{...form,config});
+    setForm(p);cache.setQueryData([client.id,'project',id],p);await cache.invalidateQueries({queryKey:[client.id,'projects']});
+    await draft(p);setStage(1);
   }
   const edit = editing === null ? null : form.shots[editing];
   if (id && data.isPending) return <Loading />;
@@ -213,24 +184,13 @@ export default function Studio() {
         ) : (
           <span>未归入交付项目</span>
         )}
-
+        
         <Link to="/gallery">样片拍法</Link>
       </div>
-      {form.config.creationMode === 'VIDEO_REMAKE' && (
-        <p className="hint">
-          已按参考片结构创建二创分镜。请核对每镜的商品画面、参考素材和新台词；参考片未作为成片素材使用。
-          {campaign && <Link to={`/projects/${campaign.id}/remake`}>制作另一条二创视频</Link>}
-        </p>
-      )}
-      {campaign && (
-        <div className="project-flow">
-          <span>① {campaign.name}</span>
-          <span>② {String(form.config.productName ?? '商品资料')}</span>
-          <strong>③ 视频方案与分镜</strong>
-          <span>④ 生成视频</span>
-          <span>⑤ 审片交付</span>
-        </div>
-      )}
+      {form.config.creationMode === 'VIDEO_REMAKE' && <p className="hint">已按参考片结构创建二创分镜。请核对每镜的商品画面、参考素材和新台词；参考片未作为成片素材使用。
+        {campaign && <Link to={`/projects/${campaign.id}/remake`}>制作另一条二创视频</Link>}
+      </p>}
+      {campaign && <div className="project-flow"><span>① {campaign.name}</span><span>② {String(form.config.productName ?? '商品资料')}</span><strong>③ 视频方案与分镜</strong><span>④ 生成视频</span><span>⑤ 审片交付</span></div>}
       <div className="stepper">
         {['商品 / 角色', '方案确认', '出片 / 审片'].map((label, i) => (
           <button key={label} className={stage === i ? 'current' : ''} onClick={() => setStage(i)}>
@@ -272,20 +232,9 @@ export default function Studio() {
           {stage === 0 ? (
             <>
               <h2>商品与卖点</h2>
-              {!!form.config.productAnchorId && (
-                <div className="hint">
-                  商品：{String(form.config.productName)} ·{' '}
-                  {Array.isArray(form.config.productAssetIds)
-                    ? form.config.productAssetIds.length
-                    : 0}{' '}
-                  份素材。资料按创建时保存，不会随商品库修改而自动覆盖。
-                  <Link
-                    to={`/assets?product=${form.config.productAnchorId}${campaign ? `&campaign=${campaign.id}` : ''}`}
-                  >
-                    查看商品分析
-                  </Link>
-                </div>
-              )}
+              {!!form.config.productAnchorId && <div className="hint">商品：{String(form.config.productName)} · {Array.isArray(form.config.productAssetIds) ? form.config.productAssetIds.length : 0} 份素材。资料按创建时保存，不会随商品库修改而自动覆盖。
+                <Link to={`/assets?product=${form.config.productAnchorId}${campaign ? `&campaign=${campaign.id}` : ''}`}>查看商品分析</Link>
+              </div>}
               <div className="form-grid">
                 <Field label="作品名称">
                   <input
@@ -332,10 +281,7 @@ export default function Studio() {
                 </summary>
                 <div className="form-grid">
                   <Field label="商品品类">
-                    <GySelect
-                      value={form.category}
-                      onChange={(e) => set('category', e.target.value)}
-                    >
+                    <GySelect value={form.category} onChange={(e) => set('category', e.target.value)}>
                       {categories.map((c) => (
                         <option key={c}>{c}</option>
                       ))}
@@ -379,56 +325,11 @@ export default function Studio() {
                 />
                 商品资料与参考授权已核对
               </label>
-              {form.config.creationMode === 'ECOMMERCE_VIDEO' &&
-                form.config.productionMode === 'FRAMEWORK' && (
-                  <section className="ecommerce-frameworks" aria-label="创作框架">
-                    <div className="row between">
-                      <h2>选择创作框架</h2>
-                      <button
-                        disabled={frameworkBusy || !form.factsConfirmed}
-                        onClick={() => void action.run(loadFrameworks)}
-                      >
-                        {frameworkBusy
-                          ? '正在生成…'
-                          : system.data?.aiMode === 'openai'
-                            ? frameworks.length
-                              ? '重新生成框架'
-                              : '生成创作框架'
-                            : '查看预设框架'}
-                      </button>
-                    </div>
-                    {system.data?.aiMode !== 'openai' && (
-                      <p className="caption">
-                        文字模型未启用，下面是固定的本地预设框架，不是 AI 生成结果。
-                      </p>
-                    )}
-                    {frameworks.map((option) => (
-                      <article className="ecommerce-framework-option" key={option.id}>
-                        <h3>{option.title}</h3>
-                        <p>{option.hook}</p>
-                        <p>{option.structure}</p>
-                        <p>
-                          <strong>商品证明：</strong>
-                          {option.proof}
-                        </p>
-                        <p>
-                          <strong>收尾：</strong>
-                          {option.closing}
-                        </p>
-                        <button
-                          className="primary"
-                          disabled={action.busy || !form.factsConfirmed}
-                          onClick={() => void action.run(() => chooseFramework(option))}
-                        >
-                          {form.config.selectedFramework &&
-                          (form.config.selectedFramework as { id: string }).id === option.id
-                            ? '使用此框架并生成分镜'
-                            : '选择此框架并生成分镜'}
-                        </button>
-                      </article>
-                    ))}
-                  </section>
-                )}
+              {form.config.creationMode === 'ECOMMERCE_VIDEO' && form.config.productionMode === 'FRAMEWORK' && <section className="ecommerce-frameworks" aria-label="创作框架">
+                <div className="row between"><h2>选择创作框架</h2><button disabled={frameworkBusy || !form.factsConfirmed} onClick={() => void action.run(loadFrameworks)}>{frameworkBusy ? '正在生成…' : system.data?.aiMode === 'openai' ? frameworks.length ? '重新生成框架' : '生成创作框架' : '查看预设框架'}</button></div>
+                {system.data?.aiMode !== 'openai' && <p className="caption">文字模型未启用，下面是固定的本地预设框架，不是 AI 生成结果。</p>}
+                {frameworks.map(option=><article className="ecommerce-framework-option" key={option.id}><h3>{option.title}</h3><p>{option.hook}</p><p>{option.structure}</p><p><strong>商品证明：</strong>{option.proof}</p><p><strong>收尾：</strong>{option.closing}</p><button className="primary" disabled={action.busy || !form.factsConfirmed} onClick={()=>void action.run(()=>chooseFramework(option))}>{form.config.selectedFramework && (form.config.selectedFramework as {id:string}).id===option.id?'使用此框架并生成分镜':'选择此框架并生成分镜'}</button></article>)}
+              </section>}
               <details>
                 <summary>出镜、声音与后期</summary>
                 <div className="form-grid">
@@ -469,32 +370,21 @@ export default function Studio() {
                 <Link to="/assets" className="button">
                   上传商品素材
                 </Link>
-                {!(
-                  form.config.creationMode === 'ECOMMERCE_VIDEO' &&
-                  form.config.productionMode === 'FRAMEWORK'
-                ) && (
-                  <button
-                    className="primary"
-                    disabled={action.busy || !form.factsConfirmed}
-                    onClick={() =>
-                      action.run(async () => {
-                        const p = await save();
-                        if (!p.shots.length) await draft(p);
-                        setStage(1);
-                      })
-                    }
-                  >
-                    {form.shots.length ? '查看已有方案' : '生成本条分镜方案'}
-                  </button>
-                )}
+                {!(form.config.creationMode === 'ECOMMERCE_VIDEO' && form.config.productionMode === 'FRAMEWORK') && <button
+                  className="primary"
+                  disabled={action.busy || !form.factsConfirmed}
+                  onClick={() =>
+                    action.run(async () => {
+                      const p = await save();
+                      if (!p.shots.length) await draft(p);
+                      setStage(1);
+                    })
+                  }
+                >
+                  {form.shots.length ? '查看已有方案' : '生成本条分镜方案'}
+                </button>}
               </div>
-              {!form.shots.length && (
-                <p className="caption">
-                  {system.data?.aiMode === 'openai'
-                    ? '生成方案会调用当前文字模型，使用模型额度；不会提交视频生成。'
-                    : '按本地规则生成分镜草稿。'}
-                </p>
-              )}
+              {!form.shots.length && <p className="caption">{system.data?.aiMode === 'openai' ? '生成方案会调用当前文字模型，使用模型额度；不会提交视频生成。' : '按本地规则生成分镜草稿。'}</p>}
             </>
           ) : stage === 1 ? (
             <>
@@ -630,13 +520,7 @@ export default function Studio() {
               <div className="provider-options">
                 {[
                   ['LOCAL', '本地素材粗剪', '真实素材 → 竖屏 MP4 + 独立 SRT，无音轨混音'],
-                  [
-                    'VIDEO_API',
-                    '外部视频生成',
-                    system.data?.videoProviderConnected
-                      ? '使用商品参考图生成视频，提交后按供应商实际价格计费'
-                      : '视频供应商尚未启用；提交不会调用外部 API',
-                  ],
+                  ['VIDEO_API', '外部视频生成', system.data?.videoProviderConnected ? '使用商品参考图生成视频，提交后按供应商实际价格计费' : '视频供应商尚未启用；提交不会调用外部 API'],
                 ].map(([value, label, desc]) => (
                   <label key={value} className={provider === value ? 'selected' : ''}>
                     <input
@@ -662,13 +546,7 @@ export default function Studio() {
                 </div>
                 <div>
                   <dt>模型费用</dt>
-                  <dd>
-                    {provider === 'LOCAL'
-                      ? '无模型费用'
-                      : system.data?.videoProviderConnected
-                        ? '按供应商账户实际价格计费'
-                        : '视频 API 未启用'}
-                  </dd>
+                  <dd>{provider === 'LOCAL' ? '无模型费用' : system.data?.videoProviderConnected ? '按供应商账户实际价格计费' : '视频 API 未启用'}</dd>
                 </div>
               </dl>
               <div className="form-footer">
@@ -691,19 +569,14 @@ export default function Studio() {
                   className="primary"
                   disabled={action.busy}
                   onClick={() => {
-                    if (
-                      provider === 'VIDEO_API' &&
-                      system.data?.videoProviderConnected &&
-                      !window.confirm('提交后将生成视频，费用按供应商账户实际价格计收。确认提交？')
-                    )
-                      return;
+                    if (provider === 'VIDEO_API' && system.data?.videoProviderConnected && !window.confirm('提交后将生成视频，费用按供应商账户实际价格计收。确认提交？')) return;
                     action.run(async () => {
                       const p = await save();
                       await post(`/clients/${client.id}/jobs`, { projectIds: [p.id], provider });
                       await cache.invalidateQueries({ queryKey: [client.id] });
                       navigate(campaign ? '/queue?campaign=' + campaign.id : '/queue');
                       notify('制作任务已创建');
-                    });
+                    })
                   }}
                 >
                   确认并提交 1 条任务
@@ -715,10 +588,7 @@ export default function Studio() {
                   {jobs.data
                     ?.filter((j) => j.projectId === id)
                     .map((j) => (
-                      <Link
-                        key={j.id}
-                        to={'/review?job=' + j.id + (campaign ? '&campaign=' + campaign.id : '')}
-                      >
+                      <Link key={j.id} to={'/review?job=' + j.id + (campaign ? '&campaign=' + campaign.id : '')}>
                         V{j.revision} · {j.message}
                       </Link>
                     ))}

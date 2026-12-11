@@ -180,9 +180,7 @@
   padding: 16px 18px;
   border-radius: var(--gy-r-panel);
   background: var(--gy-glass-1);
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.9),
-    0 0 0 1px var(--gy-hair);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9), 0 0 0 1px var(--gy-hair);
 }
 .bl-confirm h2 {
   margin: 0 0 2px;
