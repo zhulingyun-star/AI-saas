@@ -30,6 +30,7 @@ import {
   type ModeFlow,
   type OneClickSettings,
   type Version,
+  familyLabel,
 } from './data';
 
 function defaultStep(f: ModeFlow): Step {
@@ -225,6 +226,7 @@ export default function ModeDetail({
         onFolder={moveFolder}
         rows={[
           ['创作方式', MODE_LABEL[p.mode]],
+          ['出片模型', familyLabel(f.videoFamily, f.videoMaxSeconds)],
           [
             '方向',
             picked.length

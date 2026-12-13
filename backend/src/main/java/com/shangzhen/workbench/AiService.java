@@ -207,6 +207,7 @@ public class AiService {
         if(bad==null||round>=1)break;
         avoid=avoidNote(bad);
         }
+        result=normalizeShots(result,sceneIds,duration);
         int total=0;String last="";List<String> order=new ArrayList<>(sceneIds);
         for(StoryShotDraft x:result.shots()){
             if(x==null||x.duration()==null||x.duration()<StoryScripts.SHOT_MIN||x.duration()>StoryScripts.SHOT_MAX||!sceneIds.contains(ProjectFlowService.clip(x.sceneId(),40))||x.prompt()==null||x.prompt().isBlank())
@@ -218,6 +219,35 @@ public class AiService {
         }
         if(total!=duration)throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_GATEWAY,"AI 拆出来的镜头加起来不是 "+duration+" 秒，分镜没有改动，再试一次");
         return result;
+    }
+    /**
+     * AI 拆分镜常见的小毛病由程序纠正，不让整次拆分作废：每镜时长收进 SHOT_MIN~SHOT_MAX 再按差额逐秒补/扣到正好 duration 秒；
+     * 分场编号写错的沿用上一镜的分场（第一镜用第一场）。镜头数凑不出这个时长、或提示词为空时照旧报错（交给后面的校验）。
+     */
+    static StoryShotsDraft normalizeShots(StoryShotsDraft in,Set<String> sceneIds,int duration){
+        List<StoryShotDraft> shots=in.shots();int n=shots.size();
+        if(n*StoryScripts.SHOT_MIN>duration||n*StoryScripts.SHOT_MAX<duration||shots.stream().anyMatch(Objects::isNull)) return in;
+        int[] d=new int[n];int sum=0;
+        for(int i=0;i<n;i++){Integer v=shots.get(i).duration();d[i]=Math.max(StoryScripts.SHOT_MIN,Math.min(StoryScripts.SHOT_MAX,v==null?duration/n:v));sum+=d[i];}
+        for(int guard=0;sum!=duration&&guard<1000;guard++){
+            int best=-1;
+            for(int i=0;i<n;i++){
+                if(sum<duration&&d[i]<StoryScripts.SHOT_MAX&&(best<0||d[i]<d[best]))best=i;   // 补给最短的镜头
+                if(sum>duration&&d[i]>StoryScripts.SHOT_MIN&&(best<0||d[i]>d[best]))best=i;   // 从最长的镜头扣
+            }
+            if(best<0)break;d[best]+=sum<duration?1:-1;sum+=sum<duration?1:-1;
+        }
+        List<String> order=new ArrayList<>(sceneIds);String last=order.isEmpty()?"":order.get(0);
+        List<StoryShotDraft> out=new ArrayList<>();boolean changed=false;
+        for(int i=0;i<n;i++){
+            StoryShotDraft x=shots.get(i);String scene=ProjectFlowService.clip(x.sceneId(),40);
+            if(!sceneIds.contains(scene)||order.indexOf(scene)<order.indexOf(last))scene=last;
+            last=scene;
+            if(!Objects.equals(x.duration(),d[i])||!scene.equals(x.sceneId()))changed=true;
+            out.add(new StoryShotDraft(scene,d[i],x.camera(),x.light(),x.visual(),x.action(),x.product(),x.lines(),x.sound(),x.prompt(),x.caption(),x.captionLook(),x.productImages()));
+        }
+        if(changed)log.info("拆分镜：程序纠正了镜头时长或分场（原时长 {}，目标 {} 秒）",shots.stream().map(StoryShotDraft::duration).toList(),duration);
+        return new StoryShotsDraft(out);
     }
     /** 画面文案和商品图（拆分镜、单镜重写共用） */
     private static final String SHOT_EXTRA="caption 这一镜画面上出现的文案或花字（不超过 20 字，用空格分行，没有就空着）、captionLook 文案的位置和样式（不超过 30 字，比如“画面中间，大号白色粗体”）；"

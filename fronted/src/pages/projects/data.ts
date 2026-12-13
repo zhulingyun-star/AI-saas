@@ -81,6 +81,9 @@ export interface ProjectLibrary {
   folders: Folder[];
   projects: ProjectItem[];
   videoEnabled: boolean;
+  /** 出片模型系列（建项目时选），决定最长时长 */
+  videoFamily?: string;
+  videoMaxSeconds?: number;
   aiEnabled: boolean;
 }
 export interface StoryShot {
@@ -164,6 +167,9 @@ export interface BaseFlow {
   ignores: string[];
   versions: Version[];
   videoEnabled: boolean;
+  /** 出片模型系列（建项目时选），决定最长时长 */
+  videoFamily?: string;
+  videoMaxSeconds?: number;
   aiEnabled: boolean;
 }
 export interface Flow extends BaseFlow {
@@ -632,3 +638,7 @@ export const storyAd = (f: StoryFlow) => ({
   guard: f.product.analysis.guard,
   promo: f.setup?.promo ?? '',
 });
+
+/** 出片模型的显示名和时长上限（老项目没有 videoFamily，按 Happy Wan） */
+export const familyLabel = (f?: string, max?: number) =>
+  `${f === 'seedance-2.5' ? 'Seedance 2.5' : 'Happy Wan'} · 最长 ${max ?? (f === 'seedance-2.5' ? 30 : 45)} 秒`;

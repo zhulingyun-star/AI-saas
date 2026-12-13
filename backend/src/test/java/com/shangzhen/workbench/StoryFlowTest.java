@@ -246,12 +246,8 @@ class StoryFlowTest {
         doReturn(true).when(ai).enabled();
         String id=create();
         JsonNode f=json(call(put(base+"/projects/"+id+"/story/script"),Map.of("revision",0,"script",script(),"confirmed",true)).andExpect(status().isOk()));
-        // 镜头时长加起来不对 / 分场 id 不存在 / 顺序倒了：都不收，分镜不动
-        doReturn(new AiService.StoryShotsDraft(List.of(shot("s1",5,"a",null),shot("s1",5,"b",null),shot("s2",4,"c",null)))).when(ai).structured(anyString(),anyString(),eq(AiService.StoryShotsDraft.class));
-        call(post(base+"/projects/"+id+"/story/board/generate"),Map.of("revision",0,"manual",false)).andExpect(status().isBadGateway());
-        doReturn(new AiService.StoryShotsDraft(List.of(shot("s1",5,"a",null),shot("s9",5,"b",null),shot("s2",5,"c",null)))).when(ai).structured(anyString(),anyString(),eq(AiService.StoryShotsDraft.class));
-        call(post(base+"/projects/"+id+"/story/board/generate"),Map.of("revision",0,"manual",false)).andExpect(status().isBadGateway());
-        doReturn(new AiService.StoryShotsDraft(List.of(shot("s2",5,"a",null),shot("s1",5,"b",null),shot("s2",5,"c",null)))).when(ai).structured(anyString(),anyString(),eq(AiService.StoryShotsDraft.class));
+        // 时长、分场 id、顺序的小毛病由程序纠正（见 StoryShotNormalizeTest）；提示词是空的照旧不收，分镜不动
+        doReturn(new AiService.StoryShotsDraft(List.of(shot("s1",5,"a",null),shot("s1",5,"",null),shot("s2",5,"c",null)))).when(ai).structured(anyString(),anyString(),eq(AiService.StoryShotsDraft.class));
         call(post(base+"/projects/"+id+"/story/board/generate"),Map.of("revision",0,"manual",false)).andExpect(status().isBadGateway());
         assertThat(flow(id).path("board").path("saved").asBoolean()).isFalse();
         doReturn(new AiService.StoryShotsDraft(List.of(shot("s1",4,"小林推门进玄关","累了一天"),shot("s1",4,"小林换上灰白跑鞋",null),shot("s2",7,"小林在江边夜跑","跑起来就不累了")))).when(ai).structured(anyString(),anyString(),eq(AiService.StoryShotsDraft.class));

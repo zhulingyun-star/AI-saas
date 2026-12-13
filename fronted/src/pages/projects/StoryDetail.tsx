@@ -19,6 +19,7 @@ import {
   useRefreshProjects,
   versionRunning,
   type StoryFlow,
+  familyLabel,
 } from './data';
 
 export interface StoryStepProps {
@@ -162,6 +163,7 @@ export default function StoryDetail({
         onFolder={moveFolder}
         rows={[
           ['创作方式', MODE_LABEL[p.mode]],
+          ['出片模型', familyLabel(f.videoFamily, f.videoMaxSeconds)],
           ['剧本', sc.data.title || '还没起名'],
           ['时长', `${sc.data.duration} 秒`],
           ['风格', sc.data.style || '不限'],

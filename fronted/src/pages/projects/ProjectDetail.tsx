@@ -29,6 +29,7 @@ import {
   type Flow,
   type ModeFlow,
   type StoryFlow,
+  familyLabel,
 } from './data';
 
 function defaultStep(f: Flow): Step {
@@ -232,6 +233,7 @@ export default function ProjectDetail() {
         onFolder={moveFolder}
         rows={[
           ['创作方式', MODE_LABEL[p.mode]],
+          ['出片模型', familyLabel(f.videoFamily, f.videoMaxSeconds)],
           ['时长', `${f.targetDuration} 秒（跟参考视频走）`],
           ['给谁看', f.settings.personaName || '没指定'],
           ['创建', shortTime(p.createdAt)],
