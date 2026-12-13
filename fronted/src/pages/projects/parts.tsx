@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { fileUrl } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { RefCover } from '../references/parts';
@@ -134,5 +134,25 @@ export function TopBar({ children, actions }: { children: ReactNode; actions?: R
       <span className="msg">{children}</span>
       {actions && <span className="gy-row acts">{actions}</span>}
     </div>
+  );
+}
+
+/** AI 长时间处理时显示已等了多久和通常要多久，免得以为卡住了（typical 例：'30–90 秒'） */
+export function Waiting({ label, typical }: { label: string; typical: string }) {
+  const [sec, setSec] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const t = setInterval(() => setSec(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <span className="gy-waiting" role="status">
+      {label}
+      <small className="gy-muted">
+        {' '}
+        已等 {sec} 秒，通常 {typical}
+        {sec > 120 ? '；比平时慢，可以再等等，不用重复点' : ''}
+      </small>
+    </span>
   );
 }

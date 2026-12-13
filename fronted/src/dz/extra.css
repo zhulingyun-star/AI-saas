@@ -309,7 +309,7 @@
 .view-studio .step > button:hover .st-t { color: var(--design-text); }
 .view-studio .step small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .view-studio .pf-notices { display: flex; flex-direction: column; gap: 8px; }
-.view-studio .studio-grid.is-two { grid-template-columns: minmax(0, 1fr) 360px; }
+.view-studio .studio-grid.is-two { grid-template-columns: 296px minmax(0, 1fr); }
 .view-studio .studio-grid.is-wide { grid-template-columns: minmax(0, 1fr); }
 .view-studio .col-center { background: transparent; border: 0; border-radius: 0; overflow: visible; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .view-studio .col-left, .view-studio .col-right { position: sticky; top: 72px; align-self: start; }

@@ -7214,8 +7214,9 @@
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: 10px;
   padding: 14px;
-  height: calc(100vh - 96px);
-  min-height: 460px;
+  /* 上面还有页头和步骤条，减掉它们，让发送框落在第一屏里 */
+  height: calc(100vh - 300px);
+  min-height: 420px;
   max-height: 820px;
 }
 .gy-chat > .hd {

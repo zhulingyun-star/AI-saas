@@ -8,8 +8,7 @@ import { Btn, Card, Notice, Spinner } from '../../gy/ui';
 import { useSessionDraft } from '../../gy/useSessionDraft';
 import { adCheck, AD_CAT_LABEL, type AdContext } from '../../adcheck';
 import { AdText } from './StepStoryboard';
-import { TopBar } from './parts';
-import { StoryRefChips } from './StoryParts';
+import { TopBar, Waiting } from './parts';
 import type { StoryStepProps } from './StoryDetail';
 import {
   storyAd,
@@ -58,8 +57,6 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const ctx: AdContext = useMemo(() => storyAd(f), [f]);
-  const [promo, setPromo] = useState(f.setup.promo);
-  useEffect(() => setPromo(f.setup.promo), [f.setup.promo]);
   const [ownStyle, setOwnStyle] = useState<string | null>(null);
   const styles = f.options.styles ?? [];
   const listRef = useRef<HTMLDivElement>(null);
@@ -117,25 +114,6 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
       setBusy(false);
     }
   };
-  const setup = async (body: Record<string, unknown>, done: string) => {
-    setBusy(true);
-    setErr('');
-    try {
-      apply(
-        await put<StoryFlow>(`/clients/${client.id}/projects/${pid}/story/setup`, {
-          revision: f.revision,
-          ...body,
-        }),
-      );
-      notify(done);
-      return true;
-    } catch (e) {
-      setErr((e as Error).message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
   const setStyle = (style: string) => {
     if (style === (sc.data.style ?? '')) return;
     void saveScript(
@@ -168,25 +146,19 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
   const curStyle = sc.data.style ?? '';
   const styleValue =
     ownStyle !== null ? OWN : !curStyle || styles.includes(curStyle) ? curStyle : OWN;
-  const promoDirty = promo.trim() !== f.setup.promo;
   const setupBar = (
     <Card className="gy-ssetup" aria-label="拍摄设置">
-      <span className="k">参考视频</span>
-      <span className="v">
-        <StoryRefChips
-          refs={f.setup.references}
-          max={f.options.maxRefs ?? 2}
-          busy={busy}
-          onChange={(next) =>
-            void setup(
-              { referenceIds: next.map((x) => x.assetId) },
-              next.length > f.setup.references.length ? '已加参考视频' : '已去掉参考视频',
-            )
-          }
-        />
-        {!f.setup.references.length && (
-          <small className="gy-muted">可选，照它的剧情和节奏改编</small>
-        )}
+      {/* 参考视频和活动在「设定」一步填，这里只显示，避免两处都能改 */}
+      <span className="k">参考 · 活动</span>
+      <span className="v gy-row">
+        <span>
+          {f.setup.references.length ? f.setup.references.map((r) => r.name).join('、') : '不用参考视频'}
+          {' · '}
+          {f.setup.promo || '没有活动'}
+        </span>
+        <button type="button" className="head-link" onClick={() => go(2)}>
+          去「设定」改
+        </button>
       </span>
       <label className="k" htmlFor="story-style">
         风格
@@ -235,30 +207,6 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
           </form>
         )}
       </span>
-      <label className="k" htmlFor="story-promo">
-        这次的活动
-      </label>
-      <form
-        className="v gy-row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void setup({ promo: promo.trim() }, promo.trim() ? '活动已保存' : '已清空活动');
-        }}
-      >
-        <input
-          id="story-promo"
-          className="gy-input"
-          maxLength={300}
-          value={promo}
-          placeholder="比如：双十一直降 6 折；拍一到手 6 袋；送 6 包试吃（选填）"
-          onChange={(e) => setPromo(e.target.value)}
-        />
-        {promoDirty && (
-          <Btn size="xs" type="submit" busy={busy}>
-            保存
-          </Btn>
-        )}
-      </form>
     </Card>
   );
   const bar = editing ? (
@@ -361,7 +309,18 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
                 <b>描述创作想法，与 AI 讨论后再生成剧本</b>
                 <span className="gy-row wrap">
                   {(f.setup.references.length ? REF_EXAMPLES : EXAMPLES).map((x) => (
-                    <button key={x} type="button" className="gy-chip" onClick={() => setText(x)}>
+                    <button
+                      key={x}
+                      type="button"
+                      className="gy-chip"
+                      onClick={(e) => {
+                        // 只填进输入框（这几句是开头，通常还要补充），并把输入框带到眼前
+                        setText(x);
+                        const box = e.currentTarget.closest('.gy-chat')?.querySelector<HTMLTextAreaElement>('.gy-chatin textarea');
+                        box?.focus();
+                        box?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                      }}
+                    >
                       {x}
                     </button>
                   ))}
@@ -448,7 +407,7 @@ export default function StoryScriptStep({ flow: f, apply, go, reload }: StorySte
             </div>
             {pending.state === 'sending' && (
               <div className="gy-msg ai wait" role="status">
-                <Spinner /> 正在写…
+                <Spinner /> <Waiting label="正在写…" typical="10–40 秒" />
               </div>
             )}
           </>

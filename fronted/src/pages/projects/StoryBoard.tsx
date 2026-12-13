@@ -7,7 +7,7 @@ import { Btn, Card, Dialog, Notice } from '../../gy/ui';
 import { sec } from '../references/data';
 import { applyFix, ignoreKey, liveHits, type AdContext, type AdHit } from '../../adcheck';
 import { AdSummary, AdText } from './StepStoryboard';
-import { TopBar } from './parts';
+import { TopBar, Waiting } from './parts';
 import { LinesEdit } from './StoryScript';
 import { ImagePicker, Thumb } from './StoryParts';
 import { useSessionDraft } from '../../gy/useSessionDraft';
@@ -156,7 +156,9 @@ export default function StoryBoardStep({ flow: f, apply, go }: StoryStepProps) {
         {err && <Notice tone="error">{err}</Notice>}
         {busy === 'ai' ? (
           <Card className="gy-pjs gy-lockc" role="status">
-            <b>正在拆分镜…</b>
+            <b>
+              <Waiting label="正在拆分镜…" typical="30–90 秒" />
+            </b>
           </Card>
         ) : (
           <Card className="gy-pjs gy-lockc">

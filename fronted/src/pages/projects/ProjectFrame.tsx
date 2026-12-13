@@ -42,7 +42,7 @@ export default function ProjectFrame({
   go: (s: Step) => void;
   onRenamed: (name: string) => Promise<unknown>;
   notices?: ReactNode;
-  /** 项目信息面板（左栏；出片这一步放到右栏） */
+  /** 项目信息面板（左栏，每一步都在左边） */
   left: ReactNode;
   /** 成片预览和费用（右栏） */
   preview: ReactNode;
@@ -126,23 +126,19 @@ export default function ProjectFrame({
         {notices && <div className="gy-new pf-notices">{notices}</div>}
       </div>
       <div className={`studio-grid${output ? ' is-two' : ''}${wide ? ' is-wide' : ''}`}>
-        {!wide && !output && (
+        {/* 项目信息每一步都在左栏；出片这一步没有单独的预览栏，费用接在信息下面，中间放宽 */}
+        {!wide && (
           <aside className="col-left" aria-label="项目信息">
             {left}
+            {output && preview}
           </aside>
         )}
         <div className="col-center gy-new gy-pjcol">{children}</div>
-        {!wide &&
-          (output ? (
-            <aside className="col-right" aria-label="项目信息">
-              {left}
-              {preview}
-            </aside>
-          ) : (
-            <aside className="col-right" aria-label="成片预览和费用">
-              {preview}
-            </aside>
-          ))}
+        {!wide && !output && (
+          <aside className="col-right" aria-label="成片预览和费用">
+            {preview}
+          </aside>
+        )}
       </div>
       {dialogs}
     </section>

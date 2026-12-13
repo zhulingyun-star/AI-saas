@@ -18,7 +18,7 @@ import {
   type AdContext,
   type AdHit,
 } from '../../adcheck';
-import { TopBar, type StepProps } from './parts';
+import { TopBar, Waiting, type StepProps } from './parts';
 import type { Flow, StoryShot } from './data';
 
 type Edit = Pick<StoryShot, 'id' | 'camera' | 'visual' | 'lines' | 'task'>;
@@ -181,16 +181,23 @@ export function AdSummary({
   );
 }
 
-/** 15 秒、30 秒两档的转化结构骨架建议（框架模式 / 简易用） */
+/** 各档时长的转化结构骨架建议（框架模式 / 简易用），和后端 DirectionFlowService.SLOTS 写分镜时的安排一致 */
 export const SKELETON: Record<number, [string, number, number][]> = {
   15: [
     ['抓住注意力', 0, 3],
-    ['建立需求', 3, 5],
-    ['给出方案', 5, 8],
-    ['建立信任', 8, 11],
-    ['打消顾虑', 11, 13],
-    ['促进决定', 13, 14],
-    ['推动下单', 14, 15],
+    ['建立需求', 3, 6],
+    ['给出方案', 6, 9],
+    ['建立信任', 9, 12],
+    ['推动下单', 12, 15],
+  ],
+  45: [
+    ['抓住注意力', 0, 3],
+    ['建立需求', 3, 8],
+    ['给出方案', 8, 20],
+    ['建立信任', 20, 32],
+    ['打消顾虑', 32, 37],
+    ['促进决定', 37, 41],
+    ['推动下单', 41, 45],
   ],
   30: [
     ['抓住注意力', 0, 3],
@@ -258,7 +265,10 @@ export function ConvBar({
         </div>
       )}
       <div className="gy-cvmiss">
-        {missing.length ? (
+        {!tasks.some(Boolean) ? (
+          // 一镜都还没标时不列一排红色提示，只说明这块是做什么的
+          <small className="gy-muted">还没给镜头标任务。在下面每一镜里选「这一镜的任务」，这里会提示还缺哪一步；不标也能出片。</small>
+        ) : missing.length ? (
           missing.map((t) => <span key={t}>还没有「{t}」的镜头</span>)
         ) : (
           <span className="ok">{short ? '15 秒该有的几段都有镜头了' : '7 个任务都有镜头了'}</span>
@@ -278,6 +288,8 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
     `remake-board:${client.id}:${flow.project.id}:${sb.revision}`,
   );
   const [busy, setBusy] = useState(false);
+  /** 「让 AI 写改成」进行中（单独记，用来显示等待时间） */
+  const [aiWriting, setAiWriting] = useState(false);
   const [err, setErr] = useState('');
   const [ignored, setIgnored] = useState<Set<string>>(() => new Set(flow.ignores));
   const [reset, setReset] = useState(false);
@@ -352,6 +364,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
 
   const aiDraft = async () => {
     setBusy(true);
+    setAiWriting(true);
     setErr('');
     try {
       apply(
@@ -364,6 +377,7 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
+      setAiWriting(false);
     }
   };
 
@@ -432,7 +446,9 @@ export default function StepStoryboard({ flow, apply, go }: StepProps) {
         </>
       }
     >
-      {sb.confirmed ? (
+      {aiWriting ? (
+        <Waiting label="AI 正在按商品写每一镜…" typical="15–40 秒" />
+      ) : sb.confirmed ? (
         <>
           分镜已确认 · {shots.length} 个镜头 · {shots.reduce((n, s) => n + s.lines.length, 0)}{' '}
           句台词。

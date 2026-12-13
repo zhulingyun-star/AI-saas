@@ -586,7 +586,9 @@ public class ProjectFlowService {
         Map<String,AiService.StoryboardDraftShot> byId=new HashMap<>();
         for(AiService.StoryboardDraftShot x:d.shots()==null?List.<AiService.StoryboardDraftShot>of():d.shots()) if(x!=null&&x.id()!=null) byId.put(x.id(),x);
         if(byId.size()!=base.size()||!byId.keySet().containsAll(base.stream().map(StoryShot::id).toList())) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"AI 返回的镜头和参考视频对不上，分镜没有改动，请再试一次");
-        List<ShotEdit> edits=base.stream().map(o->{var x=byId.get(o.id());return new ShotEdit(o.id(),clip(str(x.camera()),CAMERA_LENGTH),clip(str(x.visual()),VISUAL_LENGTH),x.lines()==null?List.of():x.lines().stream().filter(Objects::nonNull).map(l->clip(l,LINE_LENGTH)).limit(MAX_LINES).toList(),o.task());}).toList();
+        List<ShotEdit> edits=base.stream().map(o->{var x=byId.get(o.id());return new ShotEdit(o.id(),clip(str(x.camera()),CAMERA_LENGTH),clip(str(x.visual()),VISUAL_LENGTH),x.lines()==null?List.of():x.lines().stream().filter(Objects::nonNull).map(l->clip(l,LINE_LENGTH)).limit(MAX_LINES).toList(),
+            // 用户标过的任务不动；没标的用 AI 按原镜头作用选的（只收 7 个任务名之一）
+            str(o.task()).isBlank()&&ReferenceLibraryService.TASKS.contains(str(x.task()).trim())?str(x.task()).trim():o.task());}).toList();
         if(d.approach()!=null&&!d.approach().isBlank()){
             Map<String,Object> config=new LinkedHashMap<>(p.config());config.put("remakeApproach",clip(d.approach().trim(),1500));writeConfig(client,p,p.name(),config);
         }
