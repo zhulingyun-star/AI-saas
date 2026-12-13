@@ -7961,7 +7961,7 @@
 .gy-project-new .pn-input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--design-border, #e7e5ef); border-radius: 10px; background: var(--design-surface, #fff); font: inherit; font-size: var(--fs-body, 14px); color: var(--design-text, #0f0f24); outline: none; transition: border-color .15s var(--ease); }
 .gy-project-new .pn-input::placeholder { color: var(--ink-placeholder, #a8a8b5); }
 .gy-project-new .pn-input:focus { border-color: var(--design-primary, #0f0f24); }
-.gy-project-new .pn-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gy-project-new .pn-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .gy-project-new .pn-opts.pn-opts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .gy-project-new .pn-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 10px 12px; border: 1px solid var(--design-border, #e7e5ef); border-radius: 10px; background: var(--design-surface, #fff); text-align: left; cursor: pointer; font: inherit; color: var(--ink-secondary, #6b6b7b); transition: border-color .15s var(--ease), background .15s var(--ease); }
 .gy-project-new .pn-opt:hover { border-color: var(--ink-placeholder, #a8a8b5); }

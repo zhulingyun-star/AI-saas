@@ -2,7 +2,7 @@ import GySelect from '../../gy/Select';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, CircleAlert, Film, Package, Sparkles, Users } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleAlert, Film, Package, SlidersHorizontal, Sparkles, Users } from 'lucide-react';
 import { post, put, request } from '../../api';
 import { useWorkspace } from '../../components/UI';
 import { Btn, Chip, Notice } from '../../gy/ui';
@@ -30,11 +30,12 @@ import {
 } from './data';
 
 /** 新建页能选的：复刻、简易、故事。框架/专业模式彻底不再从这里新建，老的框架模式项目照常打开（ModeDetail）。 */
-type NewMode = Extract<Mode, 'REMAKE' | 'ONE_CLICK' | 'STORY'>;
+type NewMode = Extract<Mode, 'REMAKE' | 'FRAMEWORK' | 'ONE_CLICK' | 'STORY'>;
 /** [key, 标题, 描述, tag, Icon, soon] */
 const MODES: [NewMode, string, string, string, typeof Film, boolean][] = [
   ['REMAKE', '复刻', '照参考视频的结构和节奏，换成你的商品。', '主推', Film, false],
   ['ONE_CLICK', '简易', '资料齐了，自动出方向、分镜和成片。', '', Sparkles, false],
+  ['FRAMEWORK', '专业', 'AI 出 3 个方向挑着用，逐镜改分镜；可以几个方向同时出片对比。', '', SlidersHorizontal, false],
   ['STORY', '短剧', '剧情化带货，从人物设定生成完整剧本与分镜。', '', Users, false],
 ];
 const MODE_PARAM: Record<string, NewMode> = {
@@ -42,6 +43,8 @@ const MODE_PARAM: Record<string, NewMode> = {
   oneclick: 'ONE_CLICK',
   'one-click': 'ONE_CLICK',
   story: 'STORY',
+  pro: 'FRAMEWORK',
+  framework: 'FRAMEWORK',
 };
 /** 复刻衍生方向（可选）：选定后作为「改编思路」预填进项目（settings.approach），方向步可继续编辑 */
 const DERIVE_OPTIONS = [
@@ -59,6 +62,7 @@ const SELECTABLE_MODES = MODES.map(([key]) => key);
 const MODE_FLOW: Record<NewMode, string> = {
   REMAKE: '选品 › 参考片 › 改编 › 出片',
   ONE_CLICK: '选品 › 卖点 › 分镜 › 出片',
+  FRAMEWORK: '选品 › 方向 › 分镜 › 出片',
   STORY: '选品 › 设定 › 剧本 › 出片',
 };
 /** 出片模型：建项目时选定，决定一条视频最长多少秒（写剧本、选时长都按它来） */
@@ -602,7 +606,9 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                     : '跟参考视频走'
                   : mode === 'STORY'
                     ? `${familyDurations(family)}，剧本里定`
-                    : `${familyDurations(family)}，出片设置里选`}
+                    : mode === 'FRAMEWORK'
+                      ? `${familyDurations(family)}，选方向时定`
+                      : `${familyDurations(family)}，出片设置里选`}
               </dd>
               <dt>模型</dt>
               <dd>

@@ -5,7 +5,7 @@ import './home.css';
 
 const WAYS = [
   ['/p/new?mode=oneclick', '简易', Sparkles],
-  ['/create?preset=pro', '专业', MessagesSquare],
+  ['/p/new?mode=pro', '专业', MessagesSquare],
   ['/p/new?mode=remake', '复刻', Film],
   ['/p/new?mode=story', '短剧', Clapperboard],
 ] as const;
