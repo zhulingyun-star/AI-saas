@@ -8,7 +8,8 @@ After=network-online.target
 Type=simple
 EnvironmentFile=%h/apps/lightshadow-cloud/slots/%i.env
 WorkingDirectory=%h/apps/lightshadow-cloud/slots/%i
-ExecStart=%h/apps/lightshadow-cloud/runtime/java-root/usr/lib/jvm/java-17-openjdk-amd64/bin/java -Xms128m -Xmx512m -Djavax.net.ssl.trustStore=%h/apps/lightshadow-cloud/runtime/java-cacerts -jar %h/apps/lightshadow-cloud/slots/%i/app.jar --spring.config.additional-location=file:%h/apps/lightshadow-cloud/shared/java-silvamux.env[.properties] --spring.profiles.active=default --server.address=127.0.0.1 --server.port=${JAVA_PORT} --app.drain-file=%h/apps/lightshadow-cloud/slots/%i.drain --app.worker.recover-on-start=${RECOVER}
+# h2.bindAddress：数据库共享模式（AUTO_SERVER）的端口只监听本机
+ExecStart=%h/apps/lightshadow-cloud/runtime/java-root/usr/lib/jvm/java-17-openjdk-amd64/bin/java -Xms128m -Xmx512m -Dh2.bindAddress=127.0.0.1 -Djavax.net.ssl.trustStore=%h/apps/lightshadow-cloud/runtime/java-cacerts -jar %h/apps/lightshadow-cloud/slots/%i/app.jar --spring.config.additional-location=file:%h/apps/lightshadow-cloud/shared/java-silvamux.env[.properties] --spring.profiles.active=default --server.address=127.0.0.1 --server.port=${JAVA_PORT} --app.drain-file=%h/apps/lightshadow-cloud/slots/%i.drain --app.worker.recover-on-start=${RECOVER}
 # 排空完成后程序自己以 0 退出，不会被拉起；崩溃才重启
 Restart=on-failure
 RestartSec=5
