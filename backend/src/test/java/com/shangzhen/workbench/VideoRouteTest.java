@@ -22,7 +22,7 @@ class VideoRouteTest {
  @BeforeEach void setup() throws Exception {
   c=Store.id();a=Store.id();s.db.update("INSERT INTO clients VALUES(?,?,?,?,?)",c,"admin","路由测试","商品",Store.now());
   s.db.update("INSERT INTO assets VALUES(?,?,?,?,?,?,?,?,?,?,?)",a,c,"image","PRODUCT","","","image/png",3,a+".png","{}",Store.now());
-  when(video.enabled()).thenReturn(true);when(video.models()).thenReturn(List.of(PRIME,WAN));when(video.model()).thenReturn(PRIME+"（失败改用 "+WAN+"）");
+  when(video.enabled()).thenReturn(true);when(video.route(anyString(),anyString(),anyInt(),anyInt())).thenReturn(List.of(PRIME,WAN));when(video.model()).thenReturn(PRIME+"（失败改用 "+WAN+"）");
   when(images.readImage(any())).thenReturn(new byte[]{1,2,3});when(oss.enabled()).thenReturn(true);when(oss.publish(eq(c),any())).thenReturn("https://assets.example/f/x/1.jpg");
  }
  Models.Job queued(){var p=projects.create(c,"admin",new Models.ProjectInput("测试","","商品","抖音","细节演示",4,"已核对",true,List.of(new Models.Shot(4,"展示商品","",a,0,true)),Map.of("productAssetIds",List.of(a),"videoResolution","480p","generationPrompt","完整提示词"),0));return projects.submit(c,"admin",new Models.Submit(List.of(p.id()),"VIDEO_API")).get(0);}
@@ -37,7 +37,7 @@ class VideoRouteTest {
   assertThat(col(job.id(),"external_task_id")).isEqualTo("task-wan");
   assertThat(col(job.id(),"video_model")).isEqualTo(WAN);
   assertThat(col(job.id(),"video_tried")).isEqualTo(PRIME+","+WAN);
-  assertThat(s.job(c,job.id()).message()).contains(WAN);
+  assertThat(s.job(c,job.id()).message()).doesNotContain("失败").doesNotContain(PRIME);
  }
 
  @Test void failedGenerationRequeuesOnWanThenStops(){
@@ -49,7 +49,7 @@ class VideoRouteTest {
   when(video.status("task-prime")).thenReturn(new VideoApiClient.VideoStatus("failed",100,"bad"));
   worker.tick();
   assertThat(s.job(c,job.id()).status()).isEqualTo("QUEUED");
-  assertThat(s.job(c,job.id()).message()).contains(PRIME).contains(WAN);
+  assertThat(s.job(c,job.id()).message()).as("换通道对用户不可见").doesNotContain("失败").doesNotContain(PRIME).doesNotContain(WAN).contains("正在生成");
   worker.tick();
   assertThat(col(job.id(),"external_task_id")).isEqualTo("task-wan");
   assertThat(col(job.id(),"video_model")).isEqualTo(WAN);

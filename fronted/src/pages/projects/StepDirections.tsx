@@ -18,6 +18,11 @@ import {
   type ModeFlow,
 } from './data';
 
+/** 每档时长大约几个镜头（和后端 DirectionFlowService.SLOTS 一致） */
+const SHOTS_PER: Record<number, number> = { 15: 5, 30: 7, 45: 9 };
+const shotHint = (durations: number[]) =>
+  durations.map((d) => `${d} 秒约 ${SHOTS_PER[d] ?? '?'} 镜`).join('，');
+
 export interface ModeStepProps {
   flow: ModeFlow;
   apply: (next: ModeFlow) => void;
@@ -249,7 +254,7 @@ export function DirectionForm({
         value={`${value.duration} 秒`}
         options={o.durations.map((d) => `${d} 秒`)}
         onChange={(v) => set({ duration: parseInt(v, 10) })}
-        hint="15 秒约 5 镜，30 秒约 7 镜"
+        hint={shotHint(o.durations)}
       />
       <CellRow
         label="开头类型"
@@ -592,7 +597,7 @@ export default function StepDirections({ flow, apply, go }: ModeStepProps) {
               </button>
             ))}
           </span>
-          <span className="chint">15 秒约 5 个镜头，30 秒约 7 个镜头</span>
+          <span className="chint">{shotHint(flow.options.durations)}</span>
         </div>
         {risks.length > 0 && (
           <div className="gy-avoid">

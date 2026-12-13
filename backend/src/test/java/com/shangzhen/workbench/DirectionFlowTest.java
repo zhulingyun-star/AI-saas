@@ -56,7 +56,7 @@ class DirectionFlowTest {
         String id=create("FRAMEWORK");
         JsonNode f=flow(id);
         assertThat(f.path("mode").asText()).isEqualTo("FRAMEWORK");assertThat(f.path("directions").size()).isZero();assertThat(f.path("aiEnabled").asBoolean()).isFalse();
-        assertThat(f.path("options").path("durations").toString()).isEqualTo("[15,30]");
+        assertThat(f.path("options").path("durations").toString()).isEqualTo("[15,30,45]"); // 没选出片模型的老项目按 Happy Wan，最长 45 秒
         int rev=f.path("revision").asInt();
         call(post(base+"/projects/"+id+"/directions/generate"),Map.of("revision",rev,"personaName","通勤上班族","duration",20)).andExpect(status().isBadRequest());
         call(post(base+"/projects/"+id+"/directions/generate"),Map.of("revision",rev+3,"personaName","通勤上班族","duration",15)).andExpect(status().isConflict());

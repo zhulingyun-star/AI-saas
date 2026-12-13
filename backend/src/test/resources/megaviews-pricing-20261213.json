@@ -1,0 +1,238 @@
+[
+ {
+  "model_name": "T5-seedance-2.5",
+  "quota_type": 1,
+  "model_price": 5.5,
+  "conditional_prices": []
+ },
+ {
+  "model_name": "T3-seedance-2.5",
+  "quota_type": 1,
+  "model_price": 3.8,
+  "conditional_prices": [
+   {
+    "conditions": {
+     "resolution": "720p"
+    },
+    "price": 3.8,
+    "unit": "call"
+   }
+  ]
+ },
+ {
+  "model_name": "seedance-2.5-m6",
+  "quota_type": 2,
+  "model_price": 0.341,
+  "conditional_prices": [
+   {
+    "conditions": {
+     "resolution": "480p",
+     "video-reference": "none"
+    },
+    "price": 0.236,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "480p",
+     "video-reference": "with"
+    },
+    "price": 0.236,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "720p",
+     "video-reference": "none"
+    },
+    "price": 0.341,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "720p",
+     "video-reference": "with"
+    },
+    "price": 0.341,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p",
+     "video-reference": "none"
+    },
+    "price": 1.675,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p",
+     "video-reference": "with"
+    },
+    "price": 1.675,
+    "unit": "second"
+   }
+  ]
+ },
+ {
+  "model_name": "seedance-2.5-m3",
+  "quota_type": 2,
+  "model_price": 0.46,
+  "conditional_prices": [
+   {
+    "conditions": {
+     "resolution": "480p",
+     "video-reference": "none"
+    },
+    "price": 0.3,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "480p",
+     "video-reference": "with"
+    },
+    "price": 0.42,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "720p",
+     "video-reference": "none"
+    },
+    "price": 0.46,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "720p",
+     "video-reference": "with"
+    },
+    "price": 0.6,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p",
+     "video-reference": "none"
+    },
+    "price": 1.43,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p",
+     "video-reference": "with"
+    },
+    "price": 2.56,
+    "unit": "second"
+   }
+  ]
+ },
+ {
+  "model_name": "seedance-2.5-m1",
+  "quota_type": 2,
+  "model_price": 0.45,
+  "conditional_prices": [
+   {
+    "conditions": {
+     "resolution": "480p",
+     "video-reference": "none"
+    },
+    "price": 0.2,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "480p",
+     "video-reference": "with"
+    },
+    "price": 0.2,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "720p",
+     "video-reference": "none"
+    },
+    "price": 0.45,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "720p",
+     "video-reference": "with"
+    },
+    "price": 0.36,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p",
+     "video-reference": "none"
+    },
+    "price": 1.43,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p",
+     "video-reference": "with"
+    },
+    "price": 1.43,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "4k",
+     "video-reference": "none"
+    },
+    "price": 2.2,
+    "unit": "second"
+   },
+   {
+    "conditions": {
+     "resolution": "4k",
+     "video-reference": "with"
+    },
+    "price": 1.78,
+    "unit": "second"
+   }
+  ]
+ },
+ {
+  "model_name": "T4-seedance-2.5",
+  "quota_type": 1,
+  "model_price": 4,
+  "conditional_prices": [
+   {
+    "conditions": {
+     "resolution": "480p"
+    },
+    "price": 4,
+    "unit": "call"
+   },
+   {
+    "conditions": {
+     "resolution": "720p"
+    },
+    "price": 5.43,
+    "unit": "call"
+   },
+   {
+    "conditions": {
+     "resolution": "1080p"
+    },
+    "price": 9.72,
+    "unit": "call"
+   },
+   {
+    "conditions": {
+     "resolution": "4k"
+    },
+    "price": 14,
+    "unit": "call"
+   }
+  ]
+ }
+]

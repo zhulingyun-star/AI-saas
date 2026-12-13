@@ -23,7 +23,7 @@ public class ProjectFlowController {
     public record Rename(@NotNull @Size(max=200) String name,@Min(0) int revision) {}
     public record Create(@NotBlank @Size(max=20) String mode,@NotBlank @Size(max=36) String productAnchorId,@Size(max=36) String referenceAssetId,
         @NotBlank @Size(max=10) String ratio,@NotBlank @Size(max=10) String resolution,@Size(max=36) String folderId,@Size(max=200) String name,
-        @NotNull @Size(max=8000) String facts,boolean factsConfirmed,@Size(max=2) List<@Size(max=36) String> referenceAssetIds) {}
+        @NotNull @Size(max=8000) String facts,boolean factsConfirmed,@Size(max=2) List<@Size(max=36) String> referenceAssetIds,@Size(max=20) String videoFamily) {}
     public record Settings(@Min(0) int revision,@Size(max=200) String name,@Size(max=10) String ratio,@Size(max=10) String resolution,
         @Size(max=36) String personaId,@Size(max=60) String personaName,@Size(max=2000) String approach,Integer duration,@Size(max=12) Map<String,Object> oneClick) {}
     public record ProductChange(@NotBlank @Size(max=36) String anchorId,@Min(0) int revision) {}
@@ -52,7 +52,7 @@ public class ProjectFlowController {
     @GetMapping("/project-library") Map<String,Object> library(Principal u,@PathVariable String client){s.access(client,u.getName());return flow.library(client);}
     @PostMapping("/project-library/projects") Map<String,Object> create(Principal u,@PathVariable String client,@Valid @RequestBody Create b){
         s.access(client,u.getName());
-        return flow.create(client,u.getName(),new ProjectFlowService.CreateInput(b.mode(),b.productAnchorId(),b.referenceAssetId(),b.ratio(),b.resolution(),b.folderId(),b.name(),b.facts(),b.factsConfirmed(),b.referenceAssetIds()));
+        return flow.create(client,u.getName(),new ProjectFlowService.CreateInput(b.mode(),b.productAnchorId(),b.referenceAssetId(),b.ratio(),b.resolution(),b.folderId(),b.name(),b.facts(),b.factsConfirmed(),b.referenceAssetIds(),b.videoFamily()));
     }
     @PostMapping("/project-folders") LibraryFolders.Folder createFolder(Principal u,@PathVariable String client,@Valid @RequestBody FolderInput b){s.access(client,u.getName());return flow.createFolder(client,u.getName(),b.name(),b.parentId());}
     @PutMapping("/project-folders/{id}") LibraryFolders.Folder renameFolder(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody FolderRename b){s.access(client,u.getName());return flow.renameFolder(client,u.getName(),id,b.name(),b.revision());}

@@ -99,7 +99,7 @@ public class ProjectService {
             int version=s.db.queryForObject("SELECT COALESCE(MAX(revision),0)+1 FROM jobs WHERE project_id=?",Integer.class,id);
             boolean external=input.provider().equals("VIDEO_API");
             String status=external&&!video.enabled()?"BLOCKED":"QUEUED";
-            String message=status.equals("BLOCKED")?"视频供应商未配置；未发出请求、未产生费用":external?"已排队：提交后将调用 "+video.model()+"，可能产生供应商费用":"已排队：将使用上传素材进行 FFmpeg 粗剪";
+            String message=status.equals("BLOCKED")?"视频供应商未配置；未发出请求、未产生费用":external?"已排队：用 "+VideoModels.label(VideoModels.family(p))+" 出片，会产生供应商费用":"已排队：将使用上传素材进行 FFmpeg 粗剪";
             s.db.update("INSERT INTO jobs(id,client_id,project_id,name,provider,status,progress,snapshot,message,output_name,revision,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",jobId,client,id,p.name(),input.provider(),status,0,s.write(p),message,null,version,now,now,user);
             jobs.add(s.job(client,jobId));
         }

@@ -25,11 +25,14 @@ public class DirectionFlowService {
     static final List<String> VOICE=List.of("画外音","人物对白","纯音乐");
     static final List<String> LOOK=List.of("生活感实拍","质感棚拍","电影感","胶片质感");
     static final List<String> ENDING=List.of("定格商品","引导看详情","评论区互动","品牌口号");
-    static final List<Integer> DURATIONS=List.of(15,30);
+    /** 所有可能的整档时长；具体项目能选哪几档看出片模型（{@link VideoModels#durations}，Seedance 2.5 到 30 秒、Happy Wan 到 45 秒） */
+    static final List<Integer> DURATIONS=List.of(15,30,45);
+    static void checkDuration(Project p,int d){if(!VideoModels.durations(p).contains(d)) throw Store.bad(VideoModels.label(VideoModels.family(p))+" 的时长只能选 "+VideoModels.durationText(VideoModels.family(p)));}
     static final List<String> HOOKS=ProductLibraryService.HOOKS,TASKS=ReferenceLibraryService.TASKS;
     static final int DIRECTION_COUNT=3,MAX_SELECTED=3,MAX_DIRECTIONS=12,BOARD_LINES=4;
-    /** 每档时长的镜头时间和任务：15 秒 5 镜、30 秒 7 镜 */
+    /** 每档时长的镜头时间和任务：15 秒 5 镜、30 秒 7 镜、45 秒 9 镜（45 秒只有 Happy Wan 能出） */
     static final Map<Integer,List<Object[]>> SLOTS=Map.of(
+        45,List.of(new Object[]{0,3,"抓住注意力"},new Object[]{3,8,"建立需求"},new Object[]{8,14,"给出方案"},new Object[]{14,20,"给出方案"},new Object[]{20,26,"建立信任"},new Object[]{26,32,"建立信任"},new Object[]{32,37,"打消顾虑"},new Object[]{37,41,"促进决定"},new Object[]{41,45,"推动下单"}),
         15,List.of(new Object[]{0,3,"抓住注意力"},new Object[]{3,6,"建立需求"},new Object[]{6,9,"给出方案"},new Object[]{9,12,"建立信任"},new Object[]{12,15,"推动下单"}),
         30,List.of(new Object[]{0,3,"抓住注意力"},new Object[]{3,6,"建立需求"},new Object[]{6,11,"给出方案"},new Object[]{11,17,"建立信任"},new Object[]{17,22,"打消顾虑"},new Object[]{22,26,"促进决定"},new Object[]{26,30,"推动下单"}));
     public record Direction(String title,String why,String hook,String openVisual,String openLine,String structure,List<String> points,String scene,
@@ -107,10 +110,10 @@ public class DirectionFlowService {
         out.put("directions",dirs);
         out.put("ignores",s.db.queryForList("SELECT item_key FROM project_ad_ignores WHERE project_id=? ORDER BY created_at",String.class,id));
         out.put("versions",versions);
-        out.put("videoEnabled",video.enabled());out.put("aiEnabled",ai.enabled());
+        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
         Map<String,Object> options=new LinkedHashMap<>();
         options.put("hooks",HOOKS);options.put("contentTypes",CONTENT);options.put("tempos",TEMPO);options.put("people",PEOPLE);options.put("voices",VOICE);
-        options.put("looks",LOOK);options.put("endings",ENDING);options.put("durations",DURATIONS);options.put("tasks",TASKS);
+        options.put("looks",LOOK);options.put("endings",ENDING);options.put("durations",VideoModels.durations(p));options.put("tasks",TASKS);
         out.put("options",options);
         return out;
     }
@@ -153,8 +156,8 @@ public class DirectionFlowService {
             if(persona.isEmpty()){config.remove("personaId");config.remove("personaName");}
             else {config.put("personaName",persona);config.put("personaId",str(in.personaId()));}
         }
-        if(duration!=null){if(!DURATIONS.contains(duration)) throw Store.bad("时长只能选 15 秒或 30 秒");config.put("planDuration",duration);}
-        if(oneClick!=null){if(!mode(p).equals("ONE_CLICK")) throw Store.bad("只有一键成片有这些设置");config.put("oneClick",cleanOneClick(oneClick));}
+        if(duration!=null){checkDuration(p,duration);config.put("planDuration",duration);}
+        if(oneClick!=null){if(!mode(p).equals("ONE_CLICK")) throw Store.bad("只有一键成片有这些设置");OneClick oc=cleanOneClick(oneClick);checkDuration(p,oc.duration());config.put("oneClick",oc);}
         if(in.name()!=null){name=in.name().trim();if(name.isEmpty()||name.length()>150) throw Store.bad("项目名称需要 1 到 150 个字");}
         flow.writeConfig(client,p,name,config);
         s.audit(client,user,"修改项目设置",name);
@@ -162,7 +165,7 @@ public class DirectionFlowService {
     }
     static OneClick cleanOneClick(Map<String,Object> m){
         String persona=str(m.get("personaName")).trim();if(persona.length()>30) throw Store.bad("人群名称最多 30 个字");
-        int d=m.get("duration") instanceof Number n?n.intValue():15;if(!DURATIONS.contains(d)) throw Store.bad("时长只能选 15 秒或 30 秒");
+        int d=m.get("duration") instanceof Number n?n.intValue():15;if(!DURATIONS.contains(d)) throw Store.bad("时长只能选 15、30 或 45 秒");
         String src=str(m.get("src")).isBlank()?"idea":str(m.get("src"));if(!Set.of("idea","copy").contains(src)) throw Store.bad("出发点只能选让 AI 构思或我有文案");
         String copy=str(m.get("copy")).trim(),creative=str(m.get("creative")).trim();
         if(copy.length()>500) throw Store.bad("文案最多 500 字");if(creative.length()>500) throw Store.bad("创意要求最多 500 字");
@@ -291,7 +294,7 @@ public class DirectionFlowService {
         Project p=project(client,id,"FRAMEWORK");
         if(p.revision()!=revision) throw conflict();
         String persona=str(personaName).trim();if(persona.length()>30) throw Store.bad("人群名称最多 30 个字");
-        int d=duration==null?planDuration(p):duration;if(!DURATIONS.contains(d)) throw Store.bad("时长只能选 15 秒或 30 秒");
+        int d=duration==null?planDuration(p):duration;checkDuration(p,d);
         Material m=material(client,p);
         List<Row> old=rows(client,id);
         List<Direction> made=write(m,persona,d,DIRECTION_COUNT,old.size(),old.stream().map(x->x.data().title()).toList(),null);
@@ -323,7 +326,7 @@ public class DirectionFlowService {
     public Map<String,Object> edit(String client,String user,String id,String dirId,int revision,Map<String,Object> raw){
         Project p=project(client,id);Row r=row(client,id,dirId);
         if(r.revision()!=revision) throw new ResponseStatusException(HttpStatus.CONFLICT,"这个方向刚被改过，请刷新后再改");
-        Direction d=cleanDirection(raw);
+        Direction d=cleanDirection(raw);checkDuration(p,d.duration());
         if(d.equals(r.data())) return flow(client,id);
         if(s.db.update("UPDATE project_directions SET data_json=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?",s.write(d),Store.now(),dirId,revision)==0)
             throw new ResponseStatusException(HttpStatus.CONFLICT,"这个方向刚被改过，请刷新后再改");
@@ -333,7 +336,7 @@ public class DirectionFlowService {
     static Direction cleanDirection(Map<String,Object> m){
         String title=str(m.get("title")).trim();if(title.isEmpty()||title.length()>30) throw Store.bad("方向名需要 1 到 30 个字");
         String hook=str(m.get("hook")).trim();if(!HOOKS.contains(hook)) throw Store.bad("开头类型只能从 8 种里选");
-        int d=m.get("duration") instanceof Number n?n.intValue():15;if(!DURATIONS.contains(d)) throw Store.bad("时长只能选 15 秒或 30 秒");
+        int d=m.get("duration") instanceof Number n?n.intValue():15;if(!DURATIONS.contains(d)) throw Store.bad("时长只能选 15、30 或 45 秒");
         List<String> pts=new ArrayList<>();
         if(m.get("points") instanceof List<?> l) for(Object o:l){String t=str(o).trim();if(t.isEmpty()) continue;if(t.length()>40) throw Store.bad("每个卖点最多 40 字");pts.add(t);}
         if(pts.size()>3) throw Store.bad("一个方向最多讲 3 个卖点");
@@ -539,7 +542,7 @@ public class DirectionFlowService {
         String jobId=Store.id();var now=Store.now();
         int no=s.db.queryForObject("SELECT COALESCE(MAX(revision),0)+1 FROM jobs WHERE project_id=?",Integer.class,id);
         String status=video.enabled()?"QUEUED":"BLOCKED";
-        String message=video.enabled()?"已排队：提交后将调用 "+video.model():"视频供应商未配置；未发出请求";
+        String message=video.enabled()?"已排队：用 "+VideoModels.label(VideoModels.family(snap))+" 出片":"视频供应商未配置；未发出请求";
         s.db.update("INSERT INTO jobs(id,client_id,project_id,name,provider,status,progress,snapshot,message,output_name,revision,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",jobId,client,id,p.name(),"VIDEO_API",status,0,s.write(snap),message,null,no,now,now,user);
         s.db.update("UPDATE work_flow SET phase='PRODUCTION',revision=revision+1,updated_at=? WHERE project_id=? AND phase='PLAN'",now,id);
         s.audit(client,user,"出片",p.name()+" / "+r.data().title()+" / "+note);
@@ -550,7 +553,7 @@ public class DirectionFlowService {
     public Map<String,Object> run(String client,String user,String id,int revision,Map<String,Object> raw,String note){
         Project p=project(client,id,"ONE_CLICK");
         if(p.revision()!=revision) throw conflict();
-        OneClick oc=cleanOneClick(raw==null?Map.of():raw);
+        OneClick oc=cleanOneClick(raw==null?Map.of():raw);checkDuration(p,oc.duration());
         if(oc.src().equals("copy")&&oc.copy().isBlank()) throw Store.bad("选了“我有文案”，先把文案填上");
         String key=s.write(Map.of("settings",oc,"product",anchorOf(p)));
         Map<String,Object> config=new LinkedHashMap<>(p.config());config.put("oneClick",oc);

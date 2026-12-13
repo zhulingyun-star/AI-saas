@@ -311,7 +311,7 @@ class StoryFlowTest {
         assertThat(StoryScripts.diff(a,b)).containsExactly("title","characters.c1","props.d1");
         StoryScripts.Script swapped=StoryScripts.merge(a,Map.of("order",List.of("s2")),product,s.json);
         assertThat(swapped.scenes()).extracting(StoryScripts.Scene::id).containsExactly("s2","s1");assertThat(StoryScripts.diff(a,swapped)).containsExactly("scenes.order");
-        assertThatThrownBy(()->StoryScripts.merge(a,Map.of("duration",20),product,s.json)).hasMessageContaining("15 秒或 30 秒");
+        assertThatThrownBy(()->StoryScripts.merge(a,Map.of("duration",20),product,s.json)).hasMessageContaining("15、30 或 45 秒");
         assertThat(StoryScripts.merge(a,Map.of("remove",List.of("product")),product,s.json).props()).extracting(StoryScripts.Prop::id).containsExactly("product");
         // 风格和改编说明：补丁给了就改，diff 里看得到；adapt 只收 keep / change
         StoryScripts.Script c=StoryScripts.merge(a,Map.of("style","泰式广告","adapt",Map.of("keep","先惨后爽的反转","change","人物换成小猫","refs",List.of(Map.of("id","evil","name","乱写的")))),product,s.json);

@@ -61,6 +61,15 @@ const MODE_FLOW: Record<NewMode, string> = {
   ONE_CLICK: '选品 › 卖点 › 分镜 › 出片',
   STORY: '选品 › 设定 › 剧本 › 出片',
 };
+/** 出片模型：建项目时选定，决定一条视频最长多少秒（写剧本、选时长都按它来） */
+type VideoFamily = 'seedance-2.5' | 'happy-wan';
+const FAMILIES: [VideoFamily, string, number, string][] = [
+  ['seedance-2.5', 'Seedance 2.5', 30, '最长 30 秒 · 每次自动选当时最便宜的通道'],
+  ['happy-wan', 'Happy Wan', 45, '最长 45 秒 · 适合长一点的讲解和剧情'],
+];
+const familyMax = (f: VideoFamily) => FAMILIES.find(([k]) => k === f)![2];
+const familyName = (f: VideoFamily) => FAMILIES.find(([k]) => k === f)![1];
+const familyDurations = (f: VideoFamily) => (familyMax(f) >= 45 ? '15、30 或 45 秒' : '15 或 30 秒');
 /** 这次页面加载的标记：区分「同一次加载里返回这一页」和「整页重新打开」 */
 const LOAD_ID = Math.random().toString(36).slice(2);
 type NewDraft = {
@@ -71,6 +80,7 @@ type NewDraft = {
   derive: Derive | '';
   storyRefs: string[];
   rr: { ratio: string; resolution: string };
+  family?: VideoFamily;
   folderId: string;
   name: string;
   facts: string;
@@ -137,6 +147,7 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
   /** 故事：可选的参考视频（0 到 2 条） */
   const [storyRefs, setStoryRefs] = useState<string[]>(draft?.storyRefs ?? []);
   const [rr, setRR] = useState(draft?.rr ?? { ratio: '9:16', resolution: '720p' });
+  const [family, setFamily] = useState<VideoFamily>(draft?.family ?? 'seedance-2.5');
   const [folderId, setFolderId] = useState(draft?.folderId ?? params.get('folder') ?? '');
   const [name, setName] = useState(draft?.name ?? '');
   const [facts, setFacts] = useState(draft?.facts ?? '');
@@ -156,6 +167,7 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
         derive,
         storyRefs,
         rr,
+        family,
         folderId,
         name,
         facts,
@@ -174,6 +186,7 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
     derive,
     storyRefs,
     rr,
+    family,
     folderId,
     name,
     facts,
@@ -248,6 +261,8 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
           ? '选一条参考视频'
           : mode === 'REMAKE' && !ref?.storyboard.hasReport
             ? '等参考视频拆解完成'
+            : mode === 'REMAKE' && Math.ceil(ref?.storyboard.duration ?? 0) > familyMax(family)
+              ? `参考视频 ${Math.ceil(ref?.storyboard.duration ?? 0)} 秒，超过 ${familyName(family)} 最长 ${familyMax(family)} 秒，换 Happy Wan 或换一条参考视频`
             : !projectFacts
               ? analysis.isPending
                 ? '正在读取商品分析…'
@@ -267,6 +282,7 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
         referenceAssetIds: mode === 'STORY' ? storyRefs : [],
         ratio: rr.ratio,
         resolution: rr.resolution,
+        videoFamily: family,
         folderId: folderId || null,
         name: finalName,
         facts: projectFacts,
@@ -378,6 +394,28 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
               ))}
             </div>
             <small className="pn-hint">{modeInfo[2]}</small>
+          </div>
+
+          <div className="pn-field">
+            <span className="pn-label">出片模型</span>
+            <div className="pn-opts pn-opts-2" role="radiogroup" aria-label="出片模型">
+              {FAMILIES.map(([k, t, , d]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  className={`pn-opt${family === k ? ' is-on' : ''}`}
+                  aria-checked={family === k}
+                  onClick={() => setFamily(k)}
+                >
+                  <span className="pn-opt-top">
+                    <b>{t}</b>
+                  </span>
+                  <small>{d}</small>
+                </button>
+              ))}
+            </div>
+            <small className="pn-hint">建好后写方向、剧本和分镜都按 {familyName(family)} 的时长来，可选 {familyDurations(family)}</small>
           </div>
 
           <div className="pn-field">
@@ -563,8 +601,12 @@ function ProjectNewForm({ draftKey }: { draftKey: string }) {
                     ? `跟参考视频走（${clock(ref.storyboard.duration)}）`
                     : '跟参考视频走'
                   : mode === 'STORY'
-                    ? '15 或 30 秒，剧本里定'
-                    : '15 或 30 秒，出片设置里选'}
+                    ? `${familyDurations(family)}，剧本里定`
+                    : `${familyDurations(family)}，出片设置里选`}
+              </dd>
+              <dt>模型</dt>
+              <dd>
+                {familyName(family)} · 最长 {familyMax(family)} 秒
               </dd>
               {mode === 'REMAKE' && (
                 <>

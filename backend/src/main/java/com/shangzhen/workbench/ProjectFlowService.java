@@ -27,7 +27,9 @@ public class ProjectFlowService {
     public record StoryShot(String id,double start,double end,String origCamera,String origVisual,List<String> origLines,String camera,String visual,List<String> lines,String task) {}
     public record Segment(String key,String title,String text) {}
     /** referenceAssetIds：故事模式可选的参考视频（0 到 2 条）；视频二创用 referenceAssetId */
-    public record CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed,List<String> referenceAssetIds) {
+    /** videoFamily：出片模型系列（seedance-2.5 / happy-wan），决定时长上限；不传按 happy-wan */
+    public record CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed,List<String> referenceAssetIds,String videoFamily) {
+        public CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed,List<String> referenceAssetIds){this(mode,productAnchorId,referenceAssetId,ratio,resolution,folderId,name,facts,factsConfirmed,referenceAssetIds,null);}
         public CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed){this(mode,productAnchorId,referenceAssetId,ratio,resolution,folderId,name,facts,factsConfirmed,List.of());}
     }
     public record ShotEdit(String id,String camera,String visual,List<String> lines,String task) {}
@@ -263,12 +265,16 @@ public class ProjectFlowService {
         Map<String,Object> a=analysis.get(client,members.get(0).id());
         config.put("productAnalysisRevision",a.getOrDefault("revision",0));
         config.put("videoRatio",ratio);config.put("videoResolution",resolution);
+        String family=in.videoFamily()==null||in.videoFamily().isBlank()?VideoModels.DEFAULT:in.videoFamily();
+        if(!VideoModels.valid(family)) throw Store.bad("出片模型只能选 Seedance 2.5 或 Happy Wan");
+        config.put("videoFamily",family);
         int duration=15;String format="电商短视频";
         if(mode.equals("REMAKE")){
             Asset ref=reference(client,in.referenceAssetId());
             ReferenceStoryboardService.Report report=report(client,ref.id());
             if(report==null) throw Store.bad("参考视频还没拆解完，拆解完才能用来做视频二创");
             duration=Math.max(4,Math.min(60,(int)Math.ceil(report.duration())));format="参考片改编";
+            if(duration>VideoModels.maxSeconds(family)) throw Store.bad("这条参考视频 "+duration+" 秒，超过 "+VideoModels.label(family)+" 一次最长 "+VideoModels.maxSeconds(family)+" 秒；换用 Happy Wan（最长 45 秒）或换一条短一点的参考视频");
             config.put("creationMode","VIDEO_REMAKE");config.put("referenceAssetId",ref.id());
             config.put("referenceLinks",List.of(Map.of("assetId",ref.id(),"name",referenceName(client,ref),"mode","structure")));
         } else if(mode.equals("STORY")){
@@ -439,7 +445,7 @@ public class ProjectFlowService {
         out.put("targetDuration",target);
         out.put("draftSegments",b!=null&&b.confirmed()?compose(b.shots(),ratio(p),target,str(p.config().get("productName")),productImages(p).size(),report==null?"":report.music(),carried(client,id)):List.of());
         out.put("versions",versions(client,id));
-        out.put("videoEnabled",video.enabled());out.put("aiEnabled",ai.enabled());
+        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
         return out;
     }
     /** 详情里的商品：卡片 + 分析概况（广告用语检查用）+ 商品库里的人群 */
@@ -689,7 +695,8 @@ public class ProjectFlowService {
         if(jobs.stream().anyMatch(ProjectFlowService::uncertain)) throw new ResponseStatusException(HttpStatus.CONFLICT,"有一版的提交结果还不确定，先去核对那一版（核对完可以点“取消这一版”）再出新的");
         ReferenceStoryboardService.Report report=report(client,referenceId(p));
         int duration=(int)Math.ceil(report==null?p.duration():report.duration());
-        if(duration<4||duration>30) throw Store.bad("视频接口一次只能出 4 到 30 秒，这条参考视频按整秒算是 "+duration+" 秒");
+        int max=VideoModels.maxSeconds(p);
+        if(duration<4||duration>max) throw Store.bad(VideoModels.label(VideoModels.family(p))+" 一次只能出 4 到 "+max+" 秒，这条参考视频按整秒算是 "+duration+" 秒");
         List<Segment> segments=cleanSegments(in.segments());
         List<String> avoid=carried(client,id);
         if(!avoid.isEmpty()) segments.add(new Segment("avoid","要避开的问题","之前审片说差的地方，这一版要避开："+String.join("；",avoid)));

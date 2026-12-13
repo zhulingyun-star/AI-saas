@@ -42,8 +42,25 @@ public class VideoApiClient {
     }
 
     public boolean enabled() { return enabled; }
-    /** 出片模型顺序：第一个失败（拒绝受理或生成失败）就换下一个。app.video.models 逗号分隔，不配就只用 app.video.model。 */
+    /** Happy Wan 系列的出片模型顺序：第一个失败（拒绝受理或生成失败）就换下一个。app.video.models 逗号分隔，不配就只用 app.video.model。 */
     public List<String> models() { return models; }
+    @org.springframework.beans.factory.annotation.Autowired(required=false) VideoPricing pricing;
+
+    /**
+     * 这条片要按顺序尝试的通道（不带清晰度后缀）。happy-wan：固定顺序（app.video.models）；
+     * seedance-2.5：能做这条片的通道按实时价格从便宜到贵。
+     */
+    public List<String> route(String family,String resolution,int seconds,int refVideoSeconds) {
+        if(!VideoModels.SEEDANCE.equals(family)) return models;
+        if(pricing!=null) return pricing.rank(resolution,seconds,refVideoSeconds).stream().map(VideoPricing.Quote::channel).toList();
+        return VideoPricing.FALLBACK.stream().filter(n->VideoPricing.CHANNELS.stream().anyMatch(c->c.name().equals(n)&&c.fits(resolution,seconds,refVideoSeconds))).toList();
+    }
+    /** 提交给网关的模型名：通道表里写明不带后缀的照原名，其余补上清晰度后缀（happy-wan-prime → happy-wan-prime-720p）。 */
+    static String submitName(String model,String resolution) {
+        String base=model.replaceFirst("-(480p|720p|1080p)$","");
+        for(var c:VideoPricing.CHANNELS)if(c.name().equals(base))return c.submitName(resolution);
+        return base+"-"+resolution;
+    }
     /** 给人看的模型说明，例如「happy-wan-prime（失败改用 happy-wan）」。 */
     public String model() { return models.size()<2?models.get(0):models.get(0)+"（失败改用 "+String.join("、",models.subList(1,models.size()))+"）"; }
     public boolean acceptsInlineImages() { return model.startsWith("doubao-seedance-"); }
@@ -59,13 +76,14 @@ public class VideoApiClient {
     /** 用指定模型提交（模型名不带清晰度后缀，提交时按清晰度补上，如 happy-wan-prime → happy-wan-prime-720p）。 */
     public String submit(String model,String prompt, int seconds, List<String> references,String resolution,String ratio) {
         validateOutput(seconds,resolution);
-        if(seconds<4||seconds>30)throw Store.bad("视频生成支持4至30秒");
+        int max=acceptsInlineImages()?30:VideoModels.maxSeconds(VideoModels.familyOfModel(model));
+        if(seconds<4||seconds>max)throw Store.bad("视频生成支持4至"+max+"秒");
         if(prompt==null||prompt.isBlank()||prompt.length()>5000)throw Store.bad("视频提示词须为1至5000字");
         if(!Set.of("480p","720p","1080p").contains(resolution))throw Store.bad("视频清晰度无效");
         if(!Set.of("9:16","16:9").contains(ratio))throw Store.bad("视频画幅无效");
         if(references==null||references.isEmpty()||references.size()>30)throw Store.bad("请提供1至30张商品参考图");
         for(String ref:references){if(acceptsInlineImages()&&ref.matches("data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+"))continue;java.net.URI uri;try{uri=java.net.URI.create(ref);}catch(Exception e){throw Store.bad("商品参考图链接无效");}if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null)throw Store.bad("视频通道要求HTTPS商品图片链接，不接受Base64");}
-        Map<String,Object> body=new LinkedHashMap<>();body.put("model",model.replaceFirst("-(480p|720p|1080p)$","")+"-"+resolution);
+        Map<String,Object> body=new LinkedHashMap<>();body.put("model",submitName(model,resolution));
         body.put("prompt",prompt);body.put("duration",seconds);body.put("ratio",ratio);body.put("resolution",resolution);body.put("referenceImages",references);
         if(acceptsInlineImages()) {
             List<Object> content=new ArrayList<>();content.add(Map.of("type","text","text",prompt));

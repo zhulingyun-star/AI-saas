@@ -23,7 +23,8 @@ import static com.shangzhen.workbench.ProjectFlowService.clip;
  */
 final class StoryScripts {
     private StoryScripts(){}
-    static final List<Integer> DURATIONS=List.of(15,30);
+    /** 所有可能的整档时长；具体项目能选哪几档看出片模型（VideoModels.durations），在 StoryFlowService 里再卡一遍 */
+    static final List<Integer> DURATIONS=List.of(15,30,45);
     static final String PRODUCT_ID="product",NARRATOR="旁白";
     static final int MAX_CHARACTERS=6,MAX_PLACES=6,MAX_PROPS=8,MAX_SCENES=8,MAX_SCENE_LINES=4,SAY_LENGTH=60;
     static final int MIN_SHOTS=3,MAX_SHOTS=12,SHOT_MIN=2,SHOT_MAX=10,SHOT_LINES=3,SHOT_PROMPT=800,FIELD_LENGTH=300;
@@ -120,7 +121,7 @@ final class StoryScripts {
     static Script clean(Map<String,Object> m,Prop product){
         String title=text(m.get("title"),30,"标题"),logline=text(m.get("logline"),120,"一句话梗概");
         int duration=m.get("duration") instanceof Number n?n.intValue():15;
-        if(!DURATIONS.contains(duration)) throw Store.bad("时长只能选 15 秒或 30 秒");
+        if(!DURATIONS.contains(duration)) throw Store.bad("时长只能选 15、30 或 45 秒");
         Set<String> ids=new HashSet<>();
         List<Person> cs=new ArrayList<>();
         for(Map<String,Object> x:maps(m.get("characters"),"人物")){

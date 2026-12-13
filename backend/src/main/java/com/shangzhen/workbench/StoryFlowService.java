@@ -219,8 +219,8 @@ public class StoryFlowService {
         out.put("board",sb);
         out.put("ignores",s.db.queryForList("SELECT item_key FROM project_ad_ignores WHERE project_id=? ORDER BY created_at",String.class,id));
         out.put("versions",flow.versions(client,id));
-        out.put("videoEnabled",video.enabled());out.put("aiEnabled",ai.enabled());
-        out.put("options",Map.of("durations",DURATIONS,"narrator",NARRATOR,"productId",PRODUCT_ID,"styles",new ArrayList<>(STYLES.keySet()),"maxImages",MAX_IMAGES,"maxRefs",MAX_REFS));
+        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
+        out.put("options",Map.of("durations",VideoModels.durations(p),"narrator",NARRATOR,"productId",PRODUCT_ID,"styles",new ArrayList<>(STYLES.keySet()),"maxImages",MAX_IMAGES,"maxRefs",MAX_REFS));
         return out;
     }
 
@@ -317,9 +317,10 @@ public class StoryFlowService {
         if(!pending.isEmpty()) input.put("referencesNotReady",pending);
         input.put("history",history.subList(Math.max(0,history.size()-CONTEXT_MESSAGES),history.size()).stream().map(x->Map.of("role",x.get("role"),"content",x.get("content"))).toList());
         input.put("message",text);
+        input.put("durations",VideoModels.durations(p));
         AiService.StoryTurnDraft d=ai.storyTurn(input,m.hasPrice(),m.productWords());
         Script next;
-        try{next=StoryScripts.merge(cur,d.patch(),product,s.json);}
+        try{next=StoryScripts.merge(cur,d.patch(),product,s.json);checkDuration(p,next);}
         catch(ResponseStatusException e){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"AI 给的剧本改动不合格（"+e.getReason()+"），剧本没有改动，再发一次试试");}
         // 有参考视频时，AI 写剧本的这一回合记下参考了哪几条
         List<RefNote> notes=refNotes(client,p);
@@ -357,13 +358,17 @@ public class StoryFlowService {
         }
         return rev;
     }
+    /** 剧本时长要在项目出片模型的范围内（Seedance 2.5 到 30 秒、Happy Wan 到 45 秒） */
+    private static void checkDuration(Project p,Script sc){
+        if(!VideoModels.durations(p).contains(sc.duration())) throw Store.bad(VideoModels.label(VideoModels.family(p))+" 的时长只能选 "+VideoModels.durationText(VideoModels.family(p)));
+    }
     /** 手动改剧本 / 确认剧本：整份剧本发过来；改过以后要重新确认 */
     @Transactional
     @SuppressWarnings("unchecked")
     public Map<String,Object> saveScript(String client,String user,String id,int revision,Map<String,Object> raw,boolean confirmed){
         Project p=project(client,id);ScriptRow sr=script(client,p);
         if((sr==null?0:sr.revision())!=revision) throw new ResponseStatusException(HttpStatus.CONFLICT,"剧本刚被改过，请刷新后再改");
-        Script next=StoryScripts.clean(raw==null?Map.of():raw,productProp(p));
+        Script next=StoryScripts.clean(raw==null?Map.of():raw,productProp(p));checkDuration(p,next);
         if(confirmed){String why=StoryScripts.notReady(next);if(why!=null) throw Store.bad(why);}
         if(sr!=null&&sr.data().equals(next)&&sr.confirmed()==confirmed) return flow(client,id);
         writeScript(client,user,p,sr,next,sr!=null&&sr.data().equals(next)?sr.source():"MANUAL",false,confirmed);
@@ -633,7 +638,7 @@ public class StoryFlowService {
         String jobId=Store.id();var now=Store.now();
         int no=s.db.queryForObject("SELECT COALESCE(MAX(revision),0)+1 FROM jobs WHERE project_id=?",Integer.class,id);
         String status=video.enabled()?"QUEUED":"BLOCKED";
-        String message=video.enabled()?"已排队：提交后将调用 "+video.model():"视频供应商"+NOT_CONFIGURED+"；未发出请求";
+        String message=video.enabled()?"已排队：用 "+VideoModels.label(VideoModels.family(snap))+" 出片":"视频供应商"+NOT_CONFIGURED+"；未发出请求";
         s.db.update("INSERT INTO jobs(id,client_id,project_id,name,provider,status,progress,snapshot,message,output_name,revision,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",jobId,client,id,p.name(),"VIDEO_API",status,0,s.write(snap),message,null,no,now,now,user);
         s.db.update("UPDATE work_flow SET phase='PRODUCTION',revision=revision+1,updated_at=? WHERE project_id=? AND phase='PLAN'",now,id);
         s.audit(client,user,"出片",p.name()+" 第 "+no+" 版 / "+note);
