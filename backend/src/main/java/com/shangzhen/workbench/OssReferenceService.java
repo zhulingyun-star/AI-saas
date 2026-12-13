@@ -55,7 +55,8 @@ public class OssReferenceService {
     // ---- Megaviews 素材库：POST /uploads 分片直传 R2 → 合并 → 回调确认 → POST /links 取直链 ----
     private String publishToStorage(String client,String hash,byte[] bytes) throws Exception {
         String dir=storageFolder.replaceAll("/+$","")+"/"+client,path=dir+"/"+hash+".jpg";
-        String url=link(path);                       // 同一张图传过就直接复用
+        // 同一张图传过就直接复用。不能拿 /links 试探：文件不存在时它回 503「暂不可用」而不是 404，要先列目录
+        String url=exists(dir,hash+".jpg")?link(path):null;
         if(url==null){
             folders(dir);
             var session=storage("POST","/uploads",Map.of("path",path,"size",bytes.length,"content_type","image/jpeg"));
@@ -101,7 +102,24 @@ public class OssReferenceService {
         }
         throw new IllegalStateException("素材库直链跳转次数过多，未提交视频生成");
     }
-    /** 已有文件就返回直链；文件不存在返回 null。 */
+    /** 目录里有没有这个文件（目录不存在算没有）。列表分页，每页最多 50 条。 */
+    private boolean exists(String dir,String name) throws Exception {
+        String token="";
+        for(int page=0;page<200;page++){
+            String q="/files?path="+URLEncoder.encode(dir,StandardCharsets.UTF_8)+(token.isBlank()?"&page="+page:"&next_token="+URLEncoder.encode(token,StandardCharsets.UTF_8));
+            var r=storage("GET",q,null);
+            if(r.status()==404)return false;
+            if(r.status()==401||r.status()==403)throw new IllegalStateException("素材库令牌无效或已过期（HTTP "+r.status()+"），未提交视频生成");
+            if(r.status()!=200)throw new IllegalStateException("素材库暂时不可用（列目录 HTTP "+r.status()+"），未提交视频生成");
+            var root=json.readTree(r.body());var files=root.path("files");
+            for(var f:files)if(name.equals(f.path("name").asText())&&f.path("type").asInt(0)==0)return true;
+            token=root.path("pagination").path("next_token").asText("");
+            int seen=(page+1)*Math.max(1,root.path("pagination").path("page_size").asInt(50));
+            if(files.isEmpty()||token.isBlank()&&seen>=root.path("pagination").path("total_items").asInt(0))return false;
+        }
+        return false;
+    }
+    /** 生成直链。只对确定存在的文件调用（不存在时网关回 503）。 */
     private String link(String path) throws Exception {
         var r=storage("POST","/links",Map.of("path",path));
         if(r.status()==200||r.status()==201){String url=json.readTree(r.body()).path("url").asText("");return url.isBlank()?null:url;}
@@ -117,7 +135,7 @@ public class OssReferenceService {
     private Reply storage(String method,String path,Object body) throws Exception {
         var r=http.send(HttpRequest.newBuilder(URI.create(storageBase.replaceAll("/+$","")+path)).timeout(Duration.ofSeconds(30))
             .header("Authorization","Bearer "+storageToken).header("Content-Type","application/json")
-            .method(method,HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
+            .method(method,body==null?HttpRequest.BodyPublishers.noBody():HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),HttpResponse.BodyHandlers.ofString());
         return new Reply(r.statusCode(),r.body());
     }
 }
