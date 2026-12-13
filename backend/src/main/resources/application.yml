@@ -55,6 +55,9 @@ app:
     video-base-url: ${app.ai.base-url}
     video-api-key: ${app.ai.api-key}
     video-model: ${app.ai.model}
+    # 推理强度：不填就不发（服务商默认）。reasoning-effort 给 OpenAI 兼容请求（low/medium/high），video-thinking-level 给读参考视频的 Gemini（low/high）
+    reasoning-effort: ""
+    video-thinking-level: ""
   video:
     enabled: false
     base-url: https://www.silvamux.com/api/v3

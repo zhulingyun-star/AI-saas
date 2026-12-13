@@ -122,7 +122,7 @@ public class ProductAnalysisService implements WorkerGate.Busy {
             }
             String endpoint=url+(url.endsWith("/v1")?"/chat/completions":"/v1/chat/completions");
             Map<String,Object> body=Map.of("model",model,"temperature",0.2,"max_tokens",7000,"messages",List.of(Map.of("role","system","content",prompt()),Map.of("role","user","content",content)));
-            HttpRequest req=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(150)).header("Authorization","Bearer "+key).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(s.write(body))).build();
+            HttpRequest req=HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(150)).header("Authorization","Bearer "+key).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(s.write(AiTuning.openAi(body)))).build();
             HttpResponse<String> response=http.send(req,HttpResponse.BodyHandlers.ofString());
             if(response.statusCode()<200||response.statusCode()>=300) throw new IllegalStateException("模型服务返回 HTTP "+response.statusCode()+"，请检查模型配置后重试");
             JsonNode root=s.json.readTree(response.body());

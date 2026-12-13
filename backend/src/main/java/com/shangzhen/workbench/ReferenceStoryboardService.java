@@ -141,7 +141,7 @@ public class ReferenceStoryboardService implements WorkerGate.Busy {
     }
     JsonNode call(Path file,String mime,String prompt,List<Map<String,Object>> calls,String phase) throws Exception{
         if(Files.size(file)>20*1024*1024)throw new IllegalStateException("读片文件超过20MB，请压缩视频");
-        Map<String,Object> body=Map.of("contents",List.of(Map.of("role","user","parts",List.of(Map.of("text",prompt),Map.of("inlineData",Map.of("mimeType",mime,"data",Base64.getEncoder().encodeToString(Files.readAllBytes(file))))))),"generationConfig",Map.of("temperature",0,"maxOutputTokens",6500));
+        Map<String,Object> body=Map.of("contents",List.of(Map.of("role","user","parts",List.of(Map.of("text",prompt),Map.of("inlineData",Map.of("mimeType",mime,"data",Base64.getEncoder().encodeToString(Files.readAllBytes(file))))))),"generationConfig",AiTuning.videoGemini(Map.of("temperature",0,"maxOutputTokens",6500)));
         URI base=URI.create(url);String endpoint=base.getScheme()+"://"+base.getRawAuthority()+"/v1beta/models/"+model+":generateContent";
         long begin=System.nanoTime();Map<String,Object> record=new LinkedHashMap<>();record.put("phase",phase);record.put("model",model);calls.add(record);
         try{

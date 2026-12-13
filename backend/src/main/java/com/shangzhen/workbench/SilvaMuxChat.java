@@ -17,7 +17,7 @@ final class SilvaMuxChat {
         return HttpRequest.newBuilder(URI.create(endpoint)).timeout(Duration.ofSeconds(300))
             .header("Authorization","Bearer "+key).header("Content-Type","application/json")
             .header("Accept",stream?"text/event-stream":"application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("model",model,"stream",stream,"max_tokens",6500,"messages",List.of(Map.of("role","user","content",content)))))).build();
+            .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(AiTuning.openAi(Map.of("model",model,"stream",stream,"max_tokens",6500,"messages",List.of(Map.of("role","user","content",content))))))).build();
     }
 
     static List<Object> parts(List<Object> parts) {
