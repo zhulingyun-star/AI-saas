@@ -12,7 +12,10 @@ import java.util.concurrent.TimeUnit;
 import static com.shangzhen.workbench.Models.*;
 
 @Component
-public class JobWorker {
+public class JobWorker implements WorkerGate.Busy {
+    @org.springframework.beans.factory.annotation.Autowired WorkerGate gate;
+    private final java.util.concurrent.atomic.AtomicBoolean ticking=new java.util.concurrent.atomic.AtomicBoolean();
+    @Override public boolean busy() {return ticking.get();}
     private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(JobWorker.class);
     private final Store s; private final MediaService media; private final VideoApiClient video; private final ProjectService projects; private final String ffmpeg;
     private final ProductAnalysisService images;
@@ -20,12 +23,17 @@ public class JobWorker {
     private volatile boolean ready;
     public JobWorker(Store s,MediaService media,VideoApiClient video,ProjectService projects,ProductAnalysisService images,OssReferenceService oss,@Value("${app.ffmpeg}") String ffmpeg) {this.s=s;this.media=media;this.video=video;this.projects=projects;this.images=images;this.oss=oss;this.ffmpeg=ffmpeg;}
     @EventListener(ApplicationReadyEvent.class) public void recover() {
+        if(WorkerGate.recoverOnStart(gate)) {
         s.db.update("UPDATE jobs SET status='FAILED',message='服务重启中断了本地制作，请重新提交',updated_at=? WHERE status='RUNNING' AND provider<>'VIDEO_API'",Store.now());
         s.db.update("UPDATE jobs SET status='BLOCKED',message='服务重启时供应商任务编号尚未保存，状态未知；请先核对供应商控制台，不会自动重发',updated_at=? WHERE status='RUNNING' AND provider='VIDEO_API' AND external_task_id IS NULL",Store.now());
+        }
         ready=true;
     }
     @Scheduled(fixedDelayString="${app.worker-delay:3000}") public void tick() {
-        if(!ready) return;
+        if(!ready||WorkerGate.draining(gate)||!ticking.compareAndSet(false,true)) return;
+        try {work();} finally {ticking.set(false);}
+    }
+    private void work() {
         var pending=s.db.query("SELECT id,provider,COALESCE(external_task_id,''),status FROM jobs WHERE status='QUEUED' OR (provider='VIDEO_API' AND status='RUNNING' AND external_task_id IS NOT NULL) ORDER BY CASE WHEN status='QUEUED' THEN 0 ELSE 1 END,created_at LIMIT 1",(r,n)->new Pending(r.getString(1),r.getString(2),r.getString(3),r.getString(4)));
         if(pending.isEmpty()) return;Pending task=pending.get(0);String id=task.id();
         if(task.status().equals("QUEUED")&&s.db.update("UPDATE jobs SET status='RUNNING',progress=5,message=?,updated_at=? WHERE id=? AND status='QUEUED'",task.provider().equals("VIDEO_API")?"正在向视频供应商提交任务": "正在处理真实素材",Store.now(),id)==0)return;

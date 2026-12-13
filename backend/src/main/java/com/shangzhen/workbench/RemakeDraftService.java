@@ -21,7 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static com.shangzhen.workbench.Models.*;
 
 @Service
-public class RemakeDraftService {
+public class RemakeDraftService implements WorkerGate.Busy {
+    @org.springframework.beans.factory.annotation.Autowired WorkerGate gate;
+    @Override public boolean busy() {return working.get();}
     public record CopyLine(String id,double start,double end,String original,String text) {}
     public record Overlay(String id,double start,double end,String original,String text,boolean enabled) {}
     public record Draft(String relation,String reason,String approach,List<CopyLine> lines,List<Overlay> overlays,boolean overlaysOn,int duration,String notes,boolean confirmed) {}
@@ -202,9 +204,9 @@ public class RemakeDraftService {
         p.append("对白只作为声音，不生成对白字幕；商品实物印字不放大、不转成叠加文字。\n声音：").append(text(n,"sound",500));
         if(p.length()>5000)throw Store.bad("提示词超过5000字，请精简文案或合并镜头");return p.toString();
     }
-    @PostConstruct void recover(){s.db.update("UPDATE remake_drafts SET status='FAILED',phase='任务中断',error='服务重启中断生成；未自动重发，请核对后重试',revision=revision+1 WHERE status='RUNNING'");}
+    @PostConstruct void recover(){if(!WorkerGate.recoverOnStart(gate))return;s.db.update("UPDATE remake_drafts SET status='FAILED',phase='任务中断',error='服务重启中断生成；未自动重发，请核对后重试',revision=revision+1 WHERE status='RUNNING'");}
     @PreDestroy void close(){executor.shutdownNow();}
-    @Scheduled(fixedDelayString="${app.remake-draft.poll-delay:2000}") public void tick(){if(!working.compareAndSet(false,true))return;try{var tasks=s.db.query("SELECT * FROM remake_drafts WHERE status='QUEUED' ORDER BY updated_at LIMIT 1",rows);if(tasks.isEmpty()){working.set(false);return;}Row r=tasks.get(0);if(s.db.update("UPDATE remake_drafts SET status='RUNNING' WHERE id=? AND status='QUEUED'",r.id())!=1){working.set(false);return;}executor.submit(()->{try{run(r);}finally{working.set(false);}});}catch(RuntimeException e){working.set(false);throw e;}}
+    @Scheduled(fixedDelayString="${app.remake-draft.poll-delay:2000}") public void tick(){if(WorkerGate.draining(gate)||!working.compareAndSet(false,true))return;try{var tasks=s.db.query("SELECT * FROM remake_drafts WHERE status='QUEUED' ORDER BY updated_at LIMIT 1",rows);if(tasks.isEmpty()){working.set(false);return;}Row r=tasks.get(0);if(s.db.update("UPDATE remake_drafts SET status='RUNNING' WHERE id=? AND status='QUEUED'",r.id())!=1){working.set(false);return;}executor.submit(()->{try{run(r);}finally{working.set(false);}});}catch(RuntimeException e){working.set(false);throw e;}}
     private void run(Row r){try{
         access(r.client(),r.campaign(),r.asset(),r.anchor());boolean prompt=tree(r.request()).path("kind").asText().equals("PROMPT");
         Draft copy=prompt?draft(r):generateCopy(r);String text=prompt?generatePrompt(r):"";

@@ -1,0 +1,20 @@
+# 光影云前端静态资源 + 同源代理到本槽的 Java（只监听本机，由入口 lightshadow-router 转发进来）
+[Unit]
+Description=Lightshadow React frontend (%i slot)
+BindsTo=lightshadow-java@%i.service
+After=lightshadow-java@%i.service
+
+[Service]
+Type=simple
+EnvironmentFile=%h/apps/lightshadow-cloud/slots/%i.env
+WorkingDirectory=%h/apps/lightshadow-cloud/slots/%i
+ExecStart=%h/apps/lightshadow-cloud/runtime/node/bin/node %h/apps/lightshadow-cloud/slots/%i/react-server.cjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=360
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

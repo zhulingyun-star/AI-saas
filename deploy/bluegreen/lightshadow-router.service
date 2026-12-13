@@ -1,0 +1,19 @@
+# 光影云对外入口（58271），按 slots/active 把请求转给 blue 或 green 槽
+[Unit]
+Description=Lightshadow blue-green router
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=SLOTS_DIR=%h/apps/lightshadow-cloud/slots
+Environment=ROUTER_HOST=0.0.0.0
+Environment=ROUTER_PORT=58271
+ExecStart=%h/apps/lightshadow-cloud/runtime/node/bin/node %h/apps/lightshadow-cloud/bluegreen/router.cjs
+Restart=always
+RestartSec=2
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

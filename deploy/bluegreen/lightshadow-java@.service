@@ -1,0 +1,22 @@
+# 光影云 Java 后端，蓝绿两个槽共用这个模板：lightshadow-java@blue / lightshadow-java@green
+# 槽配置 slots/%i.env（JAVA_PORT、RECOVER），程序在 slots/%i -> releases/<版本>
+[Unit]
+Description=Lightshadow Java backend (%i slot)
+After=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/apps/lightshadow-cloud/slots/%i.env
+WorkingDirectory=%h/apps/lightshadow-cloud/slots/%i
+ExecStart=%h/apps/lightshadow-cloud/runtime/java-root/usr/lib/jvm/java-17-openjdk-amd64/bin/java -Xms128m -Xmx512m -Djavax.net.ssl.trustStore=%h/apps/lightshadow-cloud/runtime/java-cacerts -jar %h/apps/lightshadow-cloud/slots/%i/app.jar --spring.config.additional-location=file:%h/apps/lightshadow-cloud/shared/java-silvamux.env[.properties] --spring.profiles.active=default --server.address=127.0.0.1 --server.port=${JAVA_PORT} --app.drain-file=%h/apps/lightshadow-cloud/slots/%i.drain --app.worker.recover-on-start=${RECOVER}
+# 排空完成后程序自己以 0 退出，不会被拉起；崩溃才重启
+Restart=on-failure
+RestartSec=5
+# 停机时等正在处理的请求做完（最长的模型调用 300 秒）
+TimeoutStopSec=360
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

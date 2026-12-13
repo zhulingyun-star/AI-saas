@@ -20,7 +20,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static com.shangzhen.workbench.Models.Asset;
 
 @Service
-public class ProductAnalysisService {
+public class ProductAnalysisService implements WorkerGate.Busy {
+    @org.springframework.beans.factory.annotation.Autowired WorkerGate gate;
+    @Override public boolean busy() {return working.get();}
     private final Store s;
     private final MediaService media;
     private final String mode,url,key,model,ffmpeg;
@@ -94,11 +96,11 @@ public class ProductAnalysisService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"分析已更新或正在运行，请刷新后再编辑");
         return get(client,anchor);
     }
-    @PostConstruct void recover() {s.db.update("UPDATE product_analyses SET status='FAILED',error='服务重启中断了分析，请重新分析；原有结果已保留',revision=revision+1 WHERE status='RUNNING'");}
+    @PostConstruct void recover() {if(!WorkerGate.recoverOnStart(gate))return;s.db.update("UPDATE product_analyses SET status='FAILED',error='服务重启中断了分析，请重新分析；原有结果已保留',revision=revision+1 WHERE status='RUNNING'");}
     @PreDestroy void close() {executor.shutdownNow();}
     @Scheduled(fixedDelayString="${app.product-analysis.poll-delay:2000}")
     public void tick() {
-        if(!working.compareAndSet(false,true)) return;
+        if(WorkerGate.draining(gate)||!working.compareAndSet(false,true)) return;
         try {
         List<Row> pending=s.db.query("SELECT * FROM product_analyses WHERE status='QUEUED' ORDER BY updated_at LIMIT 1",rows);
         if(pending.isEmpty()) {working.set(false);return;}

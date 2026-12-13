@@ -21,6 +21,7 @@ import static com.shangzhen.workbench.ProjectFlowService.str;
  */
 @Service
 public class SuggestionService {
+    @org.springframework.beans.factory.annotation.Autowired WorkerGate gate;
     private static final Logger log=LoggerFactory.getLogger(SuggestionService.class);
     /** key、名称、建议类型、默认阈值（比例都是百分数，金额是元） */
     record Rule(String key,String name,String type,Map<String,Double> defaults,String condition) {}
@@ -133,6 +134,7 @@ public class SuggestionService {
     /** 每天早上扫一遍有投放数据的客户（北京时间，默认 7:30；设成 "-" 就不扫） */
     @Scheduled(cron="${app.suggestions.cron:0 30 7 * * *}",zone="Asia/Shanghai")
     public void daily(){
+        if(WorkerGate.draining(gate))return;
         for(String client:s.db.queryForList("SELECT DISTINCT client_id FROM job_performance WHERE cost IS NOT NULL OR gmv IS NOT NULL",String.class)){
             try{scan(client);}catch(RuntimeException e){log.warn("投放建议每日扫描失败：client={} {}",client,e.getMessage());}
         }

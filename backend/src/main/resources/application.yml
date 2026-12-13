@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8080}
+  # 停机时先把正在处理的请求做完（蓝绿切换时旧实例靠它收尾）
+  shutdown: graceful
   servlet:
     session:
       timeout: 8h
@@ -10,6 +12,13 @@ server:
 spring:
   application:
     name: guangyingyun-workbench
+  lifecycle:
+    # 最长的同步请求是 300 秒的模型调用
+    timeout-per-shutdown-phase: 330s
+  session:
+    jdbc:
+      # 表由 Flyway V22 建
+      initialize-schema: never
   datasource:
     url: ${DATABASE_URL:jdbc:h2:file:./data/workbench;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
     username: ${DATABASE_USERNAME:sa}

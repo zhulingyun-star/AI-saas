@@ -19,7 +19,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
 
 @Service
-public class ReferenceStoryboardService {
+public class ReferenceStoryboardService implements WorkerGate.Busy {
+    @org.springframework.beans.factory.annotation.Autowired WorkerGate gate;
+    @Override public boolean busy() {return working.get();}
     public record Shot(String id,double start,double end,String action,String camera,String transition,String effects,String text,String review,String productText) {
         public Shot(String id,double start,double end,String action,String camera,String transition,String effects,String text,String review){this(id,start,end,action,camera,transition,effects,text,review,null);}
     }
@@ -103,10 +105,10 @@ public class ReferenceStoryboardService {
         Set<String> lineIds=new HashSet<>();for(Line l:r.dialogue())if(l==null||l.id()==null||!l.id().matches("[a-zA-Z0-9-]{1,60}")||!lineIds.add(l.id())||!Double.isFinite(l.start())||!Double.isFinite(l.end())||l.start()<0||l.end()<=l.start()||l.end()>r.duration()+.05||str(l.text()).length()>2000||!Set.of("subtitle","audio","manual").contains(str(l.source())))throw Store.bad("台词时间、来源或编号无效");
     }
     private static String str(Object x){return Objects.toString(x,"");}
-    @PostConstruct void recover(){s.db.update("UPDATE reference_storyboards SET status='FAILED',revision=revision+1,error='服务重启中断了分析，未自动重发；请核对供应商调用记录，旧结果保留' WHERE status='RUNNING'");}
+    @PostConstruct void recover(){if(!WorkerGate.recoverOnStart(gate))return;s.db.update("UPDATE reference_storyboards SET status='FAILED',revision=revision+1,error='服务重启中断了分析，未自动重发；请核对供应商调用记录，旧结果保留' WHERE status='RUNNING'");}
     @PreDestroy void close(){executor.shutdownNow();}
     @Scheduled(fixedDelayString="${app.storyboard.poll-delay:2000}") public void tick(){
-        if(!working.compareAndSet(false,true))return;
+        if(WorkerGate.draining(gate)||!working.compareAndSet(false,true))return;
         try{var list=s.db.query("SELECT * FROM reference_storyboards WHERE status='QUEUED' ORDER BY updated_at LIMIT 1",rows);if(list.isEmpty()){working.set(false);return;}State task=list.get(0);
             if(s.db.update("UPDATE reference_storyboards SET status='RUNNING' WHERE client_id=? AND asset_id=? AND status='QUEUED'",task.client(),task.asset())!=1){working.set(false);return;}
             executor.submit(()->{try{run(task);}finally{working.set(false);}});
