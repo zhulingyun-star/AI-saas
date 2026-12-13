@@ -15,23 +15,37 @@ public class VideoApiClient {
     private final String model;
     private final String size;
     private final boolean enabled;
+    private final List<String> models;
 
+    /** 只用一个出片模型（测试和旧配置用）。 */
+    public VideoApiClient(RestClient.Builder builder, ObjectMapper json,String baseUrl,String key,String model,String size,boolean enabled) {
+        this(builder,json,baseUrl,key,model,size,enabled,"");
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     public VideoApiClient(RestClient.Builder builder, ObjectMapper json,
                           @Value("${app.video.base-url}") String baseUrl,
                           @Value("${app.video.api-key}") String key,
                           @Value("${app.video.model}") String model,
                           @Value("${app.video.size}") String size,
-                          @Value("${app.video.enabled:false}") boolean enabled) {
+                          @Value("${app.video.enabled:false}") boolean enabled,
+                          @Value("${app.video.models:}") String models) {
         this.json = json;
         this.model = model;
         this.size = size;
         this.enabled = enabled && !key.isBlank();
+        List<String> chain=new ArrayList<>();
+        for(String m:models.split(","))if(!m.isBlank()&&!chain.contains(m.trim()))chain.add(m.trim());
+        this.models=chain.isEmpty()?List.of(model):List.copyOf(chain);
         this.http = builder.baseUrl(trimSlash(baseUrl)).defaultHeader("Authorization", "Bearer " + key)
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE).build();
     }
 
     public boolean enabled() { return enabled; }
-    public String model() { return model; }
+    /** 出片模型顺序：第一个失败（拒绝受理或生成失败）就换下一个。app.video.models 逗号分隔，不配就只用 app.video.model。 */
+    public List<String> models() { return models; }
+    /** 给人看的模型说明，例如「happy-wan-prime（失败改用 happy-wan）」。 */
+    public String model() { return models.size()<2?models.get(0):models.get(0)+"（失败改用 "+String.join("、",models.subList(1,models.size()))+"）"; }
     public boolean acceptsInlineImages() { return model.startsWith("doubao-seedance-"); }
     private String tasksPath() { return acceptsInlineImages()?"/contents/generations/tasks":"/videos"; }
     public void validateOutput(int seconds,String resolution) {
@@ -40,6 +54,10 @@ public class VideoApiClient {
 
     public String defaultResolution(){return size.startsWith("480")?"480p":size.startsWith("1080")?"1080p":"720p";}
     public String submit(String prompt, int seconds, List<String> references,String resolution,String ratio) {
+        return submit(models.get(0),prompt,seconds,references,resolution,ratio);
+    }
+    /** 用指定模型提交（模型名不带清晰度后缀，提交时按清晰度补上，如 happy-wan-prime → happy-wan-prime-720p）。 */
+    public String submit(String model,String prompt, int seconds, List<String> references,String resolution,String ratio) {
         validateOutput(seconds,resolution);
         if(seconds<4||seconds>30)throw Store.bad("视频生成支持4至30秒");
         if(prompt==null||prompt.isBlank()||prompt.length()>5000)throw Store.bad("视频提示词须为1至5000字");

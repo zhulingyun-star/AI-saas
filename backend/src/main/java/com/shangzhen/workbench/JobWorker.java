@@ -76,25 +76,63 @@ public class JobWorker implements WorkerGate.Busy {
                 if(ids.isEmpty()||ids.size()>30)throw Store.bad("需要1至30张商品参考图");
                 long total=0;
                 for(String id:ids){Asset a=s.asset(p.clientId(),id);if(!a.mime().startsWith("image/"))throw Store.bad("仅支持图片参考，请重新选择商品图片");byte[] bytes=images.readImage(media.assetPath(p.clientId(),id));total+=bytes.length;if(total>20*1024*1024)throw Store.bad("商品参考图总量超过20MB，请减少图片");references.add(video.acceptsInlineImages()?"data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(bytes):oss.publish(p.clientId(),bytes));}
-            }catch(Exception e){String message=e instanceof IllegalStateException&&e.getMessage().startsWith("OSS")?e.getMessage():"商品参考图准备失败；请核对图片和OSS配置，未向视频供应商提交";s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",message,Store.now(),task.id());return;}
-            externalId=video.submit(prompt,p.duration(),references,Objects.toString(p.config().get("videoResolution"),video.defaultResolution()),ratio(p));
-            s.db.update("UPDATE jobs SET external_task_id=? WHERE id=?",externalId,task.id());
-            s.db.update("UPDATE jobs SET progress=10,message='供应商已受理任务，等待生成；不会重复提交',updated_at=? WHERE id=? AND status='RUNNING'",Store.now(),task.id());
+            }catch(Exception e){String message=e instanceof IllegalStateException&&(e.getMessage().startsWith("OSS")||e.getMessage().startsWith("素材库"))?e.getMessage():"商品参考图准备失败；请核对图片和素材库/OSS配置，未向视频供应商提交";s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?",message,Store.now(),task.id());return;}
+            String resolution=Objects.toString(p.config().get("videoResolution"),video.defaultResolution());
+            List<String> chain=video.models();String used=null;
+            if(chain==null||chain.size()<2) externalId=video.submit(prompt,p.duration(),references,resolution,ratio(p));
+            else {
+                // 按顺序挑还没试过的模型；明确拒绝受理（4xx，额度不足除外）就换下一个，结果不确定的错误照旧不重提
+                List<String> tried=tried(task.id());org.springframework.web.client.RestClientResponseException rejected=null;
+                for(String m:chain){
+                    if(tried.contains(m))continue;
+                    tried.add(m);s.db.update("UPDATE jobs SET video_tried=? WHERE id=?",String.join(",",tried),task.id());
+                    try{externalId=video.submit(m,prompt,p.duration(),references,resolution,ratio(p));used=m;rejected=null;break;}
+                    catch(org.springframework.web.client.RestClientResponseException e){
+                        if(!e.getStatusCode().is4xxClientError()||quota(e))throw e;
+                        log.warn("出片任务 {}：{} 拒绝受理（HTTP {}），换下一个模型",task.id(),m,e.getStatusCode().value());rejected=e;
+                    }
+                }
+                if(used==null){
+                    if(rejected!=null)throw rejected;
+                    s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=?","候选出片模型（"+String.join("、",chain)+"）都已试过，没有生成视频",Store.now(),task.id());return;
+                }
+            }
+            s.db.update("UPDATE jobs SET external_task_id=?,video_model=? WHERE id=?",externalId,used,task.id());
+            s.db.update("UPDATE jobs SET progress=10,message=?,updated_at=? WHERE id=? AND status='RUNNING'",(used==null?"供应商":used)+" 已受理任务，等待生成；不会重复提交",Store.now(),task.id());
             return;
         }
         VideoApiClient.VideoStatus state=video.status(externalId);
         if(Set.of("queued","pending","in_progress","processing").contains(state.status())) {
-            s.db.update("UPDATE jobs SET progress=?,message=?,updated_at=? WHERE id=? AND status='RUNNING'",Math.min(95,Math.max(10,state.progress())),"Seedance 正在生成（供应商任务已保存）",Store.now(),task.id());
+            s.db.update("UPDATE jobs SET progress=?,message=?,updated_at=? WHERE id=? AND status='RUNNING'",Math.min(95,Math.max(10,state.progress())),label(task.id())+" 正在生成（供应商任务已保存）",Store.now(),task.id());
         } else if(state.status().equals("completed")) {
             byte[] bytes=video.download(externalId);
             Files.write(media.resolve(task.id()+".mp4"),bytes,StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING);
             Files.writeString(media.resolve(task.id()+".srt"),subtitles(p),StandardCharsets.UTF_8);
-            s.db.update("UPDATE jobs SET status='REVIEW',progress=100,message='Seedance 视频已生成，请人工审片；字幕为独立 SRT',output_name=?,updated_at=? WHERE id=? AND status='RUNNING'",task.id()+".mp4",Store.now(),task.id());
+            s.db.update("UPDATE jobs SET status='REVIEW',progress=100,message=?,output_name=?,updated_at=? WHERE id=? AND status='RUNNING'",label(task.id())+" 视频已生成，请人工审片；字幕为独立 SRT",task.id()+".mp4",Store.now(),task.id());
         } else if(Set.of("failed","cancelled","canceled").contains(state.status())) {
+            String next=state.status().equals("failed")?nextModel(task.id()):null;
+            if(next!=null&&s.db.update("UPDATE jobs SET status='QUEUED',external_task_id=NULL,progress=0,message=?,updated_at=? WHERE id=? AND status='RUNNING'",label(task.id())+" 生成失败，自动改用 "+next+" 重新生成",Store.now(),task.id())==1){
+                log.warn("出片任务 {}：{} 生成失败，改用 {}",task.id(),label(task.id()),next);return;
+            }
             s.db.update("UPDATE jobs SET status='FAILED',message=?,updated_at=? WHERE id=? AND status='RUNNING'","视频生成失败；请检查供应商任务详情。系统未降级为纯文字生成",Store.now(),task.id());
         } else {
             s.db.update("UPDATE jobs SET message='供应商返回未知状态；保留任务编号等待核对，不会重新提交',updated_at=? WHERE id=?",Store.now(),task.id());
         }
+    }
+    private List<String> tried(String job){
+        String raw=s.db.queryForObject("SELECT COALESCE(video_tried,'') FROM jobs WHERE id=?",String.class,job);
+        List<String> out=new ArrayList<>();for(String m:raw.split(","))if(!m.isBlank())out.add(m);return out;
+    }
+    /** 还没试过的下一个出片模型；只配了一个模型时返回 null。 */
+    private String nextModel(String job){
+        List<String> chain=video.models();if(chain==null||chain.size()<2)return null;
+        List<String> tried=tried(job);for(String m:chain)if(!tried.contains(m))return m;return null;
+    }
+    private String label(String job){
+        String m=s.db.queryForObject("SELECT COALESCE(video_model,'') FROM jobs WHERE id=?",String.class,job);return m.isBlank()?"视频模型":m;
+    }
+    private static boolean quota(org.springframework.web.client.RestClientResponseException e){
+        return e.getResponseBodyAsString().toLowerCase().matches("(?s).*(quota|insufficient|balance|额度不足|余额不足).*");
     }
     private String videoPrompt(Project p) {
         if(p.config().get("generationPrompt") instanceof String prompt&&!prompt.isBlank())return prompt;
