@@ -32,7 +32,8 @@ public class ReferenceStoryboardService {
     private final ExecutorService executor=Executors.newSingleThreadExecutor(r->{Thread t=new Thread(r,"reference-storyboard");t.setDaemon(true);return t;});
     private final AtomicBoolean working=new AtomicBoolean();
     private final org.springframework.jdbc.core.RowMapper<State> rows=(r,n)->new State(r.getString("client_id"),r.getString("asset_id"),r.getString("status"),r.getInt("revision"),r.getString("report_json"),r.getString("request_json"),r.getString("calls_json"),r.getString("error"));
-    public ReferenceStoryboardService(Store s,MediaService media,@Value("${app.ai.mode}") String mode,@Value("${app.ai.base-url}") String url,@Value("${app.ai.api-key}") String key,@Value("${app.ai.model}") String model,@Value("${app.ffmpeg:ffmpeg}") String ffmpeg,@Value("${app.ffprobe:ffprobe}") String ffprobe){this.s=s;this.media=media;this.mode=mode;this.url=url;this.key=key;this.model=model;this.ffmpeg=ffmpeg;this.ffprobe=ffprobe;}
+    /** 读参考视频要模型真能看视频；文字模型看不了视频时，用 app.ai.video-* 单独指定（不填就沿用 app.ai.*）。 */
+    public ReferenceStoryboardService(Store s,MediaService media,@Value("${app.ai.mode}") String mode,@Value("${app.ai.video-base-url:${app.ai.base-url}}") String url,@Value("${app.ai.video-api-key:${app.ai.api-key}}") String key,@Value("${app.ai.video-model:${app.ai.model}}") String model,@Value("${app.ffmpeg:ffmpeg}") String ffmpeg,@Value("${app.ffprobe:ffprobe}") String ffprobe){this.s=s;this.media=media;this.mode=mode;this.url=url;this.key=key;this.model=model;this.ffmpeg=ffmpeg;this.ffprobe=ffprobe;}
     /** 读片模型是否已配置（本地模式下为 false，不会发起任何请求）。 */
     public boolean enabled(){return mode.equals("openai")&&!key.isBlank();}
     private void reference(String client,String asset){var a=s.asset(client,asset);if(!a.kind().equals("REFERENCE")||!a.mime().startsWith("video/"))throw Store.bad("请选择参考视频");}

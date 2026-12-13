@@ -8,7 +8,8 @@ import java.util.*;
 
 /** SilvaMux's OpenAI-compatible text, image and video messages. */
 final class SilvaMuxChat {
-    static boolean supports(String model) { return model.startsWith("doubao-"); }
+    /** 豆包、GPT 走 OpenAI 兼容的 /chat/completions；其余（gemini 等）走 Gemini 原生接口。 */
+    static boolean supports(String model) { String m=model.toLowerCase(Locale.ROOT); return m.startsWith("doubao-")||m.startsWith("gpt-"); }
 
     static HttpRequest request(ObjectMapper json,String url,String key,String model,List<?> content,boolean stream) throws Exception {
         String endpoint=url.replaceAll("/+$","");

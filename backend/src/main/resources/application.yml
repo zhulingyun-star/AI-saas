@@ -42,6 +42,10 @@ app:
     base-url: https://www.silvamux.com/api
     api-key: ""
     model: doubao-seed-2-1-pro-260628
+    # 读参考视频用的模型；文字模型看不了视频时单独指定，不填就沿用上面三项
+    video-base-url: ${app.ai.base-url}
+    video-api-key: ${app.ai.api-key}
+    video-model: ${app.ai.model}
   video:
     enabled: false
     base-url: https://www.silvamux.com/api/v3
