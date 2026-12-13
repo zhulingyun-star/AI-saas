@@ -8,7 +8,7 @@ import { useListBack } from '../../gy/listNavigation';
 import { folderPath, InlineName, orderedFolders, type Folder } from '../../gy/folders';
 import { I } from '../../dz/Icon';
 import { RatioPicker, type Step } from './parts';
-import { formatRR, type ProductInfo, type Version } from './data';
+import { formatRR, type ProductInfo, type Version, CLOSINGS } from './data';
 
 export type StepState = 'done' | 'now' | 'wait';
 
@@ -207,6 +207,8 @@ export function ParamsPanel({
   folders,
   onFolder,
   rows,
+  closing,
+  onClosing,
 }: {
   settings: { ratio: string; resolution: string };
   busy: boolean;
@@ -215,6 +217,9 @@ export function ParamsPanel({
   folders: Folder[];
   onFolder: (id: string | null) => void;
   rows: [string, ReactNode][];
+  /** 收尾要不要引导下单；不传就不显示 */
+  closing?: string;
+  onClosing?: (v: string) => void;
 }) {
   return (
     <section className="panel">
@@ -242,6 +247,22 @@ export function ParamsPanel({
             </option>
           ))}
         </GySelect>
+        {onClosing && (
+          <GySelect
+            className="gy-select"
+            aria-label="收尾：要不要引导下单"
+            title="影响 AI 之后写的分镜和剧本最后一镜；已写好的不会自动改"
+            value={closing || 'AI'}
+            disabled={busy}
+            onChange={(e) => onClosing(e.target.value)}
+          >
+            {CLOSINGS.map(([k, t]) => (
+              <option key={k} value={k}>
+                收尾：{t}
+              </option>
+            ))}
+          </GySelect>
+        )}
       </div>
       <div className="param-rows">
         {rows.map(([k, v]) => (

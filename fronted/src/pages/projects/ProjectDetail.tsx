@@ -228,6 +228,8 @@ export default function ProjectDetail() {
         settings={f.settings}
         busy={busy}
         onRatio={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
+        closing={f.closing}
+        onClosing={(v) => void settings({ closing: v }, v === 'CTA' ? '收尾改成引导下单，影响之后 AI 写的分镜' : v === 'NONE' ? '收尾改成不引导下单，影响之后 AI 写的分镜' : '收尾交给 AI 判断')}
         folderId={p.folderId}
         folders={folders}
         onFolder={moveFolder}

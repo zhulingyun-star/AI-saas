@@ -68,8 +68,8 @@ export type Pending = {
   note: string;
   basedOn: string | null;
   msg: string;
-  /** 简易的“开始出片”走自己的接口 */
-  run?: () => Promise<Version>;
+  /** 简易的“开始出片”走自己的接口；count 是这次一共出几版 */
+  run?: (count: number) => Promise<Version>;
 };
 /** 一条出片线：复刻整个项目一条；框架模式每个方向一条；简易整个项目一条 */
 export interface Lane {
@@ -118,6 +118,8 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
   const { client, notify } = useWorkspace();
   const versions = lane.versions;
   const [pending, setPending] = useState<Pending | null>(null);
+  /** 同一份出片词这次出几版（1–3），每版各自生成，可以挑效果最好的 */
+  const [copies, setCopies] = useState(1);
   const [edit, setEdit] = useSessionDraft<Editing>(
     `output-edit:${client.id}:${flow.project.id}:${lane.directionId ?? 'all'}`,
   );
@@ -169,21 +171,23 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
     pending &&
     void runIt(async () => {
       const v = pending.run
-        ? await pending.run()
+        ? await pending.run(copies)
         : await post<Version>(`/clients/${client.id}/projects/${flow.project.id}/versions`, {
             segments: pending.segments,
             note: pending.note,
             basedOn: pending.basedOn,
             confirmed: true,
             directionId: lane.directionId,
+            count: copies,
           });
+      const n = copies;
       setPending(null);
+      setCopies(1);
       setEdit(null);
       setCmp([]);
       await reload();
-      notify(
-        v.status === 'BLOCKED' ? `第 ${v.no} 版已保存，未提交生成` : `第 ${v.no} 版已提交出片`,
-      );
+      const which = n > 1 ? `第 ${v.no}–${v.no + n - 1} 版` : `第 ${v.no} 版`;
+      notify(v.status === 'BLOCKED' ? `${which}已保存，未提交生成` : `${which}已提交出片`);
     });
   const openEdit = (v: Version, relay?: RelayKind) => {
     setPending(null);
@@ -294,6 +298,13 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
             >
               取消
             </Btn>
+            <span className="gy-seg" role="group" aria-label="这次出几版">
+              {[1, 2, 3].map((k) => (
+                <button key={k} type="button" aria-pressed={copies === k} disabled={busy} onClick={() => setCopies(k)}>
+                  {k} 版
+                </button>
+              ))}
+            </span>
             <Btn variant="primary" busy={busy} onClick={submit}>
               确认出片
             </Btn>
@@ -302,6 +313,7 @@ export default function StepOutput({ flow, lane, reload }: OutputProps) {
       >
         <b>确认：</b>
         {pending.msg}，会调用视频生成。
+        {copies > 1 && <> 同一份出片词一次出 {copies} 版，每版各自生成、各自计费，可以挑效果最好的。</>}
       </TopBar>
     );
   else if (running)

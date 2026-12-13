@@ -110,7 +110,7 @@ public class DirectionFlowService {
         out.put("directions",dirs);
         out.put("ignores",s.db.queryForList("SELECT item_key FROM project_ad_ignores WHERE project_id=? ORDER BY created_at",String.class,id));
         out.put("versions",versions);
-        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
+        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("closing",Closing.of(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
         Map<String,Object> options=new LinkedHashMap<>();
         options.put("hooks",HOOKS);options.put("contentTypes",CONTENT);options.put("tempos",TEMPO);options.put("people",PEOPLE);options.put("voices",VOICE);
         options.put("looks",LOOK);options.put("endings",ENDING);options.put("durations",VideoModels.durations(p));options.put("tasks",TASKS);
@@ -148,7 +148,7 @@ public class DirectionFlowService {
         Project p=project(client,id);
         if(p.revision()!=in.revision()) throw conflict();
         Map<String,Object> config=new LinkedHashMap<>(p.config());String name=p.name();
-        if(in.ratio()!=null) config.put("videoRatio",pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"));
+        if(in.ratio()!=null) config.put("videoRatio",pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"));Closing.apply(config,in.closing());
         if(in.resolution()!=null) config.put("videoResolution",pick(in.resolution(),RESOLUTIONS,"分辨率只能选 480p、720p 或 1080p"));
         if(in.personaName()!=null){
             String persona=in.personaName().trim();
@@ -378,6 +378,7 @@ public class DirectionFlowService {
             input.put("product",m.name());input.put("facts",m.facts());input.put("analysis",m.report());input.put("understanding",m.understanding());
             input.put("direction",d);input.put("slots",slots.stream().map(x->Map.of("start",x[0],"end",x[1],"task",x[2])).toList());
             if(oc!=null){if(oc.src().equals("copy")) input.put("copy",oc.copy());if(!oc.creative().isBlank()) input.put("creative",oc.creative());}
+            input.put("closing",Closing.rule(Closing.of(p)));
             AiService.BoardDraft b=ai.directionBoard(input,slots.size());
             for(int i=0;i<slots.size();i++){
                 AiService.BoardDraftShot x=b.shots().get(i);
@@ -548,9 +549,27 @@ public class DirectionFlowService {
         s.audit(client,user,"出片",p.name()+" / "+r.data().title()+" / "+note);
         return numbered(flow.versions(client,id),mode(p)).stream().filter(v->v.get("id").equals(jobId)).findFirst().orElseThrow();
     }
+    /** 一键成片第一步：按设置写好方向和分镜给人看，不出片（看完再调 run 出片） */
+    @Transactional
+    public Map<String,Object> plan(String client,String user,String id,int revision,Map<String,Object> raw){
+        prepare(client,id,revision,raw);
+        touch(id);s.audit(client,user,"一键成片写方向和分镜",project(client,id,"ONE_CLICK").name());
+        return flow(client,id);
+    }
     /** 一键成片：保存设置；设置和上次一样就沿用现在的方向和分镜（你可能改过），不一样就重新写 1 个方向和它的分镜；然后出片 */
     @Transactional
     public Map<String,Object> run(String client,String user,String id,int revision,Map<String,Object> raw,String note){
+        boolean fresh=prepare(client,id,revision,raw);
+        OneClick oc=cleanOneClick(raw==null?Map.of():raw);
+        Project now=s.project(client,id);
+        Row r=rows(client,id).stream().filter(Row::selected).findFirst().orElseThrow();Board b=boards(client,id).get(r.id());
+        List<Segment> segments=compose(r.data(),b,ratio(now),str(now.config().get("productName")),productImages(now).size(),List.of());
+        String n=str(note).trim();
+        if(n.isEmpty()&&!flow.jobRows(client,id).isEmpty()) n=fresh?"改了设置，重新写了方向和分镜":"设置没变，按现在的方向和分镜再出一版";
+        return submit(client,user,now,r,b,segments,n,null,oc);
+    }
+    /** 保存一键成片设置；设置变了（或还没有方向和分镜）就重新写 1 个方向和它的分镜。返回这次是否重写了 */
+    private boolean prepare(String client,String id,int revision,Map<String,Object> raw){
         Project p=project(client,id,"ONE_CLICK");
         if(p.revision()!=revision) throw conflict();
         OneClick oc=cleanOneClick(raw==null?Map.of():raw);checkDuration(p,oc.duration());
@@ -568,11 +587,6 @@ public class DirectionFlowService {
             config.put("oneClickPlanKey",key);
         }
         flow.writeConfig(client,p,p.name(),config);
-        Project now=s.project(client,id);
-        Row r=rows(client,id).stream().filter(Row::selected).findFirst().orElseThrow();Board b=boards(client,id).get(r.id());
-        List<Segment> segments=compose(r.data(),b,ratio(now),str(now.config().get("productName")),productImages(now).size(),List.of());
-        String n=str(note).trim();
-        if(n.isEmpty()&&!flow.jobRows(client,id).isEmpty()) n=fresh?"改了设置，重新写了方向和分镜":"设置没变，按现在的方向和分镜再出一版";
-        return submit(client,user,now,r,b,segments,n,null,oc);
+        return fresh;
     }
 }

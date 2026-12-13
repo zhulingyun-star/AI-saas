@@ -25,7 +25,7 @@ public class ProjectFlowController {
         @NotBlank @Size(max=10) String ratio,@NotBlank @Size(max=10) String resolution,@Size(max=36) String folderId,@Size(max=200) String name,
         @NotNull @Size(max=8000) String facts,boolean factsConfirmed,@Size(max=2) List<@Size(max=36) String> referenceAssetIds,@Size(max=20) String videoFamily) {}
     public record Settings(@Min(0) int revision,@Size(max=200) String name,@Size(max=10) String ratio,@Size(max=10) String resolution,
-        @Size(max=36) String personaId,@Size(max=60) String personaName,@Size(max=2000) String approach,Integer duration,@Size(max=12) Map<String,Object> oneClick) {}
+        @Size(max=36) String personaId,@Size(max=60) String personaName,@Size(max=2000) String approach,Integer duration,@Size(max=12) Map<String,Object> oneClick,@Size(max=10) String closing) {}
     public record ProductChange(@NotBlank @Size(max=36) String anchorId,@Min(0) int revision) {}
     public record ReferenceChange(@NotBlank @Size(max=36) String assetId,@Min(0) int revision) {}
     public record ShotInput(@NotBlank @Size(max=60) String id,@Size(max=400) String camera,@Size(max=2000) String visual,@Size(max=20) List<@Size(max=300) String> lines,@Size(max=20) String task) {}
@@ -33,13 +33,14 @@ public class ProjectFlowController {
     public record Revision(@Min(0) int revision) {}
     public record Ignore(@NotBlank @Size(max=300) String key) {}
     public record SegmentInput(@NotNull @Size(max=40) String key,@Size(max=40) String title,@NotNull @Size(max=3000) String text) {}
-    public record Version(@NotNull @Size(max=60) List<@Valid SegmentInput> segments,@Size(max=200) String note,@Size(max=36) String basedOn,boolean confirmed,@Size(max=36) String directionId) {}
+    public record Version(@NotNull @Size(max=60) List<@Valid SegmentInput> segments,@Size(max=200) String note,@Size(max=36) String basedOn,boolean confirmed,@Size(max=36) String directionId,@Min(1) @Max(3) Integer count) {}
     public record Generate(@Min(0) int revision,@Size(max=60) String personaName,Integer duration) {}
     public record Pick(@Min(0) int revision,@NotNull @Size(max=12) List<@NotBlank @Size(max=36) String> ids) {}
     public record DirectionEdit(@Min(0) int revision,@NotNull @Size(max=20) Map<String,Object> direction) {}
     public record DirShotInput(@NotBlank @Size(max=60) String id,@Size(max=2000) String visual,@Size(max=20) List<@Size(max=300) String> lines,@Size(max=20) String task) {}
     public record DirBoard(@Min(0) int revision,@NotNull @Size(max=40) List<@Valid DirShotInput> shots,boolean confirmed) {}
-    public record Run(@Min(0) int revision,@NotNull @Size(max=12) Map<String,Object> settings,@Size(max=200) String note) {}
+    /** count：同一份出片词一次出几版（1–3，不传就是 1） */
+    public record Run(@Min(0) int revision,@NotNull @Size(max=12) Map<String,Object> settings,@Size(max=200) String note,@Min(1) @Max(3) Integer count) {}
     public record Rewrite(@NotBlank @Size(max=36) String basedOn,@NotBlank @Size(max=300) String instruction) {}
     public record StoryTurn(@Min(0) int scriptRevision,@NotBlank @Size(max=500) String text) {}
     public record StoryScriptInput(@Min(0) int revision,@NotNull @Size(max=12) Map<String,Object> script,boolean confirmed) {}
@@ -67,7 +68,7 @@ public class ProjectFlowController {
     @GetMapping("/projects/{id}/flow") Map<String,Object> detail(Principal u,@PathVariable String client,@PathVariable String id){s.access(client,u.getName());return remake(client,id)?flow.flow(client,id):storyMode(client,id)?story.flow(client,id):dirs.flow(client,id);}
     @PutMapping("/projects/{id}/settings") Map<String,Object> settings(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Settings b){
         s.access(client,u.getName());
-        var in=new ProjectFlowService.SettingsInput(b.revision(),b.name(),b.ratio(),b.resolution(),b.personaId(),b.personaName(),b.approach());
+        var in=new ProjectFlowService.SettingsInput(b.revision(),b.name(),b.ratio(),b.resolution(),b.personaId(),b.personaName(),b.approach(),b.closing());
         return remake(client,id)?flow.settings(client,u.getName(),id,in):storyMode(client,id)?story.settings(client,u.getName(),id,in):dirs.settings(client,u.getName(),id,in,b.duration(),b.oneClick());
     }
     @PutMapping("/projects/{id}/product") Map<String,Object> product(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody ProductChange b){
@@ -83,7 +84,8 @@ public class ProjectFlowController {
         return dirs.saveBoard(client,u.getName(),id,dir,b.revision(),b.shots().stream().map(x->new DirectionFlowService.ShotEdit(x.id(),x.visual(),x.lines(),x.task())).toList(),b.confirmed());
     }
     @PostMapping("/projects/{id}/directions/{dir}/storyboard/rewrite") Map<String,Object> dirBoardRewrite(Principal u,@PathVariable String client,@PathVariable String id,@PathVariable String dir,@Valid @RequestBody Revision b){s.access(client,u.getName());return dirs.rewriteBoard(client,u.getName(),id,dir,b.revision());}
-    @PostMapping("/projects/{id}/one-click/run") Map<String,Object> run(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Run b){s.access(client,u.getName());return dirs.run(client,u.getName(),id,b.revision(),b.settings(),b.note());}
+    @PostMapping("/projects/{id}/one-click/plan") Map<String,Object> plan(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Run b){s.access(client,u.getName());return dirs.plan(client,u.getName(),id,b.revision(),b.settings());}
+    @PostMapping("/projects/{id}/one-click/run") Map<String,Object> run(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Run b){s.access(client,u.getName());return copies(client,u.getName(),dirs.run(client,u.getName(),id,b.revision(),b.settings(),b.note()),b.count());}
     // ---------- 故事：对话写剧本、拆分镜、单镜重写 ----------
     @PostMapping("/projects/{id}/story/turn") Map<String,Object> storyTurn(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryTurn b){s.access(client,u.getName());return story.turn(client,u.getName(),id,b.scriptRevision(),b.text());}
     @PutMapping("/projects/{id}/story/script") Map<String,Object> storyScript(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody StoryScriptInput b){s.access(client,u.getName());return story.saveScript(client,u.getName(),id,b.revision(),b.script(),b.confirmed());}
@@ -106,7 +108,12 @@ public class ProjectFlowController {
     @PostMapping("/projects/{id}/versions") Map<String,Object> version(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Version b){
         s.access(client,u.getName());
         var in=new ProjectFlowService.VersionInput(b.segments().stream().map(x->new ProjectFlowService.Segment(x.key(),x.title(),x.text())).toList(),b.note(),b.basedOn(),b.confirmed());
-        return remake(client,id)?flow.createVersion(client,u.getName(),id,in):storyMode(client,id)?story.createVersion(client,u.getName(),id,in):dirs.createVersion(client,u.getName(),id,in,b.directionId());
+        return copies(client,u.getName(),remake(client,id)?flow.createVersion(client,u.getName(),id,in):storyMode(client,id)?story.createVersion(client,u.getName(),id,in):dirs.createVersion(client,u.getName(),id,in,b.directionId()),b.count());
+    }
+    /** 一次出多版：第 1 版照常出完，再按同一份出片词复制出其余几版（每版各自生成、各自计费） */
+    private Map<String,Object> copies(String client,String user,Map<String,Object> first,Integer count){
+        if(count!=null&&count>1&&first.get("id") instanceof String job) flow.copyJob(client,user,job,count-1);
+        return first;
     }
     @PostMapping("/projects/{id}/versions/rewrite") Map<String,Object> rewrite(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Rewrite b){s.access(client,u.getName());return flow.rewrite(client,id,b.basedOn(),b.instruction());}
     @PutMapping("/jobs/{id}/verdict") Map<String,Object> verdict(Principal u,@PathVariable String client,@PathVariable String id,@Valid @RequestBody Verdict b){s.access(client,u.getName());return flow.verdict(client,u.getName(),id,b.rating(),b.reason(),b.use(),b.revision());}

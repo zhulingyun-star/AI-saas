@@ -219,7 +219,7 @@ public class StoryFlowService {
         out.put("board",sb);
         out.put("ignores",s.db.queryForList("SELECT item_key FROM project_ad_ignores WHERE project_id=? ORDER BY created_at",String.class,id));
         out.put("versions",flow.versions(client,id));
-        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
+        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("closing",Closing.of(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
         out.put("options",Map.of("durations",VideoModels.durations(p),"narrator",NARRATOR,"productId",PRODUCT_ID,"styles",new ArrayList<>(STYLES.keySet()),"maxImages",MAX_IMAGES,"maxRefs",MAX_REFS));
         return out;
     }
@@ -230,7 +230,7 @@ public class StoryFlowService {
         Project p=project(client,id);
         if(p.revision()!=in.revision()) throw conflict();
         Map<String,Object> config=new LinkedHashMap<>(p.config());String name=p.name();
-        if(in.ratio()!=null) config.put("videoRatio",pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"));
+        if(in.ratio()!=null) config.put("videoRatio",pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"));Closing.apply(config,in.closing());
         if(in.resolution()!=null) config.put("videoResolution",pick(in.resolution(),RESOLUTIONS,"分辨率只能选 480p、720p 或 1080p"));
         if(in.personaName()!=null){
             String persona=in.personaName().trim();
@@ -318,6 +318,7 @@ public class StoryFlowService {
         input.put("history",history.subList(Math.max(0,history.size()-CONTEXT_MESSAGES),history.size()).stream().map(x->Map.of("role",x.get("role"),"content",x.get("content"))).toList());
         input.put("message",text);
         input.put("durations",VideoModels.durations(p));
+        input.put("closing",Closing.rule(Closing.of(p)));
         AiService.StoryTurnDraft d=ai.storyTurn(input,m.hasPrice(),m.productWords());
         Script next;
         try{next=StoryScripts.merge(cur,d.patch(),product,s.json);checkDuration(p,next);}
@@ -402,6 +403,7 @@ public class StoryFlowService {
             input.put("script",sc);input.put("duration",sc.duration());input.put("ratio",ratioText(ratio(p)));
             shotContext(client,p,input,true);
             Set<String> ids=new LinkedHashSet<>(sc.scenes().stream().map(Scene::id).toList());
+            input.put("closing",Closing.rule(Closing.of(p)));
             AiService.StoryShotsDraft d=ai.storyBoard(input,ids,sc.duration(),m.hasPrice(),m.productWords());
             int i=0;boolean clean=clean(p);
             for(AiService.StoryShotDraft x:d.shots()){

@@ -83,6 +83,8 @@ export interface ProjectLibrary {
   videoEnabled: boolean;
   /** 出片模型系列（建项目时选），决定最长时长 */
   videoFamily?: string;
+  /** 收尾要不要引导下单：AI（交给 AI 判断）/ CTA / NONE */
+  closing?: string;
   videoMaxSeconds?: number;
   aiEnabled: boolean;
 }
@@ -169,6 +171,8 @@ export interface BaseFlow {
   videoEnabled: boolean;
   /** 出片模型系列（建项目时选），决定最长时长 */
   videoFamily?: string;
+  /** 收尾要不要引导下单：AI（交给 AI 判断）/ CTA / NONE */
+  closing?: string;
   videoMaxSeconds?: number;
   aiEnabled: boolean;
 }
@@ -642,3 +646,10 @@ export const storyAd = (f: StoryFlow) => ({
 /** 出片模型的显示名和时长上限（老项目没有 videoFamily，按 Happy Wan） */
 export const familyLabel = (f?: string, max?: number) =>
   `${f === 'seedance-2.5' ? 'Seedance 2.5' : 'Happy Wan'} · 最长 ${max ?? (f === 'seedance-2.5' ? 30 : 45)} 秒`;
+
+/** 收尾选项（项目级，影响 AI 写分镜和剧本的最后一镜） */
+export const CLOSINGS: [string, string][] = [
+  ['AI', '交给 AI 判断'],
+  ['CTA', '引导下单'],
+  ['NONE', '不引导下单'],
+];

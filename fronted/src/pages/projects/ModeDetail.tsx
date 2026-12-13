@@ -7,7 +7,7 @@ import { Btn, Card, Dialog, Notice } from '../../gy/ui';
 import { folderPath, type Folder } from '../../gy/folders';
 import { adCheck, AD_CAT_LABEL, type AdContext } from '../../adcheck';
 import ProductPicker from './ProductPicker';
-import { ProductButton, TopBar, type Step } from './parts';
+import { ProductButton, TopBar, Waiting, type Step } from './parts';
 import StepDirections, { DirectionCard, DirectionForm, cleanData } from './StepDirections';
 import StepDirBoard, { DirTabs } from './StepDirBoard';
 import ProjectFrame, { ParamsPanel, PreviewPanels, ProductPanel } from './ProjectFrame';
@@ -92,6 +92,8 @@ export default function ModeDetail({
   const [picker, setPicker] = useState(false);
   const [pending, setPending] = useState<{ anchorId: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 一键成片正在写方向和分镜（显示等待时间） */
+  const [planning, setPlanning] = useState(false);
   const [err, setErr] = useState('');
   const savedOc = f.settings.oneClick ?? blankOneClick;
   const [oc, setOc] = useState<OneClickSettings>(savedOc);
@@ -221,6 +223,8 @@ export default function ModeDetail({
         settings={f.settings}
         busy={busy}
         onRatio={(next) => void settings(next, `已改成 ${formatRR(next)}，只影响之后出的版本`)}
+        closing={f.closing}
+        onClosing={(v) => void settings({ closing: v }, v === 'CTA' ? '收尾改成引导下单，影响之后 AI 写的分镜' : v === 'NONE' ? '收尾改成不引导下单，影响之后 AI 写的分镜' : '收尾交给 AI 判断')}
         folderId={p.folderId}
         folders={folders}
         onFolder={moveFolder}
@@ -409,13 +413,33 @@ export default function ModeDetail({
       const n = (f.versions[0]?.jobNo ?? f.versions[0]?.no ?? 0) + 1;
       const fresh =
         !ocDir || ocDirty || JSON.stringify(f.versions[0]?.oneClick ?? null) !== JSON.stringify(oc);
+      // 先看后出：按现在的设置写好了方向和分镜，才把「出片」作为主按钮
+      const planned =
+        !!ocDir?.board.confirmed &&
+        !ocDirty &&
+        JSON.stringify(f.settings.oneClick ?? null) === JSON.stringify(oc);
+      const plan = () => {
+        setPlanning(true);
+        void run(async () => {
+          apply(
+            await post<ModeFlow>(`/clients/${client.id}/projects/${id}/one-click/plan`, {
+              revision: f.revision,
+              settings: oc,
+            }),
+          );
+        }, '方向和分镜写好了，在第 2、3 步看一下，没问题再出片').finally(() => setPlanning(false));
+      };
       return {
-        msg: ocBlocked ? (
+        msg: planning ? (
+          <Waiting label="AI 正在写方向和分镜…" typical="10–30 秒" />
+        ) : ocBlocked ? (
           <span className="gy-warntext">{ocBlocked}</span>
         ) : f.versions.length ? (
           versionSummary(f.versions)
+        ) : planned ? (
+          <>方向和分镜写好了（第 2、3 步可以看和改），没问题就出片。</>
         ) : (
-          <>填好设置，开始出片。</>
+          <>填好设置，先让 AI 写方向和分镜，看过再出片。</>
         ),
         actions: (
           <>
@@ -429,24 +453,31 @@ export default function ModeDetail({
                 保存设置
               </Btn>
             )}
+            {!planned && (
+              <Btn variant="primary" busy={planning} disabled={!!ocBlocked || busy} onClick={plan}>
+                写方向和分镜
+              </Btn>
+            )}
             <Btn
-              variant="primary"
+              variant={planned ? 'primary' : 'ghost'}
               disabled={!!ocBlocked || busy}
+              title={planned ? undefined : '不看方向和分镜，直接按设置写好并出片'}
               onClick={() =>
                 open({
                   segments: [],
                   note: '',
                   basedOn: null,
                   msg: `${fresh ? '按现在的设置重写方向和分镜，' : '用现在的方向和分镜，'}出第 ${n} 版（${formatRR(f.settings)} · ${oc.duration} 秒）`,
-                  run: () =>
+                  run: (count: number) =>
                     post<Version>(`/clients/${client.id}/projects/${id}/one-click/run`, {
                       revision: f.revision,
                       settings: oc,
+                      count,
                     }),
                 })
               }
             >
-              {f.versions.length ? '再出一版' : '开始出片'}
+              {!planned ? '直接出片' : f.versions.length ? '再出一版' : '确认，出片'}
             </Btn>
           </>
         ),

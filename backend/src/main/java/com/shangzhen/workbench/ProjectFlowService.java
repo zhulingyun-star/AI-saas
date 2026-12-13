@@ -33,7 +33,10 @@ public class ProjectFlowService {
         public CreateInput(String mode,String productAnchorId,String referenceAssetId,String ratio,String resolution,String folderId,String name,String facts,boolean factsConfirmed){this(mode,productAnchorId,referenceAssetId,ratio,resolution,folderId,name,facts,factsConfirmed,List.of());}
     }
     public record ShotEdit(String id,String camera,String visual,List<String> lines,String task) {}
-    public record SettingsInput(int revision,String name,String ratio,String resolution,String personaId,String personaName,String approach) {}
+    /** closing：收尾要不要引导下单（Closing.AI / CTA / NONE），null 表示不改 */
+    public record SettingsInput(int revision,String name,String ratio,String resolution,String personaId,String personaName,String approach,String closing) {
+        public SettingsInput(int revision,String name,String ratio,String resolution,String personaId,String personaName,String approach){this(revision,name,ratio,resolution,personaId,personaName,approach,null);}
+    }
     public record VersionInput(List<Segment> segments,String note,String basedOn,boolean confirmed) {}
     private static final TypeReference<List<StoryShot>> SHOTS=new TypeReference<>(){};
     private static final TypeReference<List<Segment>> SEGMENTS=new TypeReference<>(){};
@@ -445,7 +448,7 @@ public class ProjectFlowService {
         out.put("targetDuration",target);
         out.put("draftSegments",b!=null&&b.confirmed()?compose(b.shots(),ratio(p),target,str(p.config().get("productName")),productImages(p).size(),report==null?"":report.music(),carried(client,id)):List.of());
         out.put("versions",versions(client,id));
-        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
+        out.put("videoEnabled",video.enabled());out.put("videoFamily",VideoModels.family(p));out.put("closing",Closing.of(p));out.put("videoMaxSeconds",VideoModels.maxSeconds(p));out.put("aiEnabled",ai.enabled());
         return out;
     }
     /** 详情里的商品：卡片 + 分析概况（广告用语检查用）+ 商品库里的人群 */
@@ -485,7 +488,7 @@ public class ProjectFlowService {
         Project p=flowProject(client,id);
         if(p.revision()!=in.revision()) throw conflict();
         Map<String,Object> config=new LinkedHashMap<>(p.config());String name=p.name();
-        if(in.ratio()!=null) config.put("videoRatio",pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"));
+        if(in.ratio()!=null) config.put("videoRatio",pick(in.ratio(),RATIOS,"画幅只能选竖屏 9:16 或横屏 16:9"));Closing.apply(config,in.closing());
         if(in.resolution()!=null) config.put("videoResolution",pick(in.resolution(),RESOLUTIONS,"分辨率只能选 480p、720p 或 1080p"));
         if(in.personaName()!=null){
             String persona=in.personaName().trim();
@@ -582,7 +585,7 @@ public class ProjectFlowService {
         if(!ai.enabled()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"文字模型没配置，AI 写不了；分镜没有改动，可以逐镜手动写");
         List<StoryShot> base=b!=null?b.shots():initialShots(client,p);
         Map<String,Object> a=analysis.get(client,anchorOf(p));
-        AiService.StoryboardDraft d=ai.remakeStoryboard(str(p.config().get("productName")),p.facts(),a.getOrDefault("report",Map.of()),base);
+        AiService.StoryboardDraft d=ai.remakeStoryboard(str(p.config().get("productName")),p.facts(),a.getOrDefault("report",Map.of()),base,Closing.rule(Closing.of(p)));
         Map<String,AiService.StoryboardDraftShot> byId=new HashMap<>();
         for(AiService.StoryboardDraftShot x:d.shots()==null?List.<AiService.StoryboardDraftShot>of():d.shots()) if(x!=null&&x.id()!=null) byId.put(x.id(),x);
         if(byId.size()!=base.size()||!byId.keySet().containsAll(base.stream().map(StoryShot::id).toList())) throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"AI 返回的镜头和参考视频对不上，分镜没有改动，请再试一次");
@@ -796,4 +799,24 @@ public class ProjectFlowService {
     static String str(Object v){return Objects.toString(v,"");}
     static String clip(String t,int max){String v=str(t);return v.length()>max?v.substring(0,max):v;}
     static ResponseStatusException conflict(){return new ResponseStatusException(HttpStatus.CONFLICT,"项目刚被改过，请刷新后再操作");}
+
+    /** 一次出多版：把刚出的这一版按同一份出片词再复制 extra 条（最多 2 条），版本说明注明同批第几版 */
+    @Transactional
+    public void copyJob(String client,String user,String jobId,int extra){
+        if(extra<1) return;
+        if(extra>2) throw Store.bad("一次最多出 3 版");
+        Map<String,Object> j=s.db.queryForMap("SELECT project_id,name,provider,status,snapshot,message FROM jobs WHERE client_id=? AND id=?",client,jobId);
+        String projectId=str(j.get("project_id")),status="BLOCKED".equals(j.get("status"))?"BLOCKED":"QUEUED";
+        com.fasterxml.jackson.databind.JsonNode snap;
+        try{snap=s.json.readTree(str(j.get("snapshot")));}catch(Exception e){throw new IllegalStateException("出片快照读不了",e);}
+        String note=snap.path("config").path("changeNote").asText("");
+        for(int k=2;k<=extra+1;k++){
+            var copy=(com.fasterxml.jackson.databind.node.ObjectNode)snap.deepCopy();
+            if(copy.path("config") instanceof com.fasterxml.jackson.databind.node.ObjectNode cfg) cfg.put("changeNote",(note.isBlank()?"":note+" · ")+"同一份出片词，同批第 "+k+" 版");
+            int no=s.db.queryForObject("SELECT COALESCE(MAX(revision),0)+1 FROM jobs WHERE project_id=?",Integer.class,projectId);var now=Store.now();
+            s.db.update("INSERT INTO jobs(id,client_id,project_id,name,provider,status,progress,snapshot,message,output_name,revision,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                Store.id(),client,projectId,j.get("name"),j.get("provider"),status,0,copy.toString(),j.get("message"),null,no,now,now,user);
+        }
+        s.audit(client,user,"一次出多版",str(j.get("name"))+" / 共 "+(extra+1)+" 版");
+    }
 }

@@ -127,7 +127,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         // ===== 3) 商品 31 个（gy-app 商品库：男款 18 / 女款 11 / 男女同款 2；上衣 9 / 裤子 7 / 鞋子 15；已锁形 21 / 待核对 2 / 基础建档 8） =====
         String[][] af1 = {{"白/白 · 42 码", "CW2288-111", "749", "", "主推规格", "6", "1"}, {"黑/黑 · 42 码", "CW2288-001", "749", "", "常规", "5", "1"}, {"白/白 · 38 码", "CW2288-100", "729", "", "女码", "4", "0"}};
         List<Product> products = new ArrayList<>(List.of(
-                new Product("Nike Air Force 1 '07", "CW2288", "鞋子", "男款", "经典复古廓形；翻毛皮拼接网布；EVA 中底回弹缓震", "demo-prod-af1.jpg", "LOCKED", "12-08 10:24", af1, 12, "男款/鞋子"),
+                new Product("Nike Air Force 1 '07", "CW2288", "鞋子", "男款", "经典复古廓形；皮革鞋面；橡胶杯底内置 Air 气垫", "demo-prod-af1.jpg", "LOCKED", "12-08 10:24", af1, 12, "男款/鞋子"),
                 new Product("Nike Sportswear Club Fleece 连帽卫衣", "BV2654", "上衣", "男款", "内里加绒保暖；重磅棉面料不起球；落肩廓形", "demo-prod-hoodie.jpg", "LOCKED", "12-07 19:12",
                         new String[][]{{"黑色 · L", "BV2654-010", "499", "449"}, {"灰色 · L", "BV2654-063", "499", "449"}}, 8, "男款/上衣"),
                 new Product("Nike Dri-FIT 速干训练T恤", "DV9840", "上衣", "男款", "Dri-FIT 速干科技；训练排汗不粘身；轻量透气", "demo-prod-drifit.jpg", "BASIC", "12-05 11:30",
@@ -546,7 +546,7 @@ public class DemoDataSeeder implements CommandLineRunner {
             s.db.update("INSERT INTO client_meme_heat(meme_id,client_id,heat,trend_pct,updated_at) VALUES(?,?,?,?,?)", mid, client, heat[i] * 10000, BigDecimal.valueOf(trend[i]), at("12-08 10:00"));
         }
         s.db.update("INSERT INTO knowledge_documents VALUES(?,?,?,?,?,?,?)", Store.id(), client, "Nike 双12 投放口径.txt", "双12 活动价以店铺页面为准；素材内价格说法必须与当日活动一致；赠品话术以店铺公告为准。", 58, username, at("12-06 10:00"));
-        s.db.update("INSERT INTO knowledge_qa_logs VALUES(?,?,?,?,?,?,?,?)", Store.id(), client, "AF1 能讲气垫吗", "AF1 中底为 EVA，不讲气垫科技；气垫表达见规则「Nike 气垫科技卖点表达边界」。", 1, 42, username, at("12-07 10:00"));
+        s.db.update("INSERT INTO knowledge_qa_logs VALUES(?,?,?,?,?,?,?,?)", Store.id(), client, "AF1 能讲气垫吗", "AF1 '07 鞋底内置封闭式 Air 气垫，可以讲缓震体验；表达见规则「Nike 气垫科技卖点表达边界」。", 1, 42, username, at("12-07 10:00"));
 
         // ===== 8) 资产库分库样本（模特 3 / 穿搭 2 / 套版 1 / 声音 1 / IP 1）+ 收藏 6 =====
         Object[][] extraAssets = {
