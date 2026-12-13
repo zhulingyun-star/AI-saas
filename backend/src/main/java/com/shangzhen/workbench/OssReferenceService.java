@@ -80,12 +80,26 @@ public class OssReferenceService {
             url=link(path);
             if(url==null)throw new IllegalStateException("素材库上传后没能生成直链，未提交视频生成");
         }
-        URI u=URI.create(url);
-        if(!"https".equals(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new IllegalStateException("素材库返回的直链无效，未提交视频生成");
+        // 直链会 302 到 R2 的临时签名地址（约 1 小时有效）；有的模型上游拉图不跟随跳转，所以交给模型的是跳转后的地址。
+        // 每次提交都重新取，生成失败改用下一个模型时也会重新取，不会用到过期地址。
+        URI u=resolve(URI.create(url));
         var check=http.send(HttpRequest.newBuilder(u).timeout(Duration.ofSeconds(30)).header("Range","bytes=0-31").GET().build(),HttpResponse.BodyHandlers.ofByteArray());
         int n=Math.min(32,bytes.length);
         if(check.statusCode()!=200&&check.statusCode()!=206||check.body().length<n||!Arrays.equals(Arrays.copyOf(check.body(),n),Arrays.copyOf(bytes,n)))throw new IllegalStateException("素材库直链读回内容不一致，未提交视频生成");
-        return url;
+        return u.toString();
+    }
+    /** 跟随最多 3 次跳转，返回最终地址；只接受 https。 */
+    private URI resolve(URI u) throws Exception {
+        for(int i=0;i<4;i++){
+            if(!"https".equals(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null)throw new IllegalStateException("素材库返回的直链无效，未提交视频生成");
+            // 用 GET：素材库直链对 HEAD 直接回 200，只有 GET 才 302 到 R2
+            var r=http.send(HttpRequest.newBuilder(u).timeout(Duration.ofSeconds(30)).header("Range","bytes=0-0").GET().build(),HttpResponse.BodyHandlers.discarding());
+            if(r.statusCode()<300||r.statusCode()>=400)return u;
+            String next=r.headers().firstValue("Location").orElse("");
+            if(next.isBlank())throw new IllegalStateException("素材库直链跳转缺少目标地址，未提交视频生成");
+            u=u.resolve(next);
+        }
+        throw new IllegalStateException("素材库直链跳转次数过多，未提交视频生成");
     }
     /** 已有文件就返回直链；文件不存在返回 null。 */
     private String link(String path) throws Exception {
